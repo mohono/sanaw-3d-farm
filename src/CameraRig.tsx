@@ -1,47 +1,84 @@
-import { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { MapControls } from "@react-three/drei";
+import type { MapControls as MapControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { camera as cam } from "./land/config";
+import { heightAt } from "./land/terrain";
+
+/** How far the view centre may travel across the land, in metres from the origin. */
+const BOUNDS = 1400;
+/** The camera never goes lower than this above the ground. */
+const CLEARANCE = 1.5;
 
 /**
- * The hero view: a fixed, composed shot the visitor can only nudge (a little sideways,
- * a little up/down, a little closer), with the faint hover drift of a drone camera.
+ * Free, map-style camera: drag to move across the farm, right-drag (two fingers) to turn
+ * all the way round, scroll/pinch to zoom toward the cursor from bird's-eye down to the
+ * ground. It opens on the hero shot and hovers faintly like a drone until first touched.
  */
 export function CameraRig() {
-  const controls = useRef<OrbitControlsImpl>(null);
+  const controls = useRef<MapControlsImpl>(null);
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const base = useMemo(() => new THREE.Vector3(...cam.target), []);
-  const az = useMemo(() => {
-    const d = new THREE.Vector3(...cam.position).sub(base);
-    return Math.atan2(d.x, d.z);
-  }, [base]);
+  const touched = useRef(false);
+
+  useEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    const onStart = () => (touched.current = true);
+    c.addEventListener("start", onStart);
+    // dev hook for scripted views (screenshots, perf runs)
+    if (import.meta.env.DEV)
+      Object.assign(window, {
+        __vf_cam: () => {
+          touched.current = true;
+          return { c, cam: camera };
+        },
+      });
+    return () => c.removeEventListener("start", onStart);
+  }, [camera]);
 
   useFrame((s) => {
     const c = controls.current;
     if (!c) return;
-    const t = s.clock.elapsedTime;
-    // drift the point we look at by a few decimetres: reads as a hovering camera, not a 3D orbit
-    c.target.set(base.x + Math.sin(t * 0.21) * 0.9 + Math.sin(t * 0.53) * 0.25, base.y + Math.sin(t * 0.17 + 1) * 0.45, base.z + Math.sin(t * 0.13) * 0.6);
+    // idle hover drift, only until the visitor takes over
+    if (!touched.current) {
+      const t = s.clock.elapsedTime;
+      c.target.set(base.x + Math.sin(t * 0.21) * 0.9 + Math.sin(t * 0.53) * 0.25, base.y + Math.sin(t * 0.17 + 1) * 0.45, base.z + Math.sin(t * 0.13) * 0.6);
+    }
+    // keep the view centre on the land and on the ground
+    c.target.x = THREE.MathUtils.clamp(c.target.x, -BOUNDS, BOUNDS);
+    c.target.z = THREE.MathUtils.clamp(c.target.z, -BOUNDS, BOUNDS);
+    if (touched.current) c.target.y = heightAt(c.target.x, c.target.z);
     c.update();
+
+    // never below the ground
+    const floor = heightAt(camera.position.x, camera.position.z) + CLEARANCE;
+    if (camera.position.y < floor) camera.position.y = floor;
+
+    // near plane follows height above ground: close-ups don't clip, far land stays stable
+    const h = Math.max(0.1, camera.position.y - floor + CLEARANCE);
+    const near = THREE.MathUtils.clamp(h * 0.02, 0.05, 1);
+    if (Math.abs(near - camera.near) / camera.near > 0.15) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
   });
 
   return (
-    <OrbitControls
+    <MapControls
       ref={controls}
       makeDefault
       target={cam.target}
       enableDamping
-      dampingFactor={0.06}
-      enablePan={false}
-      rotateSpeed={0.35}
-      zoomSpeed={0.5}
-      minAzimuthAngle={az - cam.yaw}
-      maxAzimuthAngle={az + cam.yaw}
-      minPolarAngle={cam.pitch[0]}
-      maxPolarAngle={cam.pitch[1]}
-      minDistance={cam.distance[0]}
-      maxDistance={cam.distance[1]}
+      dampingFactor={0.08}
+      screenSpacePanning={false}
+      zoomToCursor
+      minDistance={2}
+      maxDistance={3000}
+      maxPolarAngle={Math.PI / 2 - 0.02}
+      rotateSpeed={0.5}
+      zoomSpeed={0.9}
     />
   );
 }

@@ -6,7 +6,7 @@ import { rng, tuftGeometry } from "./Wheat";
 import { wind, windGLSL } from "./wind";
 
 /** A clump of rough verge grass on a canvas: blades, a few seed heads and the odd wildflower. */
-function grassTexture() {
+export function grassTexture() {
   const W = 256, H = 256;
   const c = document.createElement("canvas");
   c.width = W;
@@ -62,7 +62,7 @@ export function Verges() {
         for (let i = 0; i < line.length - 1; i++) {
           const [ax, az] = line[i], [bx, bz] = line[i + 1];
           const len = Math.hypot(bx - ax, bz - az);
-          const spacing = k === 8 ? 1.4 : 0.42;
+          const spacing = k === 8 ? 1.8 : 0.6;
           for (let d = 0; d < len; d += spacing * (0.6 + r() * 0.8)) {
             const t = d / len;
             const x = ax + (bx - ax) * t + (r() - 0.5) * 0.5, z = az + (bz - az) * t + (r() - 0.5) * 0.5;
@@ -86,7 +86,7 @@ export function Verges() {
   }, [matrices]);
 
   const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ map: grassTexture(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 });
+    const m = new THREE.MeshStandardMaterial({ map: grassTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = wind.uniforms.uTime;
       sh.vertexShader = sh.vertexShader
@@ -103,5 +103,5 @@ export function Verges() {
     return m;
   }, []);
 
-  return <instancedMesh ref={ref} args={[geometry, material, count]} receiveShadow frustumCulled={false} />;
+  return <instancedMesh ref={ref} args={[geometry, material, count]} receiveShadow />;
 }

@@ -90,7 +90,7 @@ export function ForestStrips() {
     return merged;
   }, []);
   return (
-    <mesh geometry={geometry} castShadow receiveShadow>
+    <mesh geometry={geometry} receiveShadow>
       <meshStandardMaterial vertexColors roughness={1} side={THREE.DoubleSide} />
     </mesh>
   );

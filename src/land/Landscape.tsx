@@ -71,56 +71,61 @@ function groundMaterial() {
         vec2 dir = vec2(cos(ang), sin(ang));
         float rows = dot(wxz, dir);
 
+        // --- shared, cheap terms (anything using derivatives stays outside the branches) ---
         float fade = clamp(1.0 - fwidth(rows * 4.2) * 0.9, 0.0, 1.0);
         float drill = mix(0.5, 0.5 + 0.5 * sin(rows * 4.2), fade);
         float furrowFade = clamp(1.0 - fwidth(rows * 7.5) * 0.9, 0.0, 1.0);
         float furrow = mix(0.5, 0.5 + 0.5 * sin(rows * 7.5), furrowFade);
-        // tramlines: two tyre tracks 1.8 m apart, every 20 m
-        float tram = max(lines(rows, 20.0, 0.9, 0.5), lines(rows, 20.0, -0.9, 0.5));
-
-        vec3 grassC = texture2D(uGrass, duv).rgb * vec3(0.72, 0.95, 0.5);
-        vec3 strawC = texture2D(uStraw, duv * 0.7).rgb;
-        vec3 soilC = texture2D(uSoil, duv * 0.6).rgb;
-        float macro = texture2D(uStraw, vMapUv * 7.0).r * 0.6 + texture2D(uGrass, vMapUv * 23.0).g * 0.4;
-        float speck = texture2D(uStraw, duv * 3.1).g;
-
-        // wheat: golden heads, darker in tramlines, rolling gust waves
-        float gust = gustAt(wxz, uTime);
-        vec3 wheat = mix(strawC * vec3(1.3, 1.0, 0.45), vec3(0.8, 0.58, 0.26), 0.55) * (0.86 + 0.14 * drill);
-        // patchy ripeness and density: greener-gold in places, deeper amber in others
-        float patchA = texture2D(uStraw, vMapUv * 41.0).r;
-        float patchB = texture2D(uGrass, vMapUv * 97.0).g;
-        wheat *= 0.84 + 0.3 * macro;
-        wheat = mix(wheat, wheat * vec3(0.92, 1.0, 0.72), smoothstep(0.55, 0.85, patchA) * 0.6);
-        wheat = mix(wheat, wheat * vec3(1.06, 0.9, 0.7), smoothstep(0.5, 0.8, patchB) * 0.5);
-        wheat *= 1.0 + gust * 0.1;
-        // tramlines fade in and out along their length, as tyre tracks do
-        float tramVar = 0.35 + 0.3 * texture2D(uStraw, vec2(rows * 0.002, dot(wxz, vec2(dir.y, -dir.x)) * 0.01)).r;
-        wheat = mix(wheat, soilC * vec3(0.8, 0.7, 0.58), tram * tramVar);
-
-        // stubble: pale chopped-straw windrows every 9 m over short stubble and bare soil
+        float tram = max(lines(rows, 20.0, 0.9, 0.5), lines(rows, 20.0, -0.9, 0.5)); // tyre tracks every 20 m
         float along = dot(wxz, vec2(dir.y, -dir.x));
-        float windrow = lines(rows + sin(along * 0.05) * 0.8 + sin(along * 0.31) * 0.25, 9.0, 0.0, 1.6 + speck * 0.8);
-        windrow *= smoothstep(0.25, 0.6, texture2D(uStraw, vec2(along, rows) * 0.013).r); // broken, uneven
-        vec3 stubble = mix(soilC * vec3(1.08, 0.95, 0.78), strawC * vec3(1.35, 1.14, 0.74), 0.55 + 0.25 * drill) * (0.92 + 0.2 * speck) * (0.9 + 0.2 * macro);
-        stubble = mix(stubble, strawC * vec3(1.4, 1.18, 0.8), windrow * 0.35);
-        stubble = mix(stubble, soilC * vec3(0.7, 0.6, 0.5), tram * 0.6);
-
-        vec3 plough = soilC * vec3(0.95, 0.85, 0.75) * (0.72 + 0.28 * furrow);
-        vec3 green = mix(soilC * 0.8, grassC * vec3(0.95, 1.1, 0.8), smoothstep(0.25, 0.6, drill));
-        vec3 track = mix(soilC, vec3(0.7, 0.6, 0.46), 0.55) * (0.92 + 0.16 * speck);
-        vec3 rut = mix(soilC, vec3(0.62, 0.55, 0.45), 0.3) * 0.82;
-        vec3 yardC = mix(soilC * vec3(1.08, 0.98, 0.84), vec3(0.66, 0.58, 0.46), 0.35) * (0.85 + 0.3 * speck) * (0.9 + 0.2 * macro);
-        grassC *= 0.82 + 0.36 * macro;
-        grassC = mix(grassC, grassC * vec3(1.12, 1.0, 0.7), smoothstep(0.45, 0.75, macro));
-
-        // orchard: mown grass alleys (alternate mowing directions) with a bare strip under each tree row
         float underRow = lines(rows, 5.0, 0.0, 1.5);
         float mowStripe = lines(wxz.y, 7.0, 0.0, 3.5);
-        vec3 orchardC = grassC * vec3(1.04, 1.1, 0.92) * (0.94 + 0.12 * mowStripe);
-        orchardC = mix(orchardC, soilC * vec3(0.92, 0.82, 0.7) * (0.9 + 0.2 * speck), underRow * 0.85);
+        #define DTEX(t, s) texture2D(t, duv * (s))
+        #define MTEX(t, s) texture2D(t, vMapUv * (s))
+        float speck = DTEX(uStraw, 3.1).g;
+        float macro = MTEX(uStraw, 7.0).r * 0.6 + MTEX(uGrass, 23.0).g * 0.4;
+        float windrow = lines(rows + sin(along * 0.05) * 0.8 + sin(along * 0.31) * 0.25, 9.0, 0.0, 1.6 + speck * 0.8);
 
-        vec3 col = type < 0.5 ? grassC : type < 1.5 ? wheat : type < 2.5 ? plough : type < 3.5 ? green : type < 4.5 ? track : type < 5.5 ? stubble : type < 6.5 ? yardC : type < 7.5 ? rut : orchardC;
+        // --- each pixel computes only its own surface (types are large, coherent patches) ---
+        vec3 col;
+        if (type < 0.5 || type > 7.5) {
+          vec3 grassC = DTEX(uGrass, 1.0).rgb * vec3(0.72, 0.95, 0.5);
+          grassC *= 0.82 + 0.36 * macro;
+          grassC = mix(grassC, grassC * vec3(1.12, 1.0, 0.7), smoothstep(0.45, 0.75, macro));
+          col = grassC;
+          if (type > 7.5) {
+            // orchard: mown grass alleys with a bare strip under each tree row
+            col = grassC * vec3(1.04, 1.1, 0.92) * (0.94 + 0.12 * mowStripe);
+            col = mix(col, DTEX(uSoil, 0.6).rgb * vec3(0.92, 0.82, 0.7) * (0.9 + 0.2 * speck), underRow * 0.85);
+          }
+        } else if (type < 1.5) {
+          // wheat: golden heads, patchy ripeness, darker tramlines, rolling gust waves
+          vec3 strawC = DTEX(uStraw, 0.7).rgb;
+          col = mix(strawC * vec3(1.3, 1.0, 0.45), vec3(0.8, 0.58, 0.26), 0.55) * (0.86 + 0.14 * drill);
+          col *= 0.84 + 0.3 * macro;
+          col = mix(col, col * vec3(0.92, 1.0, 0.72), smoothstep(0.55, 0.85, MTEX(uStraw, 41.0).r) * 0.6);
+          col = mix(col, col * vec3(1.06, 0.9, 0.7), smoothstep(0.5, 0.8, MTEX(uGrass, 97.0).g) * 0.5);
+          col *= 1.0 + gustAt(wxz, uTime) * 0.1;
+          if (tram > 0.001) {
+            float tramVar = 0.35 + 0.3 * texture2D(uStraw, vec2(rows * 0.002, along * 0.01)).r;
+            col = mix(col, DTEX(uSoil, 0.6).rgb * vec3(0.8, 0.7, 0.58), tram * tramVar);
+          }
+        } else if (type < 5.5 && type > 4.5) {
+          // stubble: pale chopped-straw windrows over short stubble and bare soil
+          vec3 strawC = DTEX(uStraw, 0.7).rgb;
+          vec3 soilC = DTEX(uSoil, 0.6).rgb;
+          float wr = windrow * smoothstep(0.25, 0.6, texture2D(uStraw, vec2(along, rows) * 0.013).r);
+          col = mix(soilC * vec3(1.08, 0.95, 0.78), strawC * vec3(1.35, 1.14, 0.74), 0.55 + 0.25 * drill) * (0.92 + 0.2 * speck) * (0.9 + 0.2 * macro);
+          col = mix(col, strawC * vec3(1.4, 1.18, 0.8), wr * 0.35);
+          col = mix(col, soilC * vec3(0.7, 0.6, 0.5), tram * 0.6);
+        } else {
+          vec3 soilC = DTEX(uSoil, 0.6).rgb;
+          if (type < 2.5) col = soilC * vec3(0.95, 0.85, 0.75) * (0.72 + 0.28 * furrow); // ploughed
+          else if (type < 3.5) col = mix(soilC * 0.8, DTEX(uGrass, 1.0).rgb * vec3(0.68, 1.04, 0.4), smoothstep(0.25, 0.6, drill)); // green crop
+          else if (type < 4.5) col = mix(soilC, vec3(0.7, 0.6, 0.46), 0.55) * (0.92 + 0.16 * speck); // track
+          else if (type < 6.5) col = mix(soilC * vec3(1.08, 0.98, 0.84), vec3(0.66, 0.58, 0.46), 0.35) * (0.85 + 0.3 * speck) * (0.9 + 0.2 * macro); // yard
+          else col = mix(soilC, vec3(0.62, 0.55, 0.45), 0.3) * 0.82; // rut
+        }
         col *= (type < 0.5 || type > 6.5) ? 1.0 : lightVar;
         diffuseColor.rgb *= col;`,
       );

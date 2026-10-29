@@ -129,8 +129,8 @@ function ventGeometry() {
 function tomatoGeometry() {
   const r = rng(42);
   const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 12; i++) {
-    const y = 0.08 + (i / 12) * 0.88, a = i * 2.4 + r() * 0.6, size = 0.42 - (i / 12) * 0.1;
+  for (let i = 0; i < 6; i++) {
+    const y = 0.1 + (i / 6) * 0.85, a = i * 2.4 + r() * 0.6, size = 0.5 - (i / 6) * 0.1;
     const q = new THREE.PlaneGeometry(size * 1.6, size * 1.3);
     q.translate(0, size * 0.42, 0);
     q.rotateX(-0.6 - r() * 0.3);
@@ -178,7 +178,7 @@ function crop() {
     // rows run away from the camera on raised gutters, with a cross aisle by the front door
     const z0 = -D / 2 + 1.5, z1 = D / 2 - 1.5 - aisle;
     gutters.push(bar(V(x, 0.5, z0), V(x, 0.5, z1), 0.3, 0.12));
-    for (let z = z0; z <= z1; z += 0.5) {
+    for (let z = z0; z <= z1; z += 0.8) {
       const h = 2.4 + r() * 0.5; // high-wire tomatoes
       plants.push(new THREE.Matrix4().compose(V(x + (r() - 0.5) * 0.08, 0.56, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), r() * 6.3), V(1, h, 1)));
       if (r() < 0.6) fruit.push(new THREE.Matrix4().compose(V(x + (r() - 0.5) * 0.4, 0.9 + r() * 0.8, z + (r() - 0.5) * 0.3), new THREE.Quaternion(), V(1, 1, 1).multiplyScalar(0.8 + r() * 0.5)));
@@ -267,7 +267,7 @@ export function Greenhouse() {
       }),
       floor: new THREE.MeshStandardMaterial({ color: "#cfd2c9", roughness: 0.85 }),
       apron: new THREE.MeshStandardMaterial({ color: "#b9b5ac", roughness: 0.92 }),
-      leaves: new THREE.MeshStandardMaterial({ map: tomatoLeafTexture(), alphaTest: 0.28, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.7 }),
+      leaves: new THREE.MeshStandardMaterial({ map: tomatoLeafTexture(), alphaTest: 0.28, side: THREE.DoubleSide, roughness: 0.7 }),
       fruit: new THREE.MeshStandardMaterial({ color: "#c7321d", roughness: 0.3 }),
       gutter: new THREE.MeshStandardMaterial({ color: "#f2f2ee", roughness: 0.5 }),
     };
@@ -289,7 +289,7 @@ export function Greenhouse() {
         <instancedMesh ref={gutterRef} args={[undefined, mats.gutter, c.gutters.length]} receiveShadow>
           <boxGeometry />
         </instancedMesh>
-        <instancedMesh ref={plantRef} args={[plantGeo, mats.leaves, c.plants.length]} castShadow receiveShadow />
+        <instancedMesh ref={plantRef} args={[plantGeo, mats.leaves, c.plants.length]} />
         <instancedMesh ref={fruitRef} args={[undefined, mats.fruit, c.fruit.length]}>
           <icosahedronGeometry args={[0.06, 0]} />
         </instancedMesh>

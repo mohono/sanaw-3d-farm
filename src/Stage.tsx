@@ -1,7 +1,7 @@
-import { Suspense, useMemo } from "react";
-import { Canvas } from "@react-three/fiber";
-import { Environment } from "@react-three/drei";
-import { Bloom, ChromaticAberration, EffectComposer, N8AO, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Environment, PerformanceMonitor } from "@react-three/drei";
+import { Bloom, ChromaticAberration, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import { camera, light, sky } from "./land/config";
@@ -17,21 +17,48 @@ import { PowerLine } from "./land/PowerLine";
 import { Fences } from "./land/Fences";
 import { Orchard } from "./land/Orchard";
 import { Greenhouse } from "./land/Greenhouse";
+import { DetailPatches } from "./land/DetailPatch";
+import { detectTier, refreshShadows, tickShadows, type Tier } from "./perf";
 
-/** The sun, placed exactly where it is in the photographed sky, so shadows agree with the photo. */
-function Sun() {
-  const pos = useMemo(() => sunDirection().multiplyScalar(900), []);
+/**
+ * The sun, placed exactly where it is in the photographed sky, so shadows agree with the photo.
+ * Its shadow area follows the view centre and tightens as you zoom in; the (static) shadow map
+ * is re-drawn only when the view has moved far enough or changed zoom band.
+ */
+function Sun({ tier }: { tier: Tier }) {
+  const dir = useMemo(() => sunDirection(), []);
+  const ref = useRef<THREE.DirectionalLight>(null);
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3 } | null;
+  const camera = useThree((s) => s.camera);
+  const state = useRef({ center: new THREE.Vector3(1e9, 0, 0), half: 0 });
+  const size = tier === "low" ? 2048 : 4096;
+
+  useFrame(() => {
+    const sun = ref.current;
+    if (!sun || !controls) return;
+    const target = controls.target;
+    const half = THREE.MathUtils.clamp(2 ** Math.ceil(Math.log2(camera.position.distanceTo(target) * 1.1)), 64, 512);
+    const st = state.current;
+    if (st.center.distanceTo(target) < st.half * 0.3 && half === st.half) return;
+    st.center.set(Math.round(target.x / 16) * 16, target.y, Math.round(target.z / 16) * 16);
+    st.half = half;
+    sun.position.copy(st.center).addScaledVector(dir, 900);
+    sun.target.position.copy(st.center);
+    sun.target.updateMatrixWorld();
+    const cam = sun.shadow.camera;
+    cam.left = cam.bottom = -half;
+    cam.right = cam.top = half;
+    cam.updateProjectionMatrix();
+    refreshShadows();
+  });
+
   return (
     <directionalLight
-      position={pos}
+      ref={ref}
       intensity={light.sunIntensity}
       color={light.sunColor}
       castShadow
-      shadow-mapSize={[4096, 4096]}
-      shadow-camera-left={-450}
-      shadow-camera-right={450}
-      shadow-camera-top={450}
-      shadow-camera-bottom={-450}
+      shadow-mapSize={[size, size]}
       shadow-camera-near={100}
       shadow-camera-far={2200}
       shadow-bias={-0.0003}
@@ -40,25 +67,69 @@ function Sun() {
   );
 }
 
+/**
+ * The sun never moves, so the shadow map is drawn once rather than every frame,
+ * and redrawn only when content arrives (the first seconds, or when trees finish loading).
+ */
+function StaticShadows() {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    refreshShadows();
+    // late arrivals (procedural trees) also call refreshShadows(); this is a safety net
+    const timers = [500, 2000, 6000, 15000].map((ms) => setTimeout(() => refreshShadows(), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [gl]);
+  useFrame(() => {
+    tickShadows(gl);
+    if (import.meta.env.DEV) (window as unknown as { __frames: number }).__frames = ((window as unknown as { __frames?: number }).__frames ?? 0) + 1;
+  });
+  return null;
+}
+
+/** On light GPUs, draw at most 30 frames a second; the wind still reads smoothly. */
+function FrameCap({ fps }: { fps: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const id = setInterval(() => document.visibilityState === "visible" && invalidate(), 1000 / fps);
+    return () => clearInterval(id);
+  }, [fps, invalidate]);
+  return null;
+}
+
 /** The hero shot: real photographed sky and horizon, matched sun and haze, the land, and a camera-feed finish. */
 export function Stage() {
   const chroma = useMemo(() => new THREE.Vector2(0.0006, 0.0004), []);
+  const [tier, setTier] = useState<Tier>(detectTier);
+  const [dpr, setDpr] = useState(1);
+  const low = tier === "low";
   return (
     <Canvas
       shadows
-      dpr={[1, 2]}
-      gl={{ antialias: false }}
-      camera={{ position: camera.position, fov: camera.fov, near: 1, far: 12000 }}
+      dpr={dpr}
+      frameloop={low ? "demand" : "always"}
+      gl={{ antialias: false, powerPreference: "high-performance" }}
+      camera={{ position: camera.position, fov: camera.fov, near: 0.5, far: 12000 }}
       onCreated={({ scene, gl }) => {
         scene.fog = new THREE.Fog(sky.haze, 380, 2400);
-        if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene });
+        if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __tier: tier });
       }}
     >
+      {/* scale the pixel count to what the GPU sustains; drop to the light tier if it struggles */}
+      <PerformanceMonitor
+        onIncline={() => setDpr((d) => Math.min(low ? 1 : 1.5, d + 0.25))}
+        onDecline={() => {
+          setDpr((d) => Math.max(0.75, d - 0.25));
+          setTier("low");
+        }}
+      />
+      {low && <FrameCap fps={30} />}
+      <StaticShadows />
       <Suspense fallback={null}>
         <SkyDome />
         {/* image-based light from the same panorama, turned to match the dome */}
         <Environment files="/hdri/straw_1k.hdr" environmentIntensity={0.6} environmentRotation={[0, -uOffset * Math.PI * 2 + Math.PI / 2, 0]} />
-        <Sun />
+        <Sun tier={tier} />
         <Landscape />
         <Wheat />
         <Verges />
@@ -69,14 +140,25 @@ export function Stage() {
         <Fences />
         <Orchard />
         <Greenhouse />
-        <EffectComposer multisampling={4}>
-          <N8AO halfRes aoRadius={3} intensity={1.4} distanceFalloff={1} />
-          <Bloom luminanceThreshold={0.92} intensity={0.35} mipmapBlur />
-          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-          <ChromaticAberration offset={chroma} radialModulation modulationOffset={0.35} />
-          <Vignette offset={0.3} darkness={0.42} />
-          <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.14} />
-        </EffectComposer>
+        <DetailPatches />
+        {low ? (
+          <EffectComposer multisampling={0}>
+            <SMAA />
+            <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+            <Vignette offset={0.3} darkness={0.42} />
+            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.14} />
+          </EffectComposer>
+        ) : (
+          <EffectComposer multisampling={0}>
+            <N8AO halfRes quality="performance" aoRadius={3} intensity={1.4} distanceFalloff={1} />
+            <SMAA />
+            <Bloom luminanceThreshold={0.92} intensity={0.35} mipmapBlur />
+            <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+            <ChromaticAberration offset={chroma} radialModulation modulationOffset={0.35} />
+            <Vignette offset={0.3} darkness={0.42} />
+            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.14} />
+          </EffectComposer>
+        )}
       </Suspense>
       <CameraRig />
     </Canvas>

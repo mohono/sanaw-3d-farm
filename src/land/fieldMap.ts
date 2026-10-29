@@ -126,10 +126,14 @@ export const nearRect: Rect = {
   d: authoredBounds.z[1] - authoredBounds.z[0],
 };
 
+let maps: { far: THREE.Texture; near: THREE.Texture } | null = null;
+
+/** The two field maps (painted once, shared by the ground and the close-up detail patches). */
 export function fieldMaps() {
   const half = world.size / 2;
-  return {
+  maps ??= {
     far: paint({ x0: -half, z0: -half, w: world.size, d: world.size }, 4096, true),
     near: paint(nearRect, Math.round(nearRect.w / 0.35), false),
   };
+  return maps;
 }

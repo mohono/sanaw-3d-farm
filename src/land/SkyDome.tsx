@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { sky } from "./config";
 
@@ -81,8 +82,12 @@ export function SkyDome() {
     });
   }, []);
 
+  // the sky is "at infinity": keep the dome centred on the camera wherever it goes
+  const dome = useRef<THREE.Mesh>(null);
+  useFrame(({ camera }) => dome.current?.position.copy(camera.position));
+
   return (
-    <mesh material={material} renderOrder={-1} frustumCulled={false}>
+    <mesh ref={dome} material={material} renderOrder={-1} frustumCulled={false}>
       <sphereGeometry args={[5000, 64, 32]} />
     </mesh>
   );

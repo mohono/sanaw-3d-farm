@@ -1,0 +1,35 @@
+import * as THREE from "three";
+
+// Performance helpers: a quality tier picked from the GPU, and shadows that are drawn
+// once (the sun never moves) and re-drawn only when something new appears.
+
+export type Tier = "low" | "high";
+
+/** Integrated and mobile GPUs get the light settings; everything else the full ones. */
+export function detectTier(): Tier {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    const name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    if (/intel|mali|adreno|powervr|apple|swiftshader|llvmpipe/i.test(name)) return "low";
+  } catch {
+    /* no WebGL info: assume a modest GPU */
+    return "low";
+  }
+  return "high";
+}
+
+let pending = 0;
+
+/** Ask for the shadow map to be redrawn on the next few frames (after content mounts or loads). */
+export function refreshShadows(frames = 2) {
+  pending = Math.max(pending, frames);
+}
+
+/** Called every frame by the stage: redraws the static shadow map only when asked. */
+export function tickShadows(gl: THREE.WebGLRenderer) {
+  if (pending > 0) {
+    gl.shadowMap.needsUpdate = true;
+    pending--;
+  }
+}

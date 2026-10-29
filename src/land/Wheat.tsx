@@ -17,7 +17,7 @@ export function rng(seed: number) {
 }
 
 /** A tuft of ripe wheat drawn on a canvas: stalks, plump ears and fine awns, on transparency. */
-function wheatTexture() {
+export function wheatTexture() {
   const W = 256, H = 512;
   const c = document.createElement("canvas");
   c.width = W;
@@ -107,7 +107,7 @@ export function Wheat() {
     const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
     const col = new THREE.Color();
     const clear = trackWidth / 2 + vergeWidth + 0.2;
-    const step = 0.45;
+    const step = 0.55;
     for (let z = -205; z < 145; z += step)
       for (let x = 70; x < 525; x += step) {
         const px = x + (r() - 0.5) * step, pz = z + (r() - 0.5) * step;
@@ -116,7 +116,7 @@ export function Wheat() {
         const edge = distToTrack(px, pz);
         if (edge < clear) continue;
         const rim = Math.min(edge - clear, distToEdge(px, pz, field.pts));
-        if (rim > 4.5 || r() < rim / 6) continue;
+        if (rim > 2.5 || r() < rim / 3.5) continue;
         if (!inPolygon(px, pz, field.pts)) continue;
         const h = 0.88 + r() * 0.22;
         e.set((r() - 0.5) * 0.12, r() * Math.PI, (r() - 0.5) * 0.12);
@@ -138,7 +138,7 @@ export function Wheat() {
   }, [matrices, colors]);
 
   const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ map: wheatTexture(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75 });
+    const m = new THREE.MeshStandardMaterial({ map: wheatTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75 });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = wind.uniforms.uTime;
       sh.vertexShader = sh.vertexShader
@@ -163,5 +163,5 @@ export function Wheat() {
     return m;
   }, []);
 
-  return <instancedMesh ref={ref} args={[geometry, material, count]} receiveShadow frustumCulled={false} />;
+  return <instancedMesh ref={ref} args={[geometry, material, count]} receiveShadow />;
 }
