@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { distToTrack, offsetLine, trackList, trackWidth, vergeWidth } from "./layout";
+import { distToLine, distToTrack, offsetLine, road, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth } from "./layout";
 import { heightAt } from "./terrain";
 import { rng, tuftGeometry } from "./Wheat";
 import { wind, windGLSL } from "./wind";
@@ -68,6 +68,8 @@ export function Verges() {
             const x = ax + (bx - ax) * t + (r() - 0.5) * 0.5, z = az + (bz - az) * t + (r() - 0.5) * 0.5;
             // no grass on the dirt where another track crosses
             if (k < 8 && distToTrack(x, z) < inner - 0.1) continue;
+            // nor on the country road where the tracks meet it
+            if (distToLine(x, z, road) < roadWidth / 2 + shoulderWidth + 1) continue;
             const h = k === 8 ? 0.18 + r() * 0.15 : 0.35 + r() * 0.55;
             q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * Math.PI);
             mx.compose(v.set(x, heightAt(x, z) - 0.03, z), q, s.set(0.7 + r() * 0.6, h, 0.7 + r() * 0.6));

@@ -4,20 +4,20 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { heightAt } from "./terrain";
 import { rng } from "./Wheat";
 
-// A wide-span glass greenhouse in the middle of the lot: six steep glass gables, 14 m each,
+// A wide-span glass greenhouse in the middle of the lot: eight steep glass gables, 16 m each,
 // with their ridges running toward the camera so the gable fronts face the hero view. Frame members are instanced boxes;
 // the glass is one transparent, reflective skin; tomato rows stand inside.
 
 export const greenhouse = {
-  center: [2, -98] as [number, number],
+  center: [2, -108] as [number, number],
   /** across the view (x) and away from the camera (z) */
-  width: 84,
-  depth: 60,
-  span: 14,
+  width: 128,
+  depth: 90,
+  span: 16,
   bay: 6,
-  eave: 5.5,
-  /** roof pitch about 32° */
-  ridge: 9.9,
+  eave: 7.5,
+  /** roof pitch about 31° */
+  ridge: 12.3,
 };
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -109,7 +109,7 @@ function ventGeometry() {
   const { width: W, depth: D, span, bay, eave, ridge } = greenhouse;
   const spans = Math.round(W / span), bays = Math.round(D / bay);
   const rise = ridge - eave, half = span / 2, ang = Math.atan2(rise, half);
-  const len = 2.2, open = 0.28;
+  const len = half * 0.33, open = 0.28;
   const parts: THREE.BufferGeometry[] = [];
   for (let s = 0; s < spans; s++)
     for (let b = 0; b < bays; b++) {
@@ -204,7 +204,7 @@ function ServiceYard() {
   const at = (x: number, z: number) => [x, heightAt(x, z), z] as [number, number, number];
   return (
     <group>
-      <group position={at(46, -44)}>
+      <group position={at(70, -44)}>
         <mesh position-y={1.7} material={block} castShadow receiveShadow>
           <boxGeometry args={[10, 3.4, 7]} />
         </mesh>
@@ -220,7 +220,7 @@ function ServiceYard() {
           <meshStandardMaterial color="#2b3236" roughness={0.1} metalness={0.4} />
         </mesh>
       </group>
-      <group position={at(30, -44)}>
+      <group position={at(52, -44)}>
         <mesh position-y={2.2} material={tank} castShadow receiveShadow>
           <cylinderGeometry args={[3, 3, 4.4, 40]} />
         </mesh>
@@ -296,7 +296,7 @@ export function Greenhouse() {
         <mesh geometry={glass} material={mats.glass} renderOrder={2} />
         <mesh geometry={vents} material={mats.glass} renderOrder={3} />
         {/* exhaust fans on the far gable */}
-        {Array.from({ length: 8 }, (_, i) => (
+        {Array.from({ length: Math.floor((W - 12) / 10.3) + 1 }, (_, i) => (
           <mesh key={i} position={[-W / 2 + 6 + i * 10.3, 2.2, -D / 2 - 0.35]} castShadow>
             <boxGeometry args={[1.5, 1.5, 0.6]} />
             <meshStandardMaterial color="#9da5aa" metalness={0.6} roughness={0.45} />

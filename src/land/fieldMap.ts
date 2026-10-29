@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ground, world } from "./config";
-import { authoredBounds, greenhouseLot, offsetLine, orchard, plots, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
+import { elevator, lake, railway, river, road2, siding, woodland } from "./world";
+import { authoredBounds, road, farmstead, greenhouseLot, offsetLine, orchard, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
 
 // The land painted into one data texture the ground shader reads:
 //   R = ground type × STEP, G = crop-row direction (0–1 → 0–π), B = per-field brightness.
@@ -21,6 +22,46 @@ function rng(seed: number) {
 
 type Rect = { x0: number; z0: number; w: number; d: number };
 
+export type Field = { pts: Pt[]; type: number; dir: number; light: number };
+let fieldsCache: Field[] | null = null;
+
+/** The far patchwork: a jittered grid of fields with gaps for margins, kept out of the hand-drawn area. */
+export function patchworkFields() {
+  if (fieldsCache) return fieldsCache;
+  const r = rng(11);
+  const cell = 170;
+  const half = world.size / 2;
+  const weights: [number, number][] = [
+    [ground.wheat, 0.36],
+    [ground.stubble, 0.24],
+    [ground.ploughed, 0.18],
+    [ground.greenCrop, 0.14],
+    [ground.meadow, 0.08],
+  ];
+  const pick = () => {
+    let x = r();
+    for (const [t, w] of weights) if ((x -= w) <= 0) return t;
+    return ground.wheat;
+  };
+  const jit = new Map<string, Pt>();
+  const corner = (i: number, j: number): Pt => {
+    const k = `${i},${j}`;
+    if (!jit.has(k)) jit.set(k, [i * cell - half + (r() - 0.5) * cell * 0.55, j * cell - half + (r() - 0.5) * cell * 0.55]);
+    return jit.get(k)!;
+  };
+  const n = Math.ceil(world.size / cell);
+  const [bx0, bx1] = authoredBounds.x, [bz0, bz1] = authoredBounds.z;
+  const out: Field[] = [];
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const q = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)];
+      const cx = (q[0][0] + q[2][0]) / 2, cz = (q[0][1] + q[2][1]) / 2;
+      if (cx > bx0 - cell && cx < bx1 + cell && cz > bz0 - cell && cz < bz1 + cell) continue;
+      out.push({ type: pick(), dir: r() * Math.PI, light: 0.35 + r() * 0.35, pts: q.map(([x, z]) => [cx + (x - cx) * 0.95, cz + (z - cz) * 0.95] as Pt) });
+    }
+  return (fieldsCache = out);
+}
+
 /** Paint the land into a canvas covering `rect` (world metres) at `size` pixels across. */
 function paint(rect: Rect, width: number, withPatchwork: boolean) {
   const height = Math.round((width * rect.d) / rect.w);
@@ -28,7 +69,6 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
   c.width = width;
   c.height = height;
   const g = c.getContext("2d")!;
-  const r = rng(11);
   const sx = width / rect.w;
   const X = (x: number) => (x - rect.x0) * sx;
   const Z = (z: number) => (z - rect.z0) * sx;
@@ -42,46 +82,90 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
   g.fillStyle = rgb(ground.meadow, 0, 0.5);
   g.fillRect(0, 0, width, height);
 
-  if (withPatchwork) {
-    // far patchwork: jittered grid of fields, kept out of the hand-drawn area
-    const cell = 170;
-    const half = world.size / 2;
-    const weights: [number, number][] = [
-      [ground.wheat, 0.36],
-      [ground.stubble, 0.24],
-      [ground.ploughed, 0.18],
-      [ground.greenCrop, 0.14],
-      [ground.meadow, 0.08],
-    ];
-    const pick = () => {
-      let x = r();
-      for (const [t, w] of weights) if ((x -= w) <= 0) return t;
-      return ground.wheat;
-    };
-    const jit = new Map<string, Pt>();
-    const corner = (i: number, j: number): Pt => {
-      const k = `${i},${j}`;
-      if (!jit.has(k)) jit.set(k, [i * cell - half + (r() - 0.5) * cell * 0.55, j * cell - half + (r() - 0.5) * cell * 0.55]);
-      return jit.get(k)!;
-    };
-    const n = Math.ceil(world.size / cell);
-    const [bx0, bx1] = authoredBounds.x, [bz0, bz1] = authoredBounds.z;
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) {
-        const q = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)];
-        const cx = (q[0][0] + q[2][0]) / 2, cz = (q[0][1] + q[2][1]) / 2;
-        if (cx > bx0 - cell && cx < bx1 + cell && cz > bz0 - cell && cz < bz1 + cell) continue;
-        g.fillStyle = rgb(pick(), r() * Math.PI, 0.35 + r() * 0.35);
-        poly(q.map(([x, z]) => [cx + (x - cx) * 0.95, cz + (z - cz) * 0.95] as Pt));
-        g.fill();
-      }
-  }
+  if (withPatchwork)
+    for (const f of patchworkFields()) {
+      g.fillStyle = rgb(f.type, f.dir, f.light);
+      poly(f.pts);
+      g.fill();
+    }
 
   // the hand-drawn fields
   for (const p of plots) {
     g.fillStyle = rgb(p.type, p.rows, p.light);
     poly(p.pts);
     g.fill();
+  }
+
+  // the wider world: river meadows, the lake's shore, the woodland floor, the railway's strip
+  {
+    const stroke = (pts: Pt[], w: number, style: string) => {
+      g.strokeStyle = style;
+      g.lineWidth = w * sx;
+      g.lineJoin = g.lineCap = "round";
+      g.beginPath();
+      pts.forEach(([x, z], k) => (k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+      g.stroke();
+    };
+    stroke(river.pts, (river.bed + river.bank) * 2 + 30, rgb(ground.meadow, 0, 0.66));
+    stroke(river.pts, (river.bed + 14) * 2, rgb(ground.meadow, 0, 0.42));
+    const ring = (k: number): Pt[] =>
+      Array.from({ length: 48 }, (_, i) => {
+        const a = (i / 48) * Math.PI * 2, u = Math.cos(a) * lake.rx * k, v = Math.sin(a) * lake.rz * k;
+        const c = Math.cos(lake.rot), sn = Math.sin(lake.rot);
+        return [lake.x + u * c + v * sn, lake.z - u * sn + v * c] as Pt;
+      });
+    g.fillStyle = rgb(ground.meadow, 0, 0.62);
+    poly(ring(1.9));
+    g.fill();
+    g.fillStyle = rgb(ground.meadow, 0, 0.4);
+    poly(ring(1.25));
+    g.fill();
+    g.fillStyle = rgb(ground.meadow, 0, 0.3);
+    poly(woodland);
+    g.fill();
+    stroke(railway, 26, rgb(ground.meadow, 0, 0.6));
+    stroke(siding, 18, rgb(ground.meadow, 0, 0.6));
+    g.fillStyle = rgb(ground.yard, 0, 0.48);
+    poly([[elevator.x - 32, elevator.z - 70], [elevator.x + 40, elevator.z - 70], [elevator.x + 40, elevator.z + 60], [elevator.x - 32, elevator.z + 60]]);
+    g.fill();
+  }
+
+  // the neighbours: the farmstead's yard, the village's gardens and lane
+  {
+    const { x, z, rot } = farmstead;
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    const rect = (x0: number, z0: number, x1: number, z1: number): Pt[] =>
+      ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as Pt[]).map(([dx, dz]) => [x + dx * c + dz * sn, z - dx * sn + dz * c]);
+    g.fillStyle = rgb(ground.meadow, 0, 0.62);
+    poly(rect(-80, -40, 80, 60));
+    g.fill();
+    g.fillStyle = rgb(ground.yard, 0, 0.45);
+    poly(rect(-60, -24, 58, 44));
+    g.fill();
+    g.strokeStyle = rgb(ground.meadow, 0, 0.6);
+    g.lineWidth = 60 * sx;
+    g.lineJoin = g.lineCap = "round";
+    g.beginPath();
+    village.lane.forEach(([lx, lz], k) => (k ? g.lineTo(X(lx), Z(lz)) : g.moveTo(X(lx), Z(lz))));
+    g.stroke();
+    g.strokeStyle = rgb(ground.track, 0, 0.5);
+    g.lineWidth = 5 * sx;
+    g.stroke();
+  }
+
+  // the country road's corridor: mown verges (the road and its shoulders are their own mesh)
+  {
+    const corridor = (w: number, style: string) => {
+      g.strokeStyle = style;
+      g.lineWidth = w * sx;
+      g.lineJoin = "round";
+      for (const line of [road, road2]) {
+        g.beginPath();
+        roadPath(line).pts.forEach(({ x, z }, k) => (k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+        g.stroke();
+      }
+    };
+    corridor(roadWidth + shoulderWidth * 2 + 10, rgb(ground.meadow, 0, 0.66));
   }
 
   // the three zones' own ground

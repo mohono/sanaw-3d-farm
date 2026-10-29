@@ -159,7 +159,7 @@ function Pylons() {
 
 /** Where the poles stand: along the main track's right verge, from behind the camera to the greenhouse service house. */
 function polePlaces() {
-  const line: Pt[] = [...offsetLine(tracks.main, -7.5), [22, -34], [41, -40]];
+  const line: Pt[] = [...offsetLine(tracks.main, -7.5), [34, -34], [65, -40]];
   const out: { p: THREE.Vector3; heading: number }[] = [];
   let carry = 0;
   for (let i = 0; i < line.length - 1; i++) {

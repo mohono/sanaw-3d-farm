@@ -1,3 +1,7 @@
+import { world } from "./config";
+import { distToLine } from "./layout";
+import { lake, lakeDist, river, riverFloor, riverWater } from "./world";
+
 /** Smooth 2D value noise in [0, 1]. */
 function hash(x: number, y: number) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
@@ -21,7 +25,7 @@ const smooth = (a: number, b: number, x: number) => {
  * Ground height at (x, z): the three zones in the middle are graded flat, the wheat on
  * the right swells gently toward the back, and the land beyond rolls softly into the haze.
  */
-export function heightAt(x: number, z: number) {
+function baseHeightAt(x: number, z: number) {
   // gentle swells everywhere near the farm
   const near = (fbm(x / 260 + 3, z / 260 + 9) - 0.5) * 5;
   // the wheat (right of the zones) rises gently toward the back
@@ -35,4 +39,61 @@ export function heightAt(x: number, z: number) {
   // kept low so they stay under the photographed horizon line
   const hills = smooth(1400, 2400, d) * fbm(x / 1100 + 7, z / 1100 + 3) * 24;
   return (near + rise) * (1 - flat) + rolling + hills;
+}
+
+const riverX = [Math.min(...river.pts.map((p) => p[0])) - river.bank - 20, Math.max(...river.pts.map((p) => p[0])) + river.bank + 20];
+let lakeLevel: number | null = null;
+/** The lake's water level: a little below the land around it. */
+export function lakeWater() {
+  return (lakeLevel ??= baseHeightAt(lake.x, lake.z) - 2);
+}
+
+/**
+ * Ground height at (x, z): the land above, with the river's valley and bed cut into it and
+ * the lake's basin scooped out.
+ */
+export function heightAt(x: number, z: number) {
+  let h = baseHeightAt(x, z);
+  if (x > riverX[0] && x < riverX[1]) {
+    const d = distToLine(x, z, river.pts);
+    if (d < river.bed + river.bank) h = riverFloor(z) + (h - riverFloor(z)) * smooth(river.bed, river.bed + river.bank, d);
+  }
+  const e = lakeDist(x, z);
+  if (e < 1.7) {
+    const floor = lakeWater() - 1.6;
+    h = floor + (h - floor) * smooth(0.82, 1.7, e);
+  }
+  return h;
+}
+
+/**
+ * Height of the drawn terrain mesh at (x, z): heightAt sampled on the mesh grid and
+ * interpolated across its triangles, so things laid on the ground (the road) sit exactly on it.
+ */
+export function groundAt(x: number, z: number) {
+  const half = world.size / 2, s = world.size / world.segments;
+  const u = (x + half) / s, v = (z + half) / s;
+  const i = Math.min(world.segments - 1, Math.max(0, Math.floor(u))), j = Math.min(world.segments - 1, Math.max(0, Math.floor(v)));
+  const fu = u - i, fv = v - j;
+  const x0 = -half + i * s, z0 = -half + j * s;
+  const ha = heightAt(x0, z0), hb = heightAt(x0, z0 + s), hd = heightAt(x0 + s, z0);
+  if (fu + fv <= 1) return ha + (hd - ha) * fu + (hb - ha) * fv;
+  const hc = heightAt(x0 + s, z0 + s);
+  return hc + (hb - hc) * (1 - fu) + (hd - hc) * (1 - fv);
+}
+
+/** Where a road crosses the river: carried on a bridge deck this far above the water. */
+const DECK = 4.5;
+
+/** Distance from (x, z) to the river's centre line (Infinity well away from it). */
+export function riverDist(x: number, z: number) {
+  return x > riverX[0] && x < riverX[1] ? distToLine(x, z, river.pts) : Infinity;
+}
+
+/** A road's surface height: on the ground, or raised over the river valley on a bridge and embankments. */
+export function roadSurfaceAt(x: number, z: number) {
+  const g = groundAt(x, z);
+  const d = riverDist(x, z);
+  if (d === Infinity) return g;
+  return Math.max(g, riverWater(z) + DECK - Math.max(0, d - river.waterHalf - 4) * 0.05);
 }

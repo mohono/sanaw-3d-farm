@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { inPolygon, plots, type Pt } from "./layout";
+import { distToLine, inPolygon, plots, type Pt } from "./layout";
+import { railway } from "./world";
 import { heightAt } from "./terrain";
 import { tex } from "./textures";
 import { rng } from "./Wheat";
@@ -41,13 +42,14 @@ export function HayBales() {
         // bales sit roughly along the baler's passes
         const z = z0 + Math.floor(r() * ((z1 - z0) / rowEvery)) * rowEvery + (r() - 0.5) * 3;
         const x = x0 + r() * (x1 - x0);
-        if (!inPolygon(x, z, area)) continue;
+        if (!inPolygon(x, z, area) || distToLine(x, z, railway) < 20) continue;
         out.push({ x, z, rot: (r() - 0.5) * 0.5 });
         n--;
       }
     };
     scatter(stubble[1].pts, 110, -1180, -620, -110, 290, 24);
-    scatter(stubble[0].pts, 22, -470, -230, -150, -40, 26);
+    scatter(stubble[0].pts, 22, -470, -276, -150, -40, 26);
+    scatter(stubble[2].pts, 14, 270, 530, 170, 462, 26);
     return out;
   }, []);
 

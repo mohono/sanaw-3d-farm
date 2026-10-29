@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import { fieldFront, greenhouseLot, orchard, tracks, type Pt } from "./layout";
+import { pasture } from "./world";
 import { heightAt } from "./terrain";
 import { tex } from "./textures";
 import { rng } from "./Wheat";
@@ -21,9 +22,9 @@ function ring(pts: Pt[], out = 2): Pt[] {
 
 /** Gate openings, shared by the fence runs and the gates drawn in them. */
 export const gates = {
-  front: [tracks.main[1][0] + ((tracks.main[2][0] - tracks.main[1][0]) * (tracks.main[1][1] - (fieldFront + 4))) / (tracks.main[1][1] - tracks.main[2][1]), fieldFront + 4] as Pt,
+  front: [tracks.main[2][0] + ((tracks.main[3][0] - tracks.main[2][0]) * (tracks.main[2][1] - (fieldFront + 4))) / (tracks.main[2][1] - tracks.main[3][1]), fieldFront + 4] as Pt,
   greenhouse: [2, -28] as Pt,
-  orchard: [-150, -28] as Pt,
+  orchard: [-180, -28] as Pt,
 };
 
 /** The fence runs, each a polyline; `gaps` cut gateways (and track crossings) out of it. */
@@ -36,6 +37,8 @@ function runs(): { pts: Pt[]; gaps: { at: Pt; w: number }[] }[] {
     { pts: ring(orchard), gaps: [{ at: gates.orchard, w: 6 }] },
     // around the greenhouse lot, gate where the main track arrives
     { pts: ring(greenhouseLot), gaps: [{ at: gates.greenhouse, w: 9 }] },
+    // the cattle pasture behind the camera, its gate onto the main track
+    { pts: ring(pasture), gaps: [{ at: [-10, 300], w: 5 }] },
     // the pasture behind the zones, with openings where the side tracks end
     {
       pts: [[-470, back + 10], [-250, back], [470, back + 22]],

@@ -6,6 +6,7 @@ import { heightAt } from "./terrain";
 import { fieldMaps, nearRect, STEP } from "./fieldMap";
 import { tex } from "./textures";
 import { wind, windGLSL } from "./wind";
+import { cloudClock } from "./clouds";
 
 /** Metres per repeat of the scanned detail textures. */
 const DETAIL = 5;
@@ -137,6 +138,6 @@ function groundMaterial() {
 export function Landscape() {
   const geometry = useMemo(terrainGeometry, []);
   const material = useMemo(groundMaterial, []);
-  useFrame((s) => (wind.uniforms.uTime.value = s.clock.elapsedTime));
+  useFrame((s) => (wind.uniforms.uTime.value = cloudClock.x = s.clock.elapsedTime));
   return <mesh geometry={geometry} material={material} receiveShadow />;
 }

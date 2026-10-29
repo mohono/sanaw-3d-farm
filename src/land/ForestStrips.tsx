@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import * as THREE from "three";
-import { heightAt } from "./terrain";
+import { heightAt, riverDist } from "./terrain";
+import { distToLine, road } from "./layout";
+import { railway, river, road2 } from "./world";
 import { rng } from "./Wheat";
 import type { Pt } from "./layout";
 
@@ -44,13 +46,15 @@ function stripGeometry(pts: Pt[], height: number, width: number, seed: number) {
   const col: number[] = [];
   const idx: number[] = [];
   const c = new THREE.Color();
+  // gaps where the river, the railway and the roads pass through the belt
+  const open = samples.map((s) => riverDist(s.x, s.z) < river.waterHalf + 12 || distToLine(s.x, s.z, railway) < 14 || distToLine(s.x, s.z, road) < 12 || distToLine(s.x, s.z, road2) < 12);
   samples.forEach((s, i) => {
     // smooth the crown profile a little between bumps
     const k = (crowns[Math.max(0, i - 1)] + crowns[i] * 2 + crowns[Math.min(crowns.length - 1, i + 1)]) / 4;
     const h = height * k;
     for (let j = 0; j < across; j++) {
       const t = (j / (across - 1)) * 2 - 1;
-      const y = j === 0 || j === across - 1 ? -1 : h * (1 - Math.pow(Math.abs(t), 5) * 0.75) + (r() - 0.5) * 2.2;
+      const y = open[i] || j === 0 || j === across - 1 ? -1.5 : h * (1 - Math.pow(Math.abs(t), 5) * 0.75) + (r() - 0.5) * 2.2;
       const x = s.x + s.nx * t * width * 0.5, z = s.z + s.nz * t * width * 0.5;
       pos.push(x, heightAt(x, z) + y, z);
       const l = 0.75 + r() * 0.3;

@@ -39,7 +39,7 @@ export const ground = {
 
 /** Hero camera, CleverFarm-style: high over the land, the three zones side by side in the middle. */
 export const camera = {
-  position: [0, 78, 150] as [number, number, number],
+  position: [0, 94, 201] as [number, number, number],
   target: [-4, 0, -104] as [number, number, number],
   fov: 40,
   /** How far the visitor may turn the view sideways, radians either side. */

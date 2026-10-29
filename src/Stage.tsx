@@ -4,6 +4,7 @@ import { Environment, PerformanceMonitor } from "@react-three/drei";
 import { Bloom, ChromaticAberration, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
+import "./land/clouds";
 import { camera, light, sky } from "./land/config";
 import { Landscape } from "./land/Landscape";
 import { SkyDome, sunDirection, uOffset } from "./land/SkyDome";
@@ -17,6 +18,15 @@ import { PowerLine } from "./land/PowerLine";
 import { Fences } from "./land/Fences";
 import { Orchard } from "./land/Orchard";
 import { Greenhouse } from "./land/Greenhouse";
+import { Road } from "./land/Road";
+import { Traffic } from "./land/Traffic";
+import { WindTurbines } from "./land/WindTurbines";
+import { Settlements } from "./land/Settlements";
+import { Birds } from "./land/Birds";
+import { Water } from "./land/Water";
+import { Railway } from "./land/Railway";
+import { Cows } from "./land/Cows";
+import { road2 } from "./land/world";
 import { DetailPatches } from "./land/DetailPatch";
 import { detectTier, refreshShadows, tickShadows, type Tier } from "./perf";
 
@@ -140,6 +150,16 @@ export function Stage() {
         <Fences />
         <Orchard />
         <Greenhouse />
+        <Road />
+        <Traffic lead />
+        <Road line={road2} />
+        <Traffic line={road2} />
+        <Water />
+        <Railway />
+        <Cows />
+        <WindTurbines />
+        <Settlements />
+        <Birds />
         <DetailPatches />
         {low ? (
           <EffectComposer multisampling={0}>
