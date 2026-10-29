@@ -7,6 +7,8 @@ import { fieldMaps, nearRect, STEP } from "./fieldMap";
 import { tex } from "./textures";
 import { wind, windGLSL } from "./wind";
 import { cloudClock } from "./clouds";
+import { harvestGLSL, harvestUniform } from "../farm/harvest";
+import { sunDirection } from "./SkyDome";
 
 /** Metres per repeat of the scanned detail textures. */
 const DETAIL = 5;
@@ -25,9 +27,13 @@ function terrainGeometry() {
  *  - wheat: drill rows, tramlines (paired tyre lines every 20 m), gusts rolling across
  *  - stubble: straw windrows left by the combine, tramlines, stubble rows
  *  - track: dirt with two darker tyre ruts and a grassy middle (painted in the map)
+ *  - Field A's wheat turns to fresh stubble wherever the harvest mask says it has been cut,
+ *    with the straw windrow the combine drops down each pass and its pressed track pair
  */
 function groundMaterial() {
   const maps = fieldMaps();
+  const sun = sunDirection();
+  const sunXZ = new THREE.Vector2(sun.x, sun.z).normalize();
   const m = new THREE.MeshStandardMaterial({ map: maps.far, roughness: 0.97 });
   const uniforms = {
     uGrass: { value: tex("leafy_grass", "diff") },
@@ -38,6 +44,7 @@ function groundMaterial() {
     uNearRect: { value: new THREE.Vector4(nearRect.x0, nearRect.z0, nearRect.w, nearRect.d) },
     uDetail: { value: world.size / DETAIL },
     uTime: wind.uniforms.uTime,
+    uHarvest: harvestUniform,
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -49,6 +56,8 @@ function groundMaterial() {
         uniform float uWorld, uDetail, uTime;
         uniform vec4 uNearRect;
         ${windGLSL}
+        ${harvestGLSL}
+        const vec2 SUN_XZ = vec2(${sunXZ.x.toFixed(4)}, ${sunXZ.y.toFixed(4)});
         // a soft line of width w (metres) every 'period' metres along coordinate x, fading out below a pixel
         float lines(float x, float period, float offset, float w) {
           float d = abs(fract(x / period + 0.5) * period - period * 0.5 - offset);
@@ -86,15 +95,22 @@ function groundMaterial() {
         float speck = DTEX(uStraw, 3.1).g;
         float macro = MTEX(uStraw, 7.0).r * 0.6 + MTEX(uGrass, 23.0).g * 0.4;
         float windrow = lines(rows + sin(along * 0.05) * 0.8 + sin(along * 0.31) * 0.25, 9.0, 0.0, 1.6 + speck * 0.8);
+        // the live harvest: the windrow down the middle of each combine path and the track pair either side
+        vec2 hPath = harvestPath(wxz);
+        float hAA = min(fwidth(hPath.x), 0.6);
+        float hAcross = hPath.x + sin((wxz.x + wxz.y) * 0.05) * 0.35 + sin((wxz.x - wxz.y) * 0.23) * 0.12;
+        float hWindrow = 1.0 - smoothstep(0.5, 0.75 + hAA, abs(hAcross) - speck * 0.15);
+        float hTrack = 1.0 - smoothstep(0.34, 0.42 + hAA, abs(abs(hPath.x) - 1.6));
+        vec2 hFw = fwidth(wxz);
 
         // --- each pixel computes only its own surface (types are large, coherent patches) ---
         vec3 col;
-        if (type < 0.5 || type > 7.5) {
+        if (type < 0.5 || abs(type - 8.0) < 0.5) {
           vec3 grassC = DTEX(uGrass, 1.0).rgb * vec3(0.72, 0.95, 0.5);
           grassC *= 0.82 + 0.36 * macro;
           grassC = mix(grassC, grassC * vec3(1.12, 1.0, 0.7), smoothstep(0.45, 0.75, macro));
           col = grassC;
-          if (type > 7.5) {
+          if (abs(type - 8.0) < 0.5) {
             // orchard: mown grass alleys with a bare strip under each tree row
             col = grassC * vec3(1.04, 1.1, 0.92) * (0.94 + 0.12 * mowStripe);
             col = mix(col, DTEX(uSoil, 0.6).rgb * vec3(0.92, 0.82, 0.7) * (0.9 + 0.2 * speck), underRow * 0.85);
@@ -111,6 +127,21 @@ function groundMaterial() {
             float tramVar = 0.35 + 0.3 * texture2D(uStraw, vec2(rows * 0.002, along * 0.01)).r;
             col = mix(col, DTEX(uSoil, 0.6).rgb * vec3(0.8, 0.7, 0.58), tram * tramVar);
           }
+          // cut by the combine: short pale stubble, the straw windrow, the pressed tracks
+          float hCut = harvestCut(wxz, hFw);
+          if (hCut > 0.001) {
+            vec3 soilC = DTEX(uSoil, 0.6).rgb;
+            // the front of the field was baled days ago: greyer stubble, only a trace of each windrow left
+            float baled = step(1.5, hPath.y);
+            vec3 stub = mix(soilC * vec3(1.1, 0.98, 0.8), strawC * vec3(1.55, 1.32, 0.88), 0.74 + 0.16 * drill) * (0.95 + 0.18 * speck) * (0.92 + 0.16 * macro);
+            stub = mix(stub, vec3(dot(stub, vec3(0.33))) * vec3(1.05, 1.0, 0.92), baled * 0.25);
+            stub = mix(stub, strawC * vec3(1.72, 1.46, 0.98) * (0.9 + 0.25 * speck), hWindrow * mix(0.85, 0.16, baled));
+            stub = mix(stub, stub * vec3(0.8, 0.76, 0.7), hTrack * mix(0.5, 0.28, baled));
+            stub = mix(stub, soilC * vec3(0.8, 0.7, 0.58), tram * 0.4);
+            // the standing crop's edge throws a long shadow over the fresh stubble in this low sun
+            if (baled < 0.5) stub *= 1.0 - 0.36 * harvestShade(wxz, SUN_XZ);
+            col = mix(col, stub, hCut);
+          }
         } else if (type < 5.5 && type > 4.5) {
           // stubble: pale chopped-straw windrows over short stubble and bare soil
           vec3 strawC = DTEX(uStraw, 0.7).rgb;
@@ -119,6 +150,12 @@ function groundMaterial() {
           col = mix(soilC * vec3(1.08, 0.95, 0.78), strawC * vec3(1.35, 1.14, 0.74), 0.55 + 0.25 * drill) * (0.92 + 0.2 * speck) * (0.9 + 0.2 * macro);
           col = mix(col, strawC * vec3(1.4, 1.18, 0.8), wr * 0.35);
           col = mix(col, soilC * vec3(0.7, 0.6, 0.5), tram * 0.6);
+        } else if (type > 8.5) {
+          vec3 soilC = DTEX(uSoil, 0.6).rgb;
+          // maize: only seen down the wheel ruts and between the canopy's rows (the canopy is its own mesh): shaded soil and fallen leaves
+          if (type < 9.5) col = mix(soilC * vec3(0.72, 0.64, 0.54), DTEX(uGrass, 1.0).rgb * vec3(0.5, 0.62, 0.3), 0.35 + 0.3 * speck) * 0.72;
+          // pads: compacted gravel, warm limestone grey with darker tyre-worn patches
+          else col = mix(soilC * vec3(1.16, 1.02, 0.84), vec3(0.72, 0.63, 0.5), 0.42) * (0.84 + 0.3 * speck) * (0.9 + 0.18 * macro);
         } else {
           vec3 soilC = DTEX(uSoil, 0.6).rgb;
           if (type < 2.5) col = soilC * vec3(0.95, 0.85, 0.75) * (0.72 + 0.28 * furrow); // ploughed
@@ -127,7 +164,7 @@ function groundMaterial() {
           else if (type < 6.5) col = mix(soilC * vec3(1.08, 0.98, 0.84), vec3(0.66, 0.58, 0.46), 0.35) * (0.85 + 0.3 * speck) * (0.9 + 0.2 * macro); // yard
           else col = mix(soilC, vec3(0.62, 0.55, 0.45), 0.3) * 0.82; // rut
         }
-        col *= (type < 0.5 || type > 6.5) ? 1.0 : lightVar;
+        col *= (type > 0.5 && type < 6.5) ? lightVar : 1.0;
         diffuseColor.rgb *= col;`,
       );
   };

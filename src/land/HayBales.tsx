@@ -2,10 +2,11 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { distToLine, inPolygon, plots, type Pt } from "./layout";
 import { railway } from "./world";
-import { heightAt } from "./terrain";
+import { groundAt } from "./terrain";
 import { tex } from "./textures";
 import { rng } from "./Wheat";
 import { ground } from "./config";
+import { fieldA, passWidth, passX0 } from "../farm/layout";
 
 /** End face of a round bale: the rolled straw spiral, drawn on a canvas. */
 function endTexture() {
@@ -50,6 +51,12 @@ export function HayBales() {
     scatter(stubble[1].pts, 110, -1180, -620, -110, 290, 24);
     scatter(stubble[0].pts, 22, -470, -276, -150, -40, 26);
     scatter(stubble[2].pts, 14, 270, 530, 170, 462, 26);
+    // the front of Field A, harvested last week: bales where the baler dropped them along each windrow
+    // (their own random stream, so the bales above stay where they were)
+    const rb = rng(43);
+    for (let x = passX0 - passWidth / 2; x < fieldA.x1 - 4; x += passWidth)
+      for (let z = fieldA.liveZ1 + 9 + rb() * 20; z < fieldA.z1 - 6; z += 26 + rb() * 22)
+        if (rb() < 0.7) out.push({ x: x + (rb() - 0.5) * 1.5, z, rot: (rb() - 0.5) * 0.4 });
     return out;
   }, []);
 
@@ -68,7 +75,7 @@ export function HayBales() {
     spots.forEach((s, i) => {
       e.set(0, s.rot, Math.PI / 2);
       q.setFromEuler(e);
-      m.compose(new THREE.Vector3(s.x, heightAt(s.x, s.z) + 0.72, s.z), q, new THREE.Vector3(1, 1, 1));
+      m.compose(new THREE.Vector3(s.x, groundAt(s.x, s.z) + 0.72, s.z), q, new THREE.Vector3(1, 1, 1));
       mesh.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;

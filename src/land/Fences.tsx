@@ -31,20 +31,21 @@ export const gates = {
 function runs(): { pts: Pt[]; gaps: { at: Pt; w: number }[] }[] {
   const back = -198;
   return [
-    // across the foreground, between the pasture strip and the land, with a gate on the main track
-    { pts: [[-560, fieldFront + 4], [540, fieldFront + 4]], gaps: [{ at: gates.front, w: 9 }] },
+    // across the foreground, between the pasture strip and the land (and on along the front of the farm), with a gate on the main track
+    { pts: [[-560, fieldFront + 4], [720, fieldFront + 4]], gaps: [{ at: gates.front, w: 9 }] },
     // around the orchard, gate onto the cross track
     { pts: ring(orchard), gaps: [{ at: gates.orchard, w: 6 }] },
     // around the greenhouse lot, gate where the main track arrives
     { pts: ring(greenhouseLot), gaps: [{ at: gates.greenhouse, w: 9 }] },
     // the cattle pasture behind the camera, its gate onto the main track
     { pts: ring(pasture), gaps: [{ at: [-10, 300], w: 5 }] },
-    // the pasture behind the zones, with openings where the side tracks end
+    // the pasture behind the zones, then behind the farm's grain yard and pivot field, with openings where the tracks run out to the road
     {
-      pts: [[-470, back + 10], [-250, back], [470, back + 22]],
+      pts: [[-470, back + 10], [-250, back], [100, back - 4], [346, back - 4], [470, back + 15], [720, back + 15]],
       gaps: [
         { at: [tracks.west[1][0], back], w: 8 },
-        { at: [tracks.east[1][0], back + 8], w: 8 },
+        { at: [tracks.east[1][0], back - 3], w: 8 },
+        { at: [tracks.farm[0][0], back - 4], w: 8 },
       ],
     },
   ];

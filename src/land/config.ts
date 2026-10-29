@@ -35,6 +35,9 @@ export const ground = {
   yard: 6,
   rut: 7,
   orchard: 8,
+  maize: 9,
+  /** gravel and concrete pads: the grain yard, the pump station */
+  pad: 10,
 } as const;
 
 /** Hero camera, CleverFarm-style: high over the land, the three zones side by side in the middle. */

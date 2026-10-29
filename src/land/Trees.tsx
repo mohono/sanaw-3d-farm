@@ -250,6 +250,9 @@ function plantings() {
   // hedgerow trees along the far-left field boundary
   for (let t = 0; t <= 1; t += 0.07 + r() * 0.05) put(-472 - 88 * t + (r() - 0.5) * 4, -178 + 300 * t, 9 + r() * 7);
   worldPlantings(r, put, putIn);
+  // none on the farm's fields and yard (filtered after every random draw, so nothing else moves)
+  const onFarm = (s: TreeSpot) => s.x > 100 && s.x < 725 && s.z > -180 && s.z < 146;
+  for (const list of far) list.splice(0, list.length, ...list.filter((s) => !onFarm(s)));
   // shade trees around the greenhouse service house and behind the glass house (full detail)
   const near: TreeSpot[] = [
     { x: 80, z: -58, h: 12, rot: 0.4 },

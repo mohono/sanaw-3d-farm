@@ -1,6 +1,7 @@
 import { world } from "./config";
 import { distToLine } from "./layout";
 import { lake, lakeDist, river, riverFloor, riverWater } from "./world";
+import { pads } from "../farm/layout";
 
 /** Smooth 2D value noise in [0, 1]. */
 function hash(x: number, y: number) {
@@ -22,14 +23,15 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /**
- * Ground height at (x, z): the three zones in the middle are graded flat, the wheat on
- * the right swells gently toward the back, and the land beyond rolls softly into the haze.
+ * Ground height at (x, z): the three zones in the middle are graded flat, the pivot field
+ * on the right swells gently toward the back, and the land beyond rolls softly into the haze.
  */
-function baseHeightAt(x: number, z: number) {
+function naturalHeightAt(x: number, z: number) {
   // gentle swells everywhere near the farm
   const near = (fbm(x / 260 + 3, z / 260 + 9) - 0.5) * 5;
-  // the wheat (right of the zones) rises gently toward the back
-  const rise = smooth(70, 220, x) * smooth(260, -150, z) * 7;
+  // the pivot field (beyond the wheat and the farm road) rises gently toward the back;
+  // the wheat and the grain yard stay on the near-level ground in front of it
+  const rise = smooth(330, 480, x) * smooth(260, -150, z) * 7;
   // the three zones and the meadow in front of them are graded flat
   const zx = Math.max(0, Math.max(-250 - x, x - 72)), zz = Math.max(0, Math.max(-200 - z, z - 150));
   const flat = 1 - smooth(0, 60, Math.hypot(zx, zz));
@@ -39,6 +41,24 @@ function baseHeightAt(x: number, z: number) {
   // kept low so they stay under the photographed horizon line
   const hills = smooth(1400, 2400, d) * fbm(x / 1100 + 7, z / 1100 + 3) * 24;
   return (near + rise) * (1 - flat) + rolling + hills;
+}
+
+let padLevels: number[] | null = null;
+
+/** The land with the farm's pads (yard, pump station, weather plot) graded flat at their mean height. */
+function baseHeightAt(x: number, z: number) {
+  padLevels ??= pads.map((p) => {
+    let sum = 0;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) sum += naturalHeightAt(p.x0 + ((p.x1 - p.x0) * i) / 4, p.z0 + ((p.z1 - p.z0) * j) / 4);
+    return sum / 25;
+  });
+  let h = naturalHeightAt(x, z);
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i];
+    const d = Math.hypot(Math.max(0, p.x0 - x, x - p.x1), Math.max(0, p.z0 - z, z - p.z1));
+    if (d < p.blend) h += (padLevels[i] - h) * (1 - smooth(0, p.blend, d));
+  }
+  return h;
 }
 
 const riverX = [Math.min(...river.pts.map((p) => p[0])) - river.bank - 20, Math.max(...river.pts.map((p) => p[0])) + river.bank + 20];

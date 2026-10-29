@@ -2,8 +2,9 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { ground } from "./config";
 import { distToEdge, distToTrack, inPolygon, plots, trackWidth, vergeWidth } from "./layout";
-import { heightAt } from "./terrain";
+import { groundAt } from "./terrain";
 import { wind, windGLSL } from "./wind";
+import { harvestGLSL, harvestUniform } from "../farm/harvest";
 
 export function rng(seed: number) {
   let a = seed >>> 0;
@@ -92,6 +93,42 @@ export function tuftGeometry() {
 }
 
 /**
+ * Wheat tufts that sway in the shared wind and vanish wherever the combine has cut
+ * (shared by the field-edge band here and the cut-edge wall that follows the harvest).
+ */
+export function wheatMaterial() {
+  const m = new THREE.MeshStandardMaterial({ map: wheatTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = wind.uniforms.uTime;
+    sh.uniforms.uHarvest = harvestUniform;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>\nuniform float uTime;\nvarying float vH;\n${windGLSL}\n${harvestGLSL}`)
+      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, vec3(0.0, 1.0, 0.0), 0.6));")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vH = uv.y;
+        vec3 ip = instanceMatrix[3].xyz;
+        float gust = gustAt(ip.xz, uTime);
+        float bend = vH * vH;
+        transformed.x += (gust * 0.16 + 0.05) * bend;
+        transformed.z += (gust * 0.10) * bend;
+        transformed.y -= abs(gust) * 0.04 * bend;
+        // cut: gone
+        transformed *= 1.0 - harvestCutAt(ip.xz);`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vH;")
+      // stalks are shaded deeper down in the crop
+      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= mix(0.6, 1.02, smoothstep(0.1, 0.9, vH));")
+      // both faces keep the near-upward normal (three.js would flip it on the back face, and a
+      // crop seen against this low sun would turn black)
+      .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);");
+  };
+  return m;
+}
+
+/**
  * The standing crop's edge: instanced wheat tufts in a band along the track and the field
  * borders, so the crop stands up as a wall of stalks where the land changes.
  */
@@ -108,8 +145,9 @@ export function Wheat() {
     const col = new THREE.Color();
     const clear = trackWidth / 2 + vergeWidth + 0.2;
     const step = 0.55;
-    for (let z = -205; z < 145; z += step)
-      for (let x = 70; x < 525; x += step) {
+    const xs = field.pts.map((p) => p[0]), zs = field.pts.map((p) => p[1]);
+    for (let z = Math.min(...zs) - 1; z < Math.max(...zs) + 1; z += step)
+      for (let x = Math.min(...xs) - 1; x < Math.max(...xs) + 1; x += step) {
         const px = x + (r() - 0.5) * step, pz = z + (r() - 0.5) * step;
         // only a band along the field's edges: that is where a crop shows as a wall of stalks;
         // inside the field, at this distance, the shaded surface reads better than any geometry
@@ -121,7 +159,7 @@ export function Wheat() {
         const h = 0.88 + r() * 0.22;
         e.set((r() - 0.5) * 0.12, r() * Math.PI, (r() - 0.5) * 0.12);
         q.setFromEuler(e);
-        mx.compose(v.set(px, heightAt(px, pz) - 0.05, pz), q, s.set(1.25 + r() * 0.5, h, 1.25 + r() * 0.5));
+        mx.compose(v.set(px, groundAt(px, pz) - 0.05, pz), q, s.set(1.25 + r() * 0.5, h, 1.25 + r() * 0.5));
         m.push(...mx.elements);
         col.setRGB(0.92 + r() * 0.16, 0.9 + r() * 0.14, 0.86 + r() * 0.14);
         c.push(col.r, col.g, col.b);
@@ -137,31 +175,7 @@ export function Wheat() {
     mesh.computeBoundingSphere();
   }, [matrices, colors]);
 
-  const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ map: wheatTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75 });
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = wind.uniforms.uTime;
-      sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", `#include <common>\nuniform float uTime;\nvarying float vH;\n${windGLSL}`)
-        .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, vec3(0.0, 1.0, 0.0), 0.6));")
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-          vH = uv.y;
-          vec3 ip = instanceMatrix[3].xyz;
-          float gust = gustAt(ip.xz, uTime);
-          float bend = vH * vH;
-          transformed.x += (gust * 0.16 + 0.05) * bend;
-          transformed.z += (gust * 0.10) * bend;
-          transformed.y -= abs(gust) * 0.04 * bend;`,
-        );
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vH;")
-        // stalks are shaded deeper down in the crop
-        .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= mix(0.85, 1.3, smoothstep(0.1, 0.9, vH));");
-    };
-    return m;
-  }, []);
+  const material = useMemo(wheatMaterial, []);
 
   return <instancedMesh ref={ref} args={[geometry, material, count]} receiveShadow />;
 }

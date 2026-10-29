@@ -4,6 +4,7 @@
 
 import * as THREE from "three";
 import { ground } from "./config";
+import { farmRoad, fieldA } from "../farm/layout";
 
 export type Pt = [number, number];
 export type Plot = { type: number; pts: Pt[]; /** crop-row direction, radians */ rows: number; light: number };
@@ -37,6 +38,8 @@ export const tracks = {
     [95, -24],
     [95, -244],
   ] as Pt[],
+  /** the farm road between the wheat and the pivot field, from the country road down to the pump station */
+  farm: farmRoad,
 };
 export const trackList: Pt[][] = Object.values(tracks);
 export const trackWidth = 4.6;
@@ -128,21 +131,19 @@ export const plots: Plot[] = [
       [-560, 120],
     ],
   },
-  // right: the farm, standing wheat from the foreground back to the pasture, rising gently
+  // right: the farm's Field A, ripe wheat with its drill rows and tramlines along z (the pivot field and the yard are painted in fieldMap.ts)
   {
     type: ground.wheat,
-    rows: 1.95,
+    rows: 0,
     light: 0.6,
     pts: [
-      [103, 140],
-      [103, -200],
-      [300, -200],
-      [470, -176],
-      [520, 160],
-      [520, 140],
+      [fieldA.x0, fieldA.z1],
+      [fieldA.x0, fieldA.z0],
+      [fieldA.x1, fieldA.z0],
+      [fieldA.x1, fieldA.z1],
     ],
   },
-  // pasture behind the three zones, before the tree belt
+  // pasture behind the three zones and the farm, before the tree belt
   {
     type: ground.meadow,
     rows: 0,
@@ -150,6 +151,8 @@ export const plots: Plot[] = [
     pts: [
       [-470, -186],
       [470, -176],
+      [760, -182],
+      [760, -300],
       [480, -300],
       [-480, -300],
     ],
@@ -157,7 +160,7 @@ export const plots: Plot[] = [
   // behind the camera, south of the foreground fence: ploughland, young maize and stubble around the cattle pasture
   { type: ground.ploughed, rows: 0.12, light: 0.78, pts: [[-560, 152], [-247, 152], [-247, 472], [-560, 472]] },
   { type: ground.greenCrop, rows: 1.57, light: 0.55, pts: [[14, 152], [250, 152], [250, 472], [14, 472]] },
-  { type: ground.stubble, rows: 0.92, light: 0.62, pts: [[262, 160], [540, 160], [540, 472], [262, 472]] },
+  { type: ground.stubble, rows: 0.92, light: 0.62, pts: [[262, 160], [700, 160], [700, 472], [262, 472]] },
   // distant fields on the left (round bales), paler in the haze
   { type: ground.stubble, rows: 0.4, light: 0.75, pts: [[-1200, -120], [-600, -150], [-620, 260], [-1150, 300]] },
   { type: ground.wheat, rows: 1.1, light: 0.4, pts: [[-1250, -700], [-560, -620], [-600, -200], [-1200, -180]] },
@@ -165,6 +168,12 @@ export const plots: Plot[] = [
 
 /** Everything near the camera is drawn by hand; the random patchwork only fills the rest. */
 export const authoredBounds = { x: [-620, 540] as [number, number], z: [-320, 480] as [number, number] };
+/**
+ * The sharp near map covers the authored land plus the farm's eastern fields (to the river).
+ * Kept apart from authoredBounds on purpose: widening that would re-deal the random far
+ * patchwork and its hedgerows (they draw random numbers only for the cells they keep).
+ */
+export const nearBounds = { x: [-620, 760] as [number, number], z: authoredBounds.z };
 
 /** Is (x, z) inside the polygon? (even–odd rule) */
 export function inPolygon(x: number, z: number, pts: Pt[]) {

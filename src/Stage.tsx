@@ -28,6 +28,7 @@ import { Railway } from "./land/Railway";
 import { Cows } from "./land/Cows";
 import { road2 } from "./land/world";
 import { DetailPatches } from "./land/DetailPatch";
+import { Farm } from "./farm/Farm";
 import { detectTier, refreshShadows, tickShadows, type Tier } from "./perf";
 
 /**
@@ -142,6 +143,7 @@ export function Stage() {
         <Sun tier={tier} />
         <Landscape />
         <Wheat />
+        <Farm />
         <Verges />
         <Trees />
         <HayBales />

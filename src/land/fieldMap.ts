@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import { ground, world } from "./config";
 import { elevator, lake, railway, river, road2, siding, woodland } from "./world";
-import { authoredBounds, road, farmstead, greenhouseLot, offsetLine, orchard, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
+import { fieldB, maizeRadius, pivot, pumpPad, yard } from "../farm/layout";
+import { authoredBounds, nearBounds, road, farmstead, greenhouseLot, offsetLine, orchard, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
 
 // The land painted into one data texture the ground shader reads:
 //   R = ground type × STEP, G = crop-row direction (0–1 → 0–π), B = per-field brightness.
 // Anti-aliased edge pixels fall between type ids and read as meadow: a natural grass margin.
 
-export const STEP = 30;
+export const STEP = 25;
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -176,6 +177,27 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
   poly(greenhouseLot);
   g.fill();
 
+  // the farm: Field B's dry corners (last year's stubble), the pivot's maize circle inside them, and the graded pads
+  {
+    const rect = (r: { x0: number; z0: number; x1: number; z1: number }): Pt[] => [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
+    g.fillStyle = rgb(ground.stubble, Math.PI / 2, 0.66);
+    poly(rect(fieldB));
+    g.fill();
+    g.save();
+    poly(rect(fieldB));
+    g.clip();
+    g.fillStyle = rgb(ground.maize, 0, 0.55);
+    g.beginPath();
+    g.arc(X(pivot.x), Z(pivot.z), maizeRadius * sx, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+    g.fillStyle = rgb(ground.pad, 0, 0.5);
+    for (const r of [yard, pumpPad]) {
+      poly(rect(r));
+      g.fill();
+    }
+  }
+
   // tracks: all verges first, then the dirt, ruts and grassy middles on top (so junctions merge)
   const line = (w: number, style: string, pts: Pt[]) => {
     g.strokeStyle = style;
@@ -202,12 +224,12 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
   return t;
 }
 
-/** The hand-drawn area, painted sharply (about 0.35 m per pixel). */
+/** The hand-drawn area and the farm's eastern fields, painted sharply (about 0.35 m per pixel). */
 export const nearRect: Rect = {
-  x0: authoredBounds.x[0],
-  z0: authoredBounds.z[0],
-  w: authoredBounds.x[1] - authoredBounds.x[0],
-  d: authoredBounds.z[1] - authoredBounds.z[0],
+  x0: nearBounds.x[0],
+  z0: nearBounds.z[0],
+  w: nearBounds.x[1] - nearBounds.x[0],
+  d: nearBounds.z[1] - nearBounds.z[0],
 };
 
 let maps: { far: THREE.Texture; near: THREE.Texture } | null = null;

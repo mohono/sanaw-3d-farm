@@ -7,6 +7,9 @@ export type Tier = "low" | "high";
 
 /** Integrated and mobile GPUs get the light settings; everything else the full ones. */
 export function detectTier(): Tier {
+  // ?tier=low|high forces a tier (for checking both on one machine)
+  const forced = new URLSearchParams(location.search).get("tier");
+  if (forced === "low" || forced === "high") return forced;
   try {
     const gl = document.createElement("canvas").getContext("webgl2");
     const info = gl?.getExtension("WEBGL_debug_renderer_info");
