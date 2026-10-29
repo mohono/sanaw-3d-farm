@@ -1,0 +1,167 @@
+import { useLayoutEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import { ground } from "./config";
+import { distToEdge, distToTrack, inPolygon, plots, trackWidth, vergeWidth } from "./layout";
+import { heightAt } from "./terrain";
+import { wind, windGLSL } from "./wind";
+
+export function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A tuft of ripe wheat drawn on a canvas: stalks, plump ears and fine awns, on transparency. */
+function wheatTexture() {
+  const W = 256, H = 512;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  const r = rng(5);
+  for (let i = 0; i < 46; i++) {
+    const x0 = W * (0.12 + r() * 0.76);
+    const top = H * (0.03 + r() * 0.12);
+    const lean = (r() - 0.5) * W * 0.18;
+    const x1 = x0 + lean;
+    const shade = 0.75 + r() * 0.35;
+    const stalk = (l: number) => `rgb(${Math.round(196 * shade * l)},${Math.round(160 * shade * l)},${Math.round(92 * shade * l)})`;
+    // stalk
+    g.strokeStyle = stalk(0.85);
+    g.lineWidth = 1.6 + r() * 0.8;
+    g.beginPath();
+    g.moveTo(x0, H);
+    g.quadraticCurveTo(x0 + lean * 0.2, (H + top) / 2, x1, top + H * 0.09);
+    g.stroke();
+    // ear: stacked grains along a short spike
+    const earLen = H * (0.075 + r() * 0.03);
+    const tilt = Math.atan2(lean, H) * 2 + (r() - 0.5) * 0.25;
+    g.save();
+    g.translate(x1, top + H * 0.09);
+    g.rotate(tilt);
+    for (let k = 0; k < 9; k++) {
+      const y = -(k / 9) * earLen;
+      const w = 4.2 - k * 0.25;
+      g.fillStyle = stalk(1.05 - k * 0.02);
+      g.beginPath();
+      g.ellipse(-w * 0.45, y, w * 0.55, 4.5, -0.35, 0, Math.PI * 2);
+      g.ellipse(w * 0.45, y - 2, w * 0.55, 4.5, 0.35, 0, Math.PI * 2);
+      g.fill();
+    }
+    // awns
+    g.strokeStyle = stalk(1.1);
+    g.lineWidth = 0.7;
+    for (let k = 0; k < 7; k++) {
+      const y = -(k / 7) * earLen;
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo((r() - 0.5) * 14, y - 18 - r() * 16);
+      g.stroke();
+    }
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Two crossed cards, 1 m tall at scale 1, base at the origin. */
+export function tuftGeometry() {
+  const a = new THREE.PlaneGeometry(0.8, 1, 1, 3).translate(0, 0.5, 0);
+  const b = a.clone().rotateY(Math.PI / 2);
+  const g = new THREE.BufferGeometry();
+  const merge = (name: string) => {
+    const x = a.getAttribute(name), y = b.getAttribute(name);
+    const arr = new Float32Array(x.array.length + y.array.length);
+    arr.set(x.array as Float32Array);
+    arr.set(y.array as Float32Array, x.array.length);
+    g.setAttribute(name, new THREE.BufferAttribute(arr, x.itemSize));
+  };
+  merge("position");
+  merge("normal");
+  merge("uv");
+  const ia = a.getIndex()!.array, n = a.getAttribute("position").count;
+  g.setIndex([...ia, ...Array.from(ia, (i) => i + n)]);
+  return g;
+}
+
+/**
+ * The standing crop's edge: instanced wheat tufts in a band along the track and the field
+ * borders, so the crop stands up as a wall of stalks where the land changes.
+ */
+export function Wheat() {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const geometry = useMemo(tuftGeometry, []);
+  const field = plots.find((p) => p.type === ground.wheat)!;
+
+  const { count, matrices, colors } = useMemo(() => {
+    const r = rng(9);
+        const m: number[] = [];
+    const c: number[] = [];
+    const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
+    const col = new THREE.Color();
+    const clear = trackWidth / 2 + vergeWidth + 0.2;
+    const step = 0.45;
+    for (let z = -205; z < 145; z += step)
+      for (let x = 70; x < 525; x += step) {
+        const px = x + (r() - 0.5) * step, pz = z + (r() - 0.5) * step;
+        // only a band along the field's edges: that is where a crop shows as a wall of stalks;
+        // inside the field, at this distance, the shaded surface reads better than any geometry
+        const edge = distToTrack(px, pz);
+        if (edge < clear) continue;
+        const rim = Math.min(edge - clear, distToEdge(px, pz, field.pts));
+        if (rim > 4.5 || r() < rim / 6) continue;
+        if (!inPolygon(px, pz, field.pts)) continue;
+        const h = 0.88 + r() * 0.22;
+        e.set((r() - 0.5) * 0.12, r() * Math.PI, (r() - 0.5) * 0.12);
+        q.setFromEuler(e);
+        mx.compose(v.set(px, heightAt(px, pz) - 0.05, pz), q, s.set(1.25 + r() * 0.5, h, 1.25 + r() * 0.5));
+        m.push(...mx.elements);
+        col.setRGB(0.92 + r() * 0.16, 0.9 + r() * 0.14, 0.86 + r() * 0.14);
+        c.push(col.r, col.g, col.b);
+      }
+    return { count: c.length / 3, matrices: new Float32Array(m), colors: new Float32Array(c) };
+  }, [field]);
+
+  useLayoutEffect(() => {
+    const mesh = ref.current!;
+    mesh.instanceMatrix.array.set(matrices);
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+    mesh.computeBoundingSphere();
+  }, [matrices, colors]);
+
+  const material = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ map: wheatTexture(), alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = wind.uniforms.uTime;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", `#include <common>\nuniform float uTime;\nvarying float vH;\n${windGLSL}`)
+        .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, vec3(0.0, 1.0, 0.0), 0.6));")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          vH = uv.y;
+          vec3 ip = instanceMatrix[3].xyz;
+          float gust = gustAt(ip.xz, uTime);
+          float bend = vH * vH;
+          transformed.x += (gust * 0.16 + 0.05) * bend;
+          transformed.z += (gust * 0.10) * bend;
+          transformed.y -= abs(gust) * 0.04 * bend;`,
+        );
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vH;")
+        // stalks are shaded deeper down in the crop
+        .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= mix(0.85, 1.3, smoothstep(0.1, 0.9, vH));");
+    };
+    return m;
+  }, []);
+
+  return <instancedMesh ref={ref} args={[geometry, material, count]} receiveShadow frustumCulled={false} />;
+}

@@ -1,0 +1,51 @@
+:root {
+  --bg-top: #d9ecf7;
+  --bg-bottom: #eef6ee;
+  --panel: rgba(255, 255, 255, 0.7);
+  --text: #0f231e;
+  --muted: #4a5f57;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-family: "Inter", "Vazirmatn", system-ui, sans-serif;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 35%, var(--bg-bottom) 0%, var(--bg-top) 100%);
+}
+
+.topbar {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--panel);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px -12px rgba(15, 35, 30, 0.35);
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.product {
+  color: var(--muted);
+  font-size: 14px;
+}
