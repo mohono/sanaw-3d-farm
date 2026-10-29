@@ -1,3 +1,4 @@
+import { Combine } from "./Combine";
 import { CutEdge } from "./CutEdge";
 import { Maize } from "./Maize";
 import { WheatCanopy } from "./WheatCanopy";
@@ -9,6 +10,7 @@ export function Farm() {
       <WheatCanopy />
       <CutEdge />
       <Maize />
+      <Combine />
     </group>
   );
 }

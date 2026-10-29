@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { heightAt } from "./terrain";
 import { rng } from "./Wheat";
+import { bar, V } from "../kit/geo";
 
 // A wide-span glass greenhouse in the middle of the lot: eight steep glass gables, 16 m each,
 // with their ridges running toward the camera so the gable fronts face the hero view. Frame members are instanced boxes;
@@ -19,16 +20,6 @@ export const greenhouse = {
   /** roof pitch about 31° */
   ridge: 12.3,
 };
-
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-
-/** Box from a to b (thickness w), as an instance matrix. */
-function bar(a: THREE.Vector3, b: THREE.Vector3, w: number, h = w) {
-  const d = b.clone().sub(a);
-  const len = d.length();
-  const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize());
-  return new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, V(w, len, h));
-}
 
 function frame() {
   const { width: W, depth: D, span, bay, eave, ridge } = greenhouse;

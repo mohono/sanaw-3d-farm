@@ -6,6 +6,7 @@ import { inPolygon } from "./layout";
 import { heightAt } from "./terrain";
 import { rng } from "./Wheat";
 import { pasture } from "./world";
+import { tint } from "../kit/geo";
 
 // A small herd in the pasture behind the camera: mostly grazing, heads down, shuffling a step
 // now and then; sometimes one lifts its head or ambles to a fresh patch. Simple low-poly cattle
@@ -23,19 +24,9 @@ const coats: Coat[] = [
   { base: "#d8cab0" },
 ];
 
-function paint(geo: THREE.BufferGeometry, color: string) {
-  const g = (geo.index ? geo.toNonIndexed() : geo).deleteAttribute("uv");
-  const c = new THREE.Color(color);
-  const n = g.getAttribute("position").count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  return g;
-}
-
 /** Body, legs, tail and udder, facing +x, standing on y = 0. */
 function bodyGeometry(coat: Coat, r: () => number) {
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
   const parts = [box(1.9, 0.85, 0.72, 0, 1.12, 0, coat.base), box(0.5, 0.7, 0.62, 0.95, 1.18, 0, coat.base)];
   for (const [x, z] of [[0.68, 0.24], [0.68, -0.24], [-0.7, 0.24], [-0.7, -0.24]]) parts.push(box(0.17, 0.82, 0.17, x, 0.41, z, coat.base), box(0.19, 0.1, 0.19, x, 0.05, z, "#2a2522"));
   parts.push(box(0.06, 0.75, 0.06, -0.97, 0.98, 0, coat.base), box(0.1, 0.18, 0.1, -0.97, 0.56, 0, "#2a2522"));
@@ -50,7 +41,7 @@ function bodyGeometry(coat: Coat, r: () => number) {
 
 /** The head on its neck, pivoting at the shoulders (origin), pointing along +x. */
 function headGeometry(coat: Coat) {
-  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
   return mergeGeometries([
     box(0.75, 0.36, 0.34, 0.38, 0, 0, coat.base), // neck
     box(0.42, 0.46, 0.3, 0.86, -0.02, 0, coat.patch && coat.base !== "#efeee9" ? coat.patch : coat.base),

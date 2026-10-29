@@ -5,6 +5,7 @@ import { farmstead, village } from "./layout";
 import { elevator } from "./world";
 import { groundAt } from "./terrain";
 import { rng } from "./Wheat";
+import { tint } from "../kit/geo";
 
 // The neighbours, seen across the fields beyond the shelter belt: a working farmstead
 // (barn, machine shed, farmhouse, grain bins with their elevator leg) and, farther off on
@@ -13,17 +14,6 @@ import { rng } from "./Wheat";
 // Out west by the railway stands the country grain elevator.
 
 type Piece = { geo: THREE.BufferGeometry; color: string };
-
-/** Paint every vertex of a geometry one colour (and drop what the merged mesh doesn't use). */
-function tint(geo: THREE.BufferGeometry, color: string) {
-  const g = (geo.index ? geo.toNonIndexed() : geo).deleteAttribute("uv");
-  const c = new THREE.Color(color);
-  const n = g.getAttribute("position").count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  return g;
-}
 
 /** Lowest ground under a footprint, so buildings on a slope get a plinth instead of floating. */
 function baseOf(x: number, z: number, w: number, d: number) {

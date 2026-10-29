@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { road, roadPath, type Pt } from "./layout";
 import { roadSurfaceAt } from "./terrain";
+import { box, pair, prism } from "../kit/geo";
 
 // Light traffic on the country road: a car now and then, a pickup, a van, a delivery truck,
 // a grain truck, and once in a while a tractor that holds everyone up. Vehicles are built
@@ -29,18 +30,6 @@ const DARK = "#1c1d1f";
 const TRIM = "#3a3c3f";
 const LAMP = "#ece9dc";
 const TAIL = "#7a1712";
-
-/** A side profile (x forward, y up) extruded across the vehicle's width. */
-function prism(profile: [number, number][], width: number) {
-  const shape = new THREE.Shape(profile.map(([x, y]) => new THREE.Vector2(x, y)));
-  const g = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 1 });
-  return g.translate(0, 0, -width / 2);
-}
-/** Box spanning x0–x1, y0–y1, centred across the width (z), optionally shifted by cz. */
-function box(x0: number, x1: number, y0: number, y1: number, width: number, cz = 0) {
-  return new THREE.BoxGeometry(x1 - x0, y1 - y0, width).translate((x0 + x1) / 2, (y0 + y1) / 2, cz);
-}
-const pair = (geo: () => THREE.BufferGeometry, z: number) => [geo().translate(0, 0, z), geo().translate(0, 0, -z)];
 
 /** The parts that sit at both ends of every road vehicle: lamps and bumpers. */
 function lamps(front: number, rear: number, y: number, half: number): Part[] {
