@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
-import { heightAt } from "./terrain";
+import { groundAt, heightAt } from "./terrain";
 import { offsetLine, tracks, type Pt } from "./layout";
 import { tex } from "./textures";
 
@@ -157,26 +157,36 @@ function Pylons() {
 
 // ── local supply: wooden utility poles along the main track to the greenhouse ──────────
 
-/** Where the poles stand: along the main track's right verge, from behind the camera to the greenhouse service house. */
-function polePlaces() {
-  const line: Pt[] = [...offsetLine(tracks.main, -7.5), [34, -34], [65, -40]];
+/** The supply to the greenhouse: along the main track's right verge, from behind the camera to the service house. */
+const mainSupply: Pt[] = [...offsetLine(tracks.main, -7.5), [34, -34], [65, -40]];
+
+/** Where the poles stand along a line, about `every` metres apart (each turned along the line). */
+function polePlaces(line: Pt[], every = 44) {
   const out: { p: THREE.Vector3; heading: number }[] = [];
   let carry = 0;
   for (let i = 0; i < line.length - 1; i++) {
     const [ax, az] = line[i], [bx, bz] = line[i + 1];
     const len = Math.hypot(bx - ax, bz - az);
     const heading = Math.atan2(bx - ax, bz - az);
-    for (let d = carry; d < len; d += 44) {
+    for (let d = carry; d < len; d += every) {
       const x = ax + ((bx - ax) * d) / len, z = az + ((bz - az) * d) / len;
-      out.push({ p: V(x, heightAt(x, z), z), heading });
-      carry = d + 44 - len;
+      out.push({ p: V(x, groundAt(x, z), z), heading });
+      carry = d + every - len;
     }
   }
+  // always a pole at the very end, where the line is taken off
+  const [ex, ez] = line[line.length - 1];
+  if (Math.hypot(out[out.length - 1].p.x - ex, out[out.length - 1].p.z - ez) > 4) out.push({ p: V(ex, groundAt(ex, ez), ez), heading: out[out.length - 1].heading });
   return out;
 }
 
-function UtilityPoles() {
-  const places = useMemo(polePlaces, []);
+/**
+ * Wooden poles carrying three wires along a line; the poles listed in `transformers` (indices,
+ * negative from the end) carry a pole-mounted transformer.
+ */
+export function UtilityPoles({ line = mainSupply, every = 44, transformers = [-1] }: { line?: Pt[]; every?: number; transformers?: number[] }) {
+  const places = useMemo(() => polePlaces(line, every), [line, every]);
+  const withTx = new Set(transformers.map((i) => (i < 0 ? places.length + i : i)));
   const wood = useMemo(() => {
     const map = tex("bark_brown_02", "diff").clone();
     map.repeat.set(1, 6);
@@ -208,8 +218,8 @@ function UtilityPoles() {
               <meshStandardMaterial color="#d9d6cc" roughness={0.3} />
             </mesh>
           ))}
-          {/* the last pole, by the service house, carries the transformer */}
-          {i === places.length - 1 && (
+          {/* the pole where the line is taken off carries the transformer */}
+          {withTx.has(i) && (
             <mesh position={[0, H - 3, 0.42]} castShadow>
               <cylinderGeometry args={[0.36, 0.36, 1.1, 14]} />
               <meshStandardMaterial color="#7d858a" metalness={0.4} roughness={0.55} />
