@@ -25,5 +25,6 @@ if (import.meta.env.DEV)
       rate: (r: number) => void (farmClock.rate = r),
       pause: () => void (farmClock.paused = true),
       resume: () => void (farmClock.paused = false),
+      moments: () => import("./logistics").then((m) => m.moments),
     },
   });

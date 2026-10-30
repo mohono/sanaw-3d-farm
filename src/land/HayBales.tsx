@@ -52,11 +52,11 @@ export function HayBales() {
     scatter(stubble[0].pts, 22, -470, -276, -150, -40, 26);
     scatter(stubble[2].pts, 14, 270, 530, 170, 462, 26);
     // the front of Field A, harvested last week: bales where the baler dropped them along each windrow
-    // (none on the lane the combine takes home across it)
+    // (none on the lanes the combine and the grain cart use across it)
     // (their own random stream, so the bales above stay where they were)
     const rb = rng(43);
     for (let x = passX0 - passWidth / 2; x < fieldA.x1 - 4; x += passWidth)
-      for (let z = fieldA.liveZ1 + 40 + rb() * 14; z < fieldA.z1 - 6; z += 26 + rb() * 22)
+      for (let z = fieldA.liveZ1 + 72 + rb() * 6; z < fieldA.z1 - 6; z += 22 + rb() * 18)
         if (rb() < 0.7) out.push({ x: x + (rb() - 0.5) * 1.5, z, rot: (rb() - 0.5) * 0.4 });
     return out;
   }, []);

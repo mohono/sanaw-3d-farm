@@ -1,25 +1,31 @@
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Combine } from "./Combine";
+import { GrainCart } from "./GrainCart";
+import { GrainStreams } from "./GrainStreams";
+import { Truck } from "./Truck";
+import { YardStub } from "./YardStub";
+import { logisticsAt, OPENING_T } from "./logistics";
 import { CutEdge } from "./CutEdge";
 import { Dust } from "./Dust";
 import { Maize } from "./Maize";
 import { WheatCanopy } from "./WheatCanopy";
 import { farmClock, tickFarm } from "./clock";
 import { harvest, syncHarvest } from "./harvest";
-import { combineAt, OPENING } from "./route";
+import { combineAt } from "./route";
 import { farm } from "./state";
 import { MovingShadowPass } from "../kit/movingShadow";
 import { sunDirection } from "../land/SkyDome";
 import type { Tier } from "../perf";
 
-farmClock.t = OPENING;
+farmClock.t = OPENING_T;
 
 /** Advances the farm clock and works out where everything is, before anything draws. */
 function Ticker() {
   useFrame((_, delta) => {
     tickFarm(delta);
     const st = (farm.combine = combineAt(farmClock.t));
+    farm.logistics = logisticsAt(farmClock.t);
     Object.assign(harvest, st.harvest);
     syncHarvest();
   }, -3);
@@ -45,6 +51,10 @@ export function Farm({ tier }: { tier: Tier }) {
       <CutEdge />
       <Maize />
       <Combine />
+      <GrainCart />
+      <Truck />
+      <YardStub />
+      <GrainStreams />
       <Dust />
       <MovingShadows tier={tier} />
     </group>

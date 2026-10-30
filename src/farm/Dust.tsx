@@ -104,9 +104,10 @@ export function Dust() {
         varying vec2 vUv;
         #include <fog_pars_fragment>
         void main() {
-          float alpha = texture2D(uTex, vUv).a * vA * mix(0.42, 0.5, vTone);
+          float alpha = texture2D(uTex, vUv).a * vA * mix(0.26, 0.32, vTone);
           if (alpha < 0.003) discard;
-          vec3 col = mix(vec3(0.6, 0.52, 0.4), vec3(0.78, 0.7, 0.52), vTone) * (0.8 + 1.8 * vSun);
+          // earthy dust, paler chaff; lit up a little when the low sun is behind it
+          vec3 col = mix(vec3(0.5, 0.43, 0.33), vec3(0.66, 0.58, 0.42), vTone) * (0.75 + 0.9 * vSun);
           gl_FragColor = vec4(col, alpha);
           #include <colorspace_fragment>
           #include <fog_fragment>

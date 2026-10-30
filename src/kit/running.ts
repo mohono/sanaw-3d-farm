@@ -50,35 +50,63 @@ export function lugTyre(r: number, w: number, lugs = 22, rimRatio = 0.6) {
   return { tyre: mergeGeometries(parts), rim: mergeGeometries(rim) };
 }
 
-/** The loop a crawler belt runs round: two idlers `len` apart (centres at y = r), as an arc-length sampler. */
-export function crawlerPath(len: number, r: number) {
-  const straight = len, arc = Math.PI * r;
-  const total = 2 * straight + 2 * arc;
-  /** point and outward normal at distance s round the loop (starting bottom-rear, running forward along the ground) */
+export type Wheel = { x: number; y: number; r: number };
+/** A belt loop: its length, and a point with its outward normal at distance s round it (running forward along the bottom). */
+export type Loop = { total: number; at: (s: number) => { p: THREE.Vector3; n: THREE.Vector3 } };
+
+/** The loop a belt runs round a set of wheels (idlers, drive wheel, rollers): the convex hull of the circles. */
+export function beltLoop(wheels: Wheel[]): Loop {
+  const pts: [number, number][] = [];
+  for (const w of wheels) for (let k = 0; k < 64; k++) pts.push([w.x + Math.cos((k / 64) * Math.PI * 2) * w.r, w.y + Math.sin((k / 64) * Math.PI * 2) * w.r]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: [number, number][] = [], upper: [number, number][] = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  for (const p of [...pts].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  // counter-clockwise (x forward, y up): along the bottom running forward, up the front, back over the top
+  const hull = [...lower.slice(0, -1), ...upper.slice(0, -1)];
+  const cum = [0];
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i], b = hull[(i + 1) % hull.length];
+    cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const total = cum[cum.length - 1];
   const at = (s: number) => {
     s = ((s % total) + total) % total;
-    if (s < straight) return { p: V(-len / 2 + s, 0, 0), n: V(0, -1, 0) };
-    s -= straight;
-    if (s < arc) {
-      const a = -Math.PI / 2 + s / r;
-      return { p: V(len / 2 + Math.cos(a) * r, r + Math.sin(a) * r, 0), n: V(Math.cos(a), Math.sin(a), 0) };
+    let lo = 0, hi = hull.length;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (cum[m] <= s) lo = m;
+      else hi = m;
     }
-    s -= arc;
-    if (s < straight) return { p: V(len / 2 - s, 2 * r, 0), n: V(0, 1, 0) };
-    s -= straight;
-    const a = Math.PI / 2 + s / r;
-    return { p: V(-len / 2 + Math.cos(a) * r, r + Math.sin(a) * r, 0), n: V(Math.cos(a), Math.sin(a), 0) };
+    const a = hull[lo], b = hull[(lo + 1) % hull.length];
+    const f = (s - cum[lo]) / (cum[lo + 1] - cum[lo] || 1);
+    const tx = b[0] - a[0], ty = b[1] - a[1], len = Math.hypot(tx, ty) || 1;
+    return { p: V(a[0] + tx * f, a[1] + ty * f, 0), n: V(ty / len, -tx / len, 0) };
   };
   return { total, at };
 }
 
-/** A rubber crawler belt (no lugs) of width w and thickness t round the loop. */
-export function crawlerBelt(len: number, r: number, w: number, t = 0.07) {
-  const path = crawlerPath(len, r);
-  const n = 72;
+/** The loop a crawler belt runs round: two idlers `len` apart (centres at y = r). */
+export function crawlerPath(len: number, r: number) {
+  return beltLoop([
+    { x: -len / 2, y: r, r },
+    { x: len / 2, y: r, r },
+  ]);
+}
+
+/** A rubber belt of width w and thickness t round a loop. */
+export function beltGeometry(loop: Loop, w: number, t = 0.07) {
+  const n = 96;
   const pos: number[] = [];
   const ring = (i: number) => {
-    const { p, n: nn } = path.at((i / n) * path.total);
+    const { p, n: nn } = loop.at((i / n) * loop.total);
     const o = p.clone().addScaledVector(nn, t);
     return [
       [p.x, p.y, -w / 2],
@@ -100,22 +128,62 @@ export function crawlerBelt(len: number, r: number, w: number, t = 0.07) {
   return g;
 }
 
+/** A rubber crawler belt (no lugs) of width w and thickness t round two idlers. */
+export function crawlerBelt(len: number, r: number, w: number, t = 0.07) {
+  return beltGeometry(crawlerPath(len, r), w, t);
+}
+
 /** One chevron lug of a crawler belt, its base at the origin, standing up along +y. */
 export function crawlerLug(w: number) {
   const parts = [-1, 1].map((s) => plain(new THREE.BoxGeometry(0.07, 0.05, w * 0.48).rotateY(s * 0.5).translate(0, 0.025, s * w * 0.23)));
   return mergeGeometries(parts);
 }
 
-/** Lug placements round the loop, `phase` metres of travel along it (moves the lugs as the machine drives). */
-export function crawlerLugMatrices(len: number, r: number, t: number, pitch: number, phase: number, z: number, out: THREE.Matrix4[] = []) {
-  const path = crawlerPath(len, r);
-  const count = Math.floor(path.total / pitch);
+/** Lug placements round a loop, `phase` metres of travel along it (moves the lugs as the machine drives). */
+export function loopLugMatrices(loop: Loop, t: number, pitch: number, phase: number, z: number, out: THREE.Matrix4[] = []) {
+  const count = Math.floor(loop.total / pitch);
   const q = new THREE.Quaternion(), up = V(0, 1, 0);
   for (let i = 0; i < count; i++) {
-    const { p, n } = path.at(i * (path.total / count) + phase);
+    const { p, n } = loop.at(i * (loop.total / count) + phase);
     q.setFromUnitVectors(up, n);
     (out[i] ??= new THREE.Matrix4()).compose(V(p.x + n.x * t, p.y + n.y * t, z), q, V(1, 1, 1));
   }
   out.length = count;
   return out;
+}
+
+const loops = new Map<string, Loop>();
+/** Lug placements round a two-idler crawler (see loopLugMatrices). */
+export function crawlerLugMatrices(len: number, r: number, t: number, pitch: number, phase: number, z: number, out: THREE.Matrix4[] = []) {
+  const key = `${len}|${r}`;
+  if (!loops.has(key)) loops.set(key, crawlerPath(len, r));
+  return loopLugMatrices(loops.get(key)!, t, pitch, phase, z, out);
+}
+
+/**
+ * A road tyre (radius r, width w) with its tread grooves, and its steel disc wheel: the
+ * truck's wheels. `dual` adds the inner tyre of a twin pair, w + 0.04 inboard.
+ */
+export function roadWheel(r: number, w: number, dual = false) {
+  const tyres: THREE.BufferGeometry[] = [], rims: THREE.BufferGeometry[] = [];
+  for (const off of dual ? [0, -(w + 0.04)] : [0]) {
+    const prof = [
+      [r * 0.58, -w / 2],
+      [r * 0.95, -w / 2],
+      [r, -w * 0.38],
+      [r, w * 0.38],
+      [r * 0.95, w / 2],
+      [r * 0.58, w / 2],
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+    tyres.push(plain(new THREE.LatheGeometry(prof, 36).rotateX(Math.PI / 2).translate(0, 0, off)));
+    for (const z of [-w * 0.2, 0, w * 0.2]) tyres.push(plain(new THREE.TorusGeometry(r * 0.996, 0.012, 4, 36).translate(0, 0, off + z)));
+  }
+  rims.push(plain(new THREE.CylinderGeometry(r * 0.56, r * 0.56, w * 0.9, 24, 1, true).rotateX(Math.PI / 2)));
+  rims.push(plain(new THREE.CircleGeometry(r * 0.55, 24).translate(0, 0, w * 0.2)));
+  rims.push(plain(new THREE.CylinderGeometry(r * 0.2, r * 0.24, 0.12, 12).rotateX(Math.PI / 2).translate(0, 0, w * 0.26)));
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    rims.push(plain(new THREE.CylinderGeometry(0.018, 0.018, 0.05, 6).rotateX(Math.PI / 2).translate(Math.cos(a) * r * 0.32, Math.sin(a) * r * 0.32, w * 0.24)));
+  }
+  return { tyre: mergeGeometries(tyres), rim: mergeGeometries(rims) };
 }

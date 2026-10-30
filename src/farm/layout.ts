@@ -25,7 +25,7 @@ export const fieldA = {
   liveZ1: 40,
   /** headland already cut along the west and east sides, and across the back (turning room) */
   sideHeadland: 12,
-  backHeadland: 24,
+  backHeadland: 28,
   passes: 16,
 };
 /** The live block's passes: west edge of the first pass, its end lines, and the working width of one pass (≈12.4 m, a 12 m header with a little overlap). */
@@ -68,8 +68,17 @@ export const pumpPad: Rect = { x0: 348, z0: 104, x1: 384, z1: 134 };
 /** The weather station's fenced plot on the meadow between the greenhouse and the wheat. */
 export const weatherPlot = { x: 60, z: 48, size: 10 };
 
-/** Where the grain truck waits to be loaded: on the east track, just south of the yard gate. */
-export const truckSpot = { x: 95, z: -112 };
+/**
+ * Where the grain truck is loaded: in Field A's back headland, heading west for the yard (the
+ * point is its fifth wheel). It takes two loads at the near spot, in the hero shot, while the
+ * combine works the western passes, then waits further east as the work moves away.
+ */
+export const truckSpots = [
+  { x: 124, z: -128.6 },
+  { x: 217, z: -128.6 },
+];
+/** The truck's lane through the grain yard, west to east, with the weighbridge and the receiving pit on it (their centres). */
+export const yardLane = { z: -160, scaleX: 136, pitX: 176 };
 
 /** Ground graded flat: each pad is levelled to its mean height, blending back into the land over `blend` metres. */
 export const pads: (Rect & { blend: number })[] = [

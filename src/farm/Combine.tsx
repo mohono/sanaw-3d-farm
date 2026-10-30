@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { buildCombine, combine } from "./combineModel";
-import { farm } from "./state";
+import { farm, streams } from "./state";
 import { emitDust } from "./Dust";
 import { castMovingShadow, markMoving } from "../kit/movingShadow";
 import { groundPose } from "./pose";
@@ -44,7 +44,9 @@ export function Combine() {
   const scratch = useMemo(() => ({ m: [] as THREE.Matrix4[] }), []);
   const { reel, auger, discs, screen, rearWheel, wheelbase, tank, track } = combine;
   const lugCount = useMemo(() => crawlerLugMatrices(track.len, track.r, 0.07, LUG_PITCH, 0, 0).length * 2, [track]);
-  const fill = 0.78;
+  const augerRef = useRef<THREE.Group>(null);
+  const heapRef = useRef<THREE.Mesh>(null);
+  const tip = useMemo(() => new THREE.Vector3(), []);
 
   useLayoutEffect(() => {
     if (root.current) markMoving(root.current);
@@ -60,6 +62,17 @@ export function Combine() {
     g.position.set(st.x, pose.y, st.z);
     g.rotation.set(pose.roll, pose.yaw, pose.pitch, "YZX");
     castMovingShadow(st.x + st.fx * 1.5, pose.y + 2, st.z + st.fz * 1.5, 7.5);
+
+    // the unload auger swings out to the left to unload on the go; the tank empties and refills
+    const L = farm.logistics;
+    if (L && augerRef.current && heapRef.current) {
+      augerRef.current.rotation.y = auger.stowed + (auger.out - auger.stowed) * L.combine.auger;
+      const lv = L.combine.level;
+      heapRef.current.scale.set((tank.x1 - tank.x0) / 2, Math.max(0.01, (tank.top - tank.floor + 0.25) * lv), tank.z - 0.04);
+      g.updateMatrixWorld(true);
+      streams.combineSpout.copy(augerRef.current.localToWorld(tip.set(auger.len + 0.16, -0.38, 0)));
+      streams.combineFlow = L.combine.flow;
+    }
 
     // the reel: tips 1.25× the ground speed while cutting, idling round in the turns
     const reelSpeed = (Math.max(st.v, 0.8) * 1.25) / reel.r;
@@ -111,7 +124,7 @@ export function Combine() {
       <group ref={reelRef} position={[reel.x, reel.y, 0]}>
         <Merged parts={model.reel} />
       </group>
-      <group position={[auger.x, auger.y, auger.z]} rotation-y={auger.stowed}>
+      <group ref={augerRef} position={[auger.x, auger.y, auger.z]} rotation-y={auger.stowed}>
         <Merged parts={model.auger} />
       </group>
       {[-1, 1].map((s, i) => (
@@ -132,7 +145,7 @@ export function Combine() {
         </mesh>
       ))}
       {/* the grain heaped in the tank, under the open lids */}
-      <mesh geometry={heap} position={[(tank.x0 + tank.x1) / 2, tank.floor, 0]} scale={[(tank.x1 - tank.x0) / 2, (tank.top - tank.floor + 0.25) * fill, tank.z - 0.04]} material={mats.grain} receiveShadow />
+      <mesh ref={heapRef} geometry={heap} position={[(tank.x0 + tank.x1) / 2, tank.floor, 0]} material={mats.grain} receiveShadow />
     </group>
   );
 }

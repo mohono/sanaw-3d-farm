@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { fieldA, passWidth, passX0, passZ0, passZ1 } from "./layout";
 import type { HarvestState } from "./harvest";
 
@@ -11,7 +12,8 @@ import type { HarvestState } from "./harvest";
 export const CUT_X = 4.95;
 const TURN_R = passWidth / 2;
 /** Cutting, turning and running-empty speeds, m/s (about 6.5, 4.3 and 9 km/h). */
-const V_CUT = 1.8, V_TURN = 1.2, V_RUN = 2.5;
+export const V_CUT = 1.8;
+const V_TURN = 1.2, V_RUN = 2.5;
 const STEP = 0.5;
 
 type Sample = { x: number; z: number; t: number; s: number; pass: number; kind: "pass" | "turn" | "return" };
@@ -65,9 +67,9 @@ function plan() {
 const samples = plan();
 /** Length of one cycle in seconds (about half an hour). */
 export const CYCLE = samples[samples.length - 1].t;
-/** How long the block takes to grow back during the drive home (it starts as the drive starts). */
-const REGROW = 40;
-const returnStart = samples.find((p) => p.kind === "return")!.t;
+/** How long the block takes to grow back during the drive home, and how long after the last pass it starts (the cart's last trip home crosses it). */
+const REGROW = 40, REGROW_DELAY = 25;
+const returnStart = samples.find((p) => p.kind === "return")!.t + REGROW_DELAY;
 
 export type CombineState = {
   x: number;
@@ -111,7 +113,7 @@ export function combineAt(time: number): CombineState {
 
   // the harvest, from where the header is
   let harvest: HarvestState;
-  if (a.kind === "return") harvest = { passes: fieldA.passes, progress: 0, regrow: Math.min(1, (t - returnStart) / REGROW) };
+  if (a.kind === "return") harvest = { passes: fieldA.passes, progress: 0, regrow: THREE.MathUtils.clamp((t - returnStart) / REGROW, 0, 1) };
   else if (a.kind === "turn") harvest = { passes: a.pass + 1, progress: 0, regrow: 0 };
   else {
     const front = z + fz * CUT_X;
@@ -130,3 +132,17 @@ export const OPENING = (() => {
   const at = samples.find((p) => p.kind === "pass" && p.pass === 0 && p.z <= target) ?? start;
   return at.t;
 })();
+
+/** Pass k's centre line, and the farm time its header enters the crop (progress 0); it then cuts at V_CUT. */
+export const passes = Array.from({ length: fieldA.passes }, (_, k) => {
+  const x = passX0 + (k + 0.5) * passWidth;
+  const north = k % 2 === 0;
+  // the header enters the block when the machine's centre is CUT_X short of its edge (on the
+  // later passes that happens just before the straight begins, at the end of the turn)
+  const entry = north ? passZ1 + CUT_X : passZ0 - CUT_X;
+  const start = samples.find((p) => p.kind === "pass" && p.pass === k)!;
+  const t0 = start.t + (north ? start.z - entry : entry - start.z) / V_CUT;
+  return { x, north, t0, dur: (passZ1 - passZ0) / V_CUT };
+});
+/** Farm time when pass k's header is at `progress` (0–1) of the block. */
+export const passTime = (k: number, progress: number) => passes[k].t0 + progress * passes[k].dur;
