@@ -8,6 +8,7 @@ import { rng, tuftGeometry, wheatTexture } from "./Wheat";
 import { wind, windGLSL } from "./wind";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
 import { maizeGLSL, maizeTexture } from "../farm/Maize";
+import { receiveMovingShadow } from "../kit/movingShadow";
 
 // Close-up detail that follows the camera: a square of instanced tufts centred under the
 // camera, snapped to a world grid so nothing swims. Each tuft looks up the field map to find
@@ -178,7 +179,7 @@ function Patch({ kind }: { kind: Kind }) {
         // both faces of a blade keep the upward normal (three.js would flip it on the back face)
         .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);");
     };
-    return m;
+    return receiveMovingShadow(m);
   }, [kind, spec, uniforms]);
 
   useFrame(({ camera }) => {

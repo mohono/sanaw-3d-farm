@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { receiveMovingShadow } from "./movingShadow";
 
 // The farm's own fleet colours: warm ivory bodywork, graphite chassis and running gear, a deep
 // teal stripe, white cab roofs. Chosen to match no real manufacturer, and nothing carries a
@@ -78,5 +79,7 @@ export function fleetMaterials() {
     grain: std("#ffffff", 0.95, 0, { map: grainTexture() }),
     decal: std(livery.decal, 0.4, 0.1),
   };
+  // the machines shade themselves and each other
+  for (const m of Object.values(cache)) receiveMovingShadow(m);
   return cache;
 }

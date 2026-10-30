@@ -1,76 +1,133 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { buildCombine, combine } from "./combineModel";
-import { cutFront } from "./harvest";
+import { farm } from "./state";
+import { emitDust } from "./Dust";
+import { castMovingShadow, markMoving } from "../kit/movingShadow";
 import { groundPose } from "./pose";
 import { fleetMaterials, heapGeometry, type Finish } from "../kit/livery";
 import { crawlerLugMatrices } from "../kit/running";
-import { refreshShadows } from "../perf";
 
-// The combine on the farm. For now it stands where the harvest has got to: its header at the
-// cut edge of the pass being worked, facing along the pass.
+// The combine at work: it follows the route, sits on the ground under its tracks and wheels,
+// and everything on it that turns, turns: the reel (its tips a little faster than the ground
+// speed), the tracks and wheels with the distance driven, the rear wheels steering it round
+// the headland turns, the spreader discs, the radiator's rotary screen, the beacons. While it
+// cuts it raises dust at the header and throws chaff from the spreader.
 
 /** Every merged part of a model as meshes, one per finish. */
-function Merged({ parts }: { parts: Map<Finish, THREE.BufferGeometry> }) {
+export function Merged({ parts }: { parts: Map<Finish, THREE.BufferGeometry> }) {
   const mats = fleetMaterials();
   return (
     <>
       {[...parts].map(([k, g]) => (
-        <mesh key={k} geometry={g} material={mats[k]} castShadow receiveShadow />
+        <mesh key={k} geometry={g} material={mats[k]} receiveShadow />
       ))}
     </>
   );
 }
 
-function Lugs({ geometry }: { geometry: THREE.BufferGeometry }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const { track } = combine;
-  const list = useMemo(() => [-1, 1].flatMap((s) => crawlerLugMatrices(track.len, track.r, 0.07, 0.21, 0, s * track.z).map((m) => m.clone())), [track]);
-  useLayoutEffect(() => {
-    const m = ref.current!;
-    list.forEach((mx, i) => m.setMatrixAt(i, mx));
-    m.instanceMatrix.needsUpdate = true;
-    m.computeBoundingSphere();
-  }, [list]);
-  return <instancedMesh ref={ref} args={[geometry, fleetMaterials().rubber, list.length]} castShadow receiveShadow />;
-}
+const LUG_PITCH = 0.21;
 
 export function Combine() {
   const model = useMemo(buildCombine, []);
   const heap = useMemo(heapGeometry, []);
   const mats = fleetMaterials();
-  const pose = useMemo(() => {
-    const f = cutFront();
-    const fx = 0, fz = f.dir;
-    const x = f.x - fx * combine.header.cutX, z = f.z - fz * combine.header.cutX;
-    return { x, z, ...groundPose(x, z, fx, fz, 0, combine.wheelbase, combine.track.z) };
-  }, []);
-  useLayoutEffect(() => refreshShadows(), []);
-  const { reel, auger, discs, screen, rearWheel, wheelbase, tank } = combine;
+  const root = useRef<THREE.Group>(null);
+  const reelRef = useRef<THREE.Group>(null);
+  const wheels = useRef<(THREE.Group | null)[]>([]);
+  const spinners = useRef<(THREE.Group | null)[]>([]);
+  const discRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const screenRef = useRef<THREE.Mesh>(null);
+  const lugs = useRef<THREE.InstancedMesh>(null);
+  const beaconMats = useMemo(() => combine.beacons.map(() => mats.amber.clone()), [mats]);
+  const scratch = useMemo(() => ({ m: [] as THREE.Matrix4[] }), []);
+  const { reel, auger, discs, screen, rearWheel, wheelbase, tank, track } = combine;
+  const lugCount = useMemo(() => crawlerLugMatrices(track.len, track.r, 0.07, LUG_PITCH, 0, 0).length * 2, [track]);
   const fill = 0.78;
 
+  useLayoutEffect(() => {
+    if (root.current) markMoving(root.current);
+  }, []);
+
+  useFrame((_, delta) => {
+    const g = root.current;
+    const st = farm.combine;
+    if (!g || !st) return;
+    const dt = Math.min(delta, 0.1);
+    // pose on the ground
+    const pose = groundPose(st.x, st.z, st.fx, st.fz, 1, wheelbase, track.z);
+    g.position.set(st.x, pose.y, st.z);
+    g.rotation.set(pose.roll, pose.yaw, pose.pitch, "YZX");
+    castMovingShadow(st.x + st.fx * 1.5, pose.y + 2, st.z + st.fz * 1.5, 7.5);
+
+    // the reel: tips 1.25× the ground speed while cutting, idling round in the turns
+    const reelSpeed = (Math.max(st.v, 0.8) * 1.25) / reel.r;
+    if (reelRef.current) reelRef.current.rotation.z -= reelSpeed * dt * (st.cutting ? 1 : 0.6);
+    // rear wheels roll with the distance driven and steer against the turn (rear-wheel steering)
+    const steer = THREE.MathUtils.clamp(-Math.atan(st.curve * wheelbase), -0.6, 0.6);
+    wheels.current.forEach((w) => w && (w.rotation.y = steer));
+    spinners.current.forEach((w) => w && (w.rotation.z = -st.s / rearWheel.r));
+    // tracks: the lugs run round the belt (still on the ground, so backward relative to the machine)
+    const lm = lugs.current;
+    if (lm) {
+      let i = 0;
+      for (const s of [-1, 1]) {
+        crawlerLugMatrices(track.len, track.r, 0.07, LUG_PITCH, -st.s, s * track.z, scratch.m);
+        for (const m of scratch.m) lm.setMatrixAt(i++, m);
+      }
+      lm.instanceMatrix.needsUpdate = true;
+    }
+    discRefs.current.forEach((d, k) => d && (d.rotation.y += (k ? 1 : -1) * 16 * dt));
+    if (screenRef.current) screenRef.current.rotation.y += 2.4 * dt;
+    // beacons: a rotating lamp seen from outside is a flash once per turn
+    const t = performance.now() / 1000;
+    beaconMats.forEach((m, k) => (m.emissiveIntensity = 0.35 + 3.2 * Math.pow(Math.max(0, Math.cos(t * 7.5 + k * 2.1)), 10)));
+
+    // dust and chaff, while the header is in the crop
+    const fx = st.fx, fz = st.fz, lx = fz, lz = -fx;
+    if (st.cutting) {
+      if (Math.random() < dt * 22) {
+        const across = (Math.random() - 0.5) * combine.header.width;
+        const hx = st.x + fx * (combine.header.cutX - 0.6) + lx * across, hz = st.z + fz * (combine.header.cutX - 0.6) + lz * across;
+        emitDust(hx, pose.y + 0.5, hz, fx * 0.4 + (Math.random() - 0.5) * 0.6, 0.3, fz * 0.4 + (Math.random() - 0.5) * 0.6, 4 + Math.random() * 3, 1.1, 4.2 + Math.random() * 2, 0.2);
+      }
+      if (Math.random() < dt * 26) {
+        const side = Math.random() < 0.5 ? -1 : 1, spread = 2 + Math.random() * 3;
+        const rx = st.x - fx * 5.6, rz = st.z - fz * 5.6;
+        emitDust(rx, pose.y + 0.8, rz, -fx * 1.2 + lx * side * spread, 0.5, -fz * 1.2 + lz * side * spread, 3 + Math.random() * 2.5, 0.9, 3.6 + Math.random() * 1.5, 0.75);
+      }
+    }
+    if (st.v > 0.5 && Math.random() < dt * 5) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      emitDust(st.x - fx * 1.2 + lx * side * track.z, pose.y + 0.2, st.z - fz * 1.2 + lz * side * track.z, -fx * 0.4, 0.15, -fz * 0.4, 2.5 + Math.random() * 1.5, 0.6, 2.4, 0.1);
+    }
+  });
+
   return (
-    <group name="combine" position={[pose.x, pose.y, pose.z]} rotation={[pose.roll, pose.yaw, pose.pitch, "YZX"]}>
+    <group ref={root} name="combine">
       <Merged parts={model.parts} />
-      <Lugs geometry={model.front.lug} />
-      <group position={[reel.x, reel.y, 0]} rotation-z={0.3}>
+      <instancedMesh ref={lugs} args={[model.front.lug, mats.rubber, lugCount]} receiveShadow frustumCulled={false} />
+      <group ref={reelRef} position={[reel.x, reel.y, 0]}>
         <Merged parts={model.reel} />
       </group>
       <group position={[auger.x, auger.y, auger.z]} rotation-y={auger.stowed}>
         <Merged parts={model.auger} />
       </group>
-      {[-1, 1].map((s) => (
-        <group key={s} position={[-wheelbase, rearWheel.r, s * rearWheel.z]}>
-          <mesh geometry={model.rear.tyre} material={mats.rubber} castShadow receiveShadow />
-          <mesh geometry={model.rear.rim} material={mats.rim} castShadow receiveShadow />
+      {[-1, 1].map((s, i) => (
+        <group key={s} ref={(w) => void (wheels.current[i] = w)} position={[-wheelbase, rearWheel.r, s * rearWheel.z]}>
+          <group ref={(w) => void (spinners.current[i] = w)}>
+            <mesh geometry={model.rear.tyre} material={mats.rubber} receiveShadow />
+            <mesh geometry={model.rear.rim} material={mats.rim} receiveShadow />
+          </group>
         </group>
       ))}
-      {[-1, 1].map((s) => (
-        <mesh key={s} geometry={model.disc} material={mats.chassis} position={[discs.x, discs.y, s * discs.z]} castShadow />
+      {[-1, 1].map((s, i) => (
+        <mesh key={s} ref={(d) => void (discRefs.current[i] = d)} geometry={model.disc} material={mats.chassis} position={[discs.x, discs.y, s * discs.z]} />
       ))}
-      <mesh geometry={model.screen} material={mats.black} position={[screen.x, screen.y, 0]} />
+      <mesh ref={screenRef} geometry={model.screen} material={mats.black} position={[screen.x, screen.y, 0]} />
       {combine.beacons.map((b, i) => (
-        <mesh key={i} position={b} material={mats.amber}>
+        <mesh key={i} position={b} material={beaconMats[i]}>
           <cylinderGeometry args={[0.09, 0.1, 0.18, 14]} />
         </mesh>
       ))}

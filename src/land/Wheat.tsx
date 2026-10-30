@@ -5,6 +5,7 @@ import { distToEdge, distToTrack, inPolygon, plots, trackWidth, vergeWidth } fro
 import { groundAt } from "./terrain";
 import { wind, windGLSL } from "./wind";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
+import { receiveMovingShadow } from "../kit/movingShadow";
 
 export function rng(seed: number) {
   let a = seed >>> 0;
@@ -125,7 +126,7 @@ export function wheatMaterial() {
       // crop seen against this low sun would turn black)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);");
   };
-  return m;
+  return receiveMovingShadow(m);
 }
 
 /**

@@ -9,6 +9,7 @@ import { wind, windGLSL } from "./wind";
 import { cloudClock } from "./clouds";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
 import { sunDirection } from "./SkyDome";
+import { receiveMovingShadow } from "../kit/movingShadow";
 
 /** Metres per repeat of the scanned detail textures. */
 const DETAIL = 5;
@@ -168,7 +169,7 @@ function groundMaterial() {
         diffuseColor.rgb *= col;`,
       );
   };
-  return m;
+  return receiveMovingShadow(m);
 }
 
 /** The farmland: hand-drawn fields near the farm, patchwork beyond, fading into the haze. */

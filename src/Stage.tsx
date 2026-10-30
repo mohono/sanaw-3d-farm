@@ -143,7 +143,7 @@ export function Stage() {
         <Sun tier={tier} />
         <Landscape />
         <Wheat />
-        <Farm />
+        <Farm tier={tier} />
         <Verges />
         <Trees />
         <HayBales />

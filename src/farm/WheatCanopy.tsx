@@ -6,6 +6,7 @@ import { groundAt } from "../land/terrain";
 import { rng } from "../land/Wheat";
 import { tex } from "../land/textures";
 import { wind, windGLSL } from "../land/wind";
+import { receiveMovingShadow } from "../kit/movingShadow";
 
 // Field A's standing wheat as a sheet at ear height. Painted on the ground, a crop looks like
 // a flat field fenced by its own edge tufts the moment the camera comes down; raised to where
@@ -126,7 +127,7 @@ function canopyMaterial() {
         diffuseColor.rgb *= c * 1.1;`,
       );
   };
-  return m;
+  return receiveMovingShadow(m);
 }
 
 export function WheatCanopy() {
