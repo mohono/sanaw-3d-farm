@@ -63,18 +63,42 @@ export const pad = { y0: 0.5, y1: 2.9 };
 /** The central yard in front of the house, up to the lot's gate on the main track. */
 export const yard = { x0: -18, x1: 25, z0: house.z1, z1: -30 };
 
-/** Grey blockouts for the buildings to come: each replaced by the real thing in its own slice. */
-export const blocks = {
-  packing: { x0: -74, x1: -18, z0: -58, z1: -36, h: 6 },
-  fertigation: { x0: 46, x1: 64, z0: -60, z1: -46, h: 4.5 },
-  tanks: [
-    { x: 30, z: -41, r: 4.5, h: 5 },
-    { x: 40.5, z: -41, r: 4.5, h: 5 },
-  ],
-  well: { x0: 50, x1: 54, z0: -40, z1: -36, h: 1.6 },
-  boiler: { x0: 56, x1: 72, z0: -170, z1: -158, h: 6 },
-  chimney: { x: 66, z: -155, r: 0.45, h: 18 },
-  buffer: { x: 77, z: -164, r: 1.6, h: 7 },
-  co2: { x: 80, z: -155, r: 1, h: 5 },
-  sump: { x0: -8, x1: 12, z0: -149, z1: -144.5, h: 1.6 },
+/** The crop rows: six in each span, at 1.6 m, on hanging gutters between the pad wall and the cross aisle. */
+export const rowSpacing = house.span / 6;
+export const rowZ = { z0: house.z0 + 2.4, z1: aisle.z0 - 0.5 };
+export const rows = (() => {
+  const out: { x: number; comp: 0 | 1; span: number; zone: number }[] = [];
+  for (let s = 0; s < house.spans; s++)
+    for (let k = 0; k < 6; k++) {
+      const comp = s < 8 ? 0 : 1;
+      out.push({ x: spanX(s) + (k + 0.5) * rowSpacing, comp, span: s, zone: Math.floor(s / 2) });
+    }
+  return out;
+})();
+export const gutterY = 0.85;
+export const wireY = 4.2;
+/** The x range a valve zone waters (eight zones, four per compartment, two spans each). */
+export const zoneRange = (zone: number): [number, number] => [spanX(zone * 2), spanX(zone * 2 + 2)];
+
+/** The film's opening for each roof vent: the east slope, from the ridge down to this point of the arch. */
+export const ventT = 0.5;
+
+/** The lean water and service yard, front-east, around the transformer pole at (65, −40). */
+export const water = {
+  well: { x: 52, z: -38 },
+  raw: { x: 40.5, z: -41, r: 4.5, h: 5, level: 4.1 },
+  treated: { x: 30, z: -41, r: 4.5, h: 5 },
 };
+export const room = { x0: 46, x1: 64, z0: -60, zRoom: -51, z1: -45, eave: 3.9 };
+/** The pipe bridge from the fertigation room to the house. */
+export const bridgeX = 52.6;
+
+/** The packing hall, front-west: its dock opens on the central yard. */
+export const hall = { x0: -74, x1: -18, z0: -58, z1: -36, eave: 5.4, rise: 1.5, dockZ: -47 };
+
+/** The pad-water sump behind the back gable, and the boiler yard, back-east. */
+export const sump = { x0: -8, x1: 12, z0: -149, z1: -144.5, h: 1.4 };
+export const boiler = { x0: 56, x1: 72, z0: -170, z1: -158, eave: 5.2, chimney: { x: 66, z: -155, r: 0.42, h: 18 }, buffer: { x: 77, z: -164, r: 1.6, h: 7 }, co2: { x: 80, z: -155, r: 1, h: 5 } };
+
+/** The security fence just inside the lot's edge, with its gate on the main track. */
+export const fenceLine = { x0: -80.5, x1: 84.5, z0: -188, z1: -31.5, gate: 2, gateWidth: 11 };

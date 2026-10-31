@@ -1,12 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { slabM, vcyl } from "../farm/build";
-import { bar, box3, Parts, uvMeters, V } from "../kit/geo";
-import { siteMaterials, type SiteFinish } from "../kit/site";
-import { sunDirection } from "../land/SkyDome";
-import { refreshShadows } from "../perf";
-import { aisle, archY, blocks, doorHeight, fanSize, fanWallSlots, fanY, house, pad, partitionX, roofY, spanX, yard } from "./layout";
+import { slabM } from "../farm/build";
+import { bar, V } from "../kit/geo";
+import { siteMaterials } from "../kit/site";
+import { Bars, filmMaterial, type Builders } from "./kit";
+import { aisle, archY, fanWallSlots, house, pad, partitionX, roofY, spanX, ventT, yard } from "./layout";
 
 // The house itself, the way Iranian builders make a commercial multi-span: galvanised steel
 // columns on a 1 m concrete knee wall, gutters carrying gothic arches at 2 m centres (every other
@@ -15,10 +14,10 @@ import { aisle, archY, blocks, doorHeight, fanSize, fanWallSlots, fanY, house, p
 // merged by finish, so the whole shell is a handful of draw calls.
 
 const { x0, x1, z0, z1, spans, span, bays, bay, gutter, ridge, y: Y, knee } = house;
-const ARCH_SEGS = 6;
+export const ARCH_SEGS = 6;
 
 /** The arch's points across a span from its left gutter to its right one. */
-function archPoints(s: number, segs = ARCH_SEGS) {
+export function archPoints(s: number, segs = ARCH_SEGS) {
   const xl = spanX(s), half = span / 2;
   const pts: [number, number][] = [];
   for (let i = 0; i <= segs; i++) pts.push([xl + (half * i) / segs, archY(i / segs)]);
@@ -58,9 +57,16 @@ function steel() {
     }
     // purlins along the roof: the ridge, and two down each side
     add(P(xm, ridge + 0.02, z0), P(xm, ridge + 0.02, z1), 0.09);
+    // (the east slope's upper one would run through the roof vents' opening)
     for (const t of [0.34, 0.68]) {
       const dx = (t * span) / 2;
-      for (const x of [xl + dx, xr - dx]) add(P(x, archY(t) + 0.02, z0), P(x, archY(t) + 0.02, z1), 0.055);
+      add(P(xl + dx, archY(t) + 0.02, z0), P(xl + dx, archY(t) + 0.02, z1), 0.055);
+      if (t < ventT) add(P(xr - dx, archY(t) + 0.02, z0), P(xr - dx, archY(t) + 0.02, z1), 0.055);
+    }
+    // the vents' sill: where the opening stops on the east slope
+    {
+      const dx = (ventT * span) / 2;
+      add(P(xr - dx, archY(ventT) + 0.02, z0), P(xr - dx, archY(ventT) + 0.02, z1), 0.07);
     }
     // gable posts: at each fan slot's edge, up to the arch
     for (const z of [z0, z1])
@@ -116,6 +122,8 @@ function filmGeometry() {
       nor.push(n.x, n.y, 0, n.x, n.y, 0);
     });
     for (let i = 0; i < pts.length - 1; i++) {
+      // the east slope's top half is left open: the roof vents close it (see Vents)
+      if (i >= segs && i < segs + Math.round((1 - ventT) * segs)) continue;
       const a = i * 2;
       idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
     }
@@ -156,12 +164,10 @@ function wallGeometry() {
   return mergeGeometries(parts);
 }
 
-/** Everything solid: knee wall, yard slabs, fan housings and doors (machines replace them in their own slices), grey blocks. */
-function solids() {
-  const p = new Parts<SiteFinish>();
-  const flat = new Parts<SiteFinish>();
+/** The solid parts of the shell: knee wall and the concrete of the aisle and yard. */
+export function buildStructure({ p, flat }: Builders) {
   const t = 0.2, foot = -0.5;
-  const { fans, doors } = fanWallSlots();
+  const { doors } = fanWallSlots();
   // knee wall: side walls whole, back gable lower (the pad opening starts above it), front gable broken by the doors
   p.add("concrete", slabM(x0 - t, x0 + t, foot, Y + knee, z0, z1), slabM(x1 - t, x1 + t, foot, Y + knee, z0, z1));
   p.add("concrete", slabM(x0 - t, x1 + t, foot, Y + pad.y0, z0 - t, z0 + t));
@@ -178,79 +184,21 @@ function solids() {
   flat.add("concrete", slabM(yard.x0, yard.x1, foot, Y + 0.05, yard.z0 + t, yard.z1));
   flat.add("concrete", slabM(x0 - t, yard.x0, foot, Y + 0.04, z1 + t, z1 + 4));
   flat.add("concrete", slabM(yard.x1, x1 + t, foot, Y + 0.04, z1 + t, z1 + 4));
-  // placeholder fan housings (G3 builds the fans)
-  const hw = (fanSize + 0.2) / 2;
-  for (const x of fans) {
-    p.add("galv", box3(x - hw, x + hw, Y + fanY - hw, Y + fanY + hw, z1 - 0.1, z1 + 0.42));
-    p.add("dark", box3(x - hw + 0.08, x + hw - 0.08, Y + fanY - hw + 0.08, Y + fanY + hw - 0.08, z1 + 0.42, z1 + 0.44));
-  }
-  // the roller doors (closed for now)
-  for (const d of doors) {
-    p.add("white", box3(d - doorHalf, d + doorHalf, Y, Y + doorHeight, z1 - 0.04, z1 + 0.04));
-    p.add("galvDark", box3(d - doorHalf - 0.08, d + doorHalf + 0.08, Y + doorHeight, Y + doorHeight + 0.35, z1 - 0.14, z1 + 0.22));
-  }
-  return { parts: p.build(), flat: flat.build() };
-}
-
-/** The grey blockouts of the buildings to come. */
-function blockouts() {
-  const list: THREE.BufferGeometry[] = [];
-  const b = blocks;
-  for (const r of [b.packing, b.fertigation, b.well, b.boiler, b.sump]) list.push(box3(r.x0, r.x1, Y, Y + r.h, r.z0, r.z1));
-  for (const c of [...b.tanks, b.buffer, b.co2, b.chimney]) list.push(vcyl(c.x, c.z, Y, Y + c.h, c.r, 20));
-  return mergeGeometries(list.map((g) => uvMeters(g)));
-}
-
-/** The film: nearly clear when looked through, milky toward its edge-on angles, glowing where it stands between you and the low sun. */
-function filmMaterial(a0: number, a1: number) {
-  const m = new THREE.MeshStandardMaterial({ color: "#f2f5ee", roughness: 0.22, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.8 });
-  const sun = sunDirection();
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uFilmSun = { value: sun };
-    sh.uniforms.uFilmA = { value: new THREE.Vector2(a0, a1) };
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uFilmSun;\nuniform vec2 uFilmA;")
-      .replace(
-        "#include <opaque_fragment>",
-        `{
-          vec3 fv = normalize(vViewPosition);
-          float grazing = pow(1.0 - abs(dot(normalize(vNormal), fv)), 3.0);
-          float glow = pow(max(dot(-fv, normalize((viewMatrix * vec4(uFilmSun, 0.0)).xyz)), 0.0), 6.0);
-          diffuseColor.a = clamp(mix(uFilmA.x, uFilmA.y, grazing) + glow * 0.22, 0.0, 1.0);
-          outgoingLight += vec3(1.0, 0.74, 0.46) * glow * 0.55;
-        }
-        #include <opaque_fragment>`,
-      );
-  };
-  m.customProgramCacheKey = () => `gh-film-${a0}-${a1}`;
-  return m;
 }
 
 export function Structure() {
   const members = useMemo(steel, []);
   const film = useMemo(filmGeometry, []);
   const walls = useMemo(wallGeometry, []);
-  const { parts, flat } = useMemo(solids, []);
-  const grey = useMemo(blockouts, []);
-  const tubeGeo = useMemo(() => new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4), []);
   const sm = siteMaterials();
   const mats = useMemo(
     () => ({
       film: filmMaterial(0.06, 0.32),
       poly: filmMaterial(0.16, 0.5),
       floor: new THREE.MeshStandardMaterial({ color: "#d9dad2", roughness: 0.82 }),
-      grey: new THREE.MeshStandardMaterial({ color: "#8f9294", roughness: 0.95, shadowSide: THREE.BackSide }),
     }),
     [],
   );
-  const steelRef = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const m = steelRef.current!;
-    members.forEach((mx, i) => m.setMatrixAt(i, mx));
-    m.instanceMatrix.needsUpdate = true;
-    m.computeBoundingSphere();
-  }, [members]);
-  useEffect(() => refreshShadows(), []);
 
   return (
     <group name="gh-structure">
@@ -258,14 +206,7 @@ export function Structure() {
       <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, Y + 0.03, (z0 + z1) / 2]} material={mats.floor} receiveShadow>
         <planeGeometry args={[x1 - x0, z1 - z0]} />
       </mesh>
-      <instancedMesh ref={steelRef} args={[tubeGeo, sm.galv, members.length]} castShadow />
-      {[...parts].map(([k, g]) => (
-        <mesh key={k} geometry={g} material={sm[k]} castShadow receiveShadow />
-      ))}
-      {[...flat].map(([k, g]) => (
-        <mesh key={"f" + k} geometry={g} material={sm[k]} receiveShadow />
-      ))}
-      <mesh geometry={grey} material={mats.grey} castShadow receiveShadow />
+      <Bars list={members} material={sm.galv} castShadow />
       <mesh geometry={walls} material={mats.poly} renderOrder={2} />
       <mesh geometry={film} material={mats.film} renderOrder={3} />
     </group>

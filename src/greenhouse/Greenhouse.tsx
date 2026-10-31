@@ -1,15 +1,125 @@
-import { Structure } from "./Structure";
+import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Parts } from "../kit/geo";
+import { siteMaterials, type SiteFinish } from "../kit/site";
+import { refreshShadows, type Tier } from "../perf";
+import { buildBoiler, Boiler, co2Puffs, plumePuffs } from "./Boiler";
+import { gh, jumpClimate, stepClimate } from "./climate";
+import { Crew } from "./Crew";
+import { Crop } from "./Crop";
+import { buildFans, Fans, hazePuffs } from "./Fans";
+import { buildRoom, Room } from "./Fertigation";
+import { Fog, fogPuffs } from "./Fog";
+import type { Builders } from "./kit";
+import { zoneRange } from "./layout";
+import { buildPacking, Packing } from "./Packing";
+import { buildPadWall, PadWall } from "./PadWall";
+import { Screens } from "./Screens";
+import { ClimatePanel, SensorField } from "./Sensors";
+import { buildSite, Site } from "./Site";
+import { Sprites } from "./Sprites";
+import { buildStructure, Structure } from "./Structure";
+import { Vents } from "./Vents";
+import { buildWell, Well, wellPuffs } from "./Well";
 
-// The greenhouse zone: one part per system, each its own file.
+// The greenhouse zone: one part per system, each its own file. Everything that stands still is
+// gathered here and merged by finish, so all the buildings together are about a dozen draw calls;
+// what moves or only shows up close stays with its own system.
 
-/** Dev only: leave parts out by name for A/B timing, e.g. `?ghoff=structure`. */
+/** Dev only: leave parts out by name for A/B timing, e.g. `?ghoff=crop,fog`. */
 const OFF = new Set(import.meta.env.DEV ? (new URLSearchParams(location.search).get("ghoff")?.split(",") ?? []) : []);
 
-export function Greenhouse() {
-  const parts: [string, React.ReactNode][] = [["structure", <Structure />]];
+/** Small painted parts all share one mesh: their colour rides on the vertices. */
+const PAINTED: SiteFinish[] = ["red", "orange", "yellow", "green", "blue", "copper", "wood"];
+const paintMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
+
+function gatherPaint(parts: Map<SiteFinish, THREE.BufferGeometry>) {
+  const sm = siteMaterials();
+  const list: THREE.BufferGeometry[] = [];
+  for (const k of PAINTED) {
+    const g = parts.get(k);
+    if (!g) continue;
+    const c = sm[k].color, n = g.getAttribute("position").count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    list.push(g);
+    parts.delete(k);
+  }
+  return mergeGeometries(list);
+}
+
+function statics() {
+  const b: Builders = { p: new Parts<SiteFinish>(), flat: new Parts<SiteFinish>() };
+  buildStructure(b);
+  buildFans(b);
+  buildPadWall(b);
+  buildWell(b);
+  buildRoom(b);
+  buildBoiler(b);
+  buildPacking(b);
+  const site = buildSite(b);
+  const parts = b.p.build();
+  const paint = gatherPaint(parts);
+  return { parts, paint, flat: b.flat.build(), site };
+}
+
+function Climate() {
+  useFrame((_, delta) => stepClimate(Math.min(delta, 0.1), zoneRange));
+  return null;
+}
+
+if (import.meta.env.DEV)
+  Object.assign(window, {
+    __vf_gh: {
+      gh,
+      /** Go to climate block n (even: west cooling, odd: east cooling), tau seconds in. */
+      jump: (block: number, tau: number) => jumpClimate(block, tau, zoneRange),
+    },
+  });
+
+export function Greenhouse({ tier }: { tier: Tier }) {
+  const low = tier === "low";
+  const { parts, paint, flat, site } = useMemo(statics, []);
+  const sm = siteMaterials();
+  // (chosen once: rebuilding on a tier change would restart every puff)
+  const puffs = useMemo(() => [...fogPuffs(low), ...hazePuffs(low), ...plumePuffs(low), ...co2Puffs(low), ...wellPuffs(low)], []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => refreshShadows(), []);
+
+  const systems: [string, React.ReactNode][] = [
+    ["structure", <Structure />],
+    ["crop", <Crop />],
+    ["fans", <Fans />],
+    ["pad", <PadWall />],
+    ["vents", <Vents />],
+    ["screens", <Screens />],
+    ["fog", <Fog />],
+    ["well", <Well />],
+    ["room", <Room />],
+    ["boiler", <Boiler />],
+    ["sensors", <SensorField />],
+    ["panel", <ClimatePanel />],
+    ["packing", <Packing />],
+    ["crew", <Crew />],
+    ["sprites", <Sprites puffs={puffs} />],
+  ];
   return (
     <group name="greenhouse">
-      {parts.map(([k, el]) => !OFF.has(k) && <group key={k}>{el}</group>)}
+      <Climate />
+      {!OFF.has("static") && (
+        <group>
+          {[...parts].map(([k, g]) => (
+            <mesh key={k} geometry={g} material={sm[k]} castShadow receiveShadow />
+          ))}
+          <mesh geometry={paint} material={paintMaterial} castShadow receiveShadow />
+          {[...flat].map(([k, g]) => (
+            <mesh key={k} geometry={g} material={sm[k]} receiveShadow />
+          ))}
+          <Site strips={site.strips} boards={site.boards} />
+        </group>
+      )}
+      {systems.map(([k, el]) => !OFF.has(k) && <group key={k}>{el}</group>)}
     </group>
   );
 }

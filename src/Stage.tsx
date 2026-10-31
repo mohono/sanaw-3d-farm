@@ -151,7 +151,7 @@ export function Stage() {
         <PowerLine />
         <Fences />
         <Orchard />
-        <Greenhouse />
+        <Greenhouse tier={tier} />
         <Road />
         <Traffic lead />
         <Road line={road2} />

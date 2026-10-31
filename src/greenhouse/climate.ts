@@ -1,0 +1,108 @@
+// The greenhouse's own climate logic: one state, read by every machine. The two compartments
+// always run opposite modes, swapping every few minutes:
+//   cooling – roof vents shut, pads wet, exhaust fans staged on one by one, shade screen drawn;
+//   venting – fans off and shutters closed, roof vents open, circulation fans on, fog pulsing,
+//             screen pulled back so the hot air can rise.
+// Fans and pads with open vents would only pull air in through the roof, so a compartment never
+// does both. Everything else (irrigation shifts, the well, the boiler) runs on its own clock.
+// The machines read these numbers as shader uniforms, so nothing is rebuilt per frame.
+
+export const PERIOD = 180;
+/** Irrigation: one valve zone after another, then a rest. */
+const ZONES = 8, SHIFT = 12, REST = 24;
+const FAN_TOP = 19;
+
+export const GATE = { fog0: 0, fog1: 1, haze0: 2, haze1: 3, plume: 4, co2: 5, splash: 6, pad: 7 } as const;
+
+/** The clock as a shader uniform, shared by reference. */
+export const ghTime = { value: 0 };
+
+export const gh = {
+  t: 0,
+  /** exhaust fans: three stages in each compartment (compartment × 3 + stage) */
+  fanSpeed: [0, 0, 0, 0, 0, 0],
+  fanAngle: [0, 0, 0, 0, 0, 0],
+  /** shutter slats' swing, radians (negative: out), per fan group */
+  shutter: [0, 0, 0, 0, 0, 0],
+  /** per compartment */
+  padWet: [0, 0],
+  vent: [0, 0],
+  /** roof vent angle, radians, for the hinge */
+  ventAngle: [0, 0],
+  /** rack travel, metres */
+  ventLift: [0, 0],
+  haf: [0, 0],
+  hafAngle: [0, 0],
+  screen: [0, 0],
+  /** 0: well motor fan, 1: pumps and mixers, 2: packing and boiler auxiliaries */
+  spin: [0, 0, 0],
+  /** sprite layers' strength, see GATE */
+  gate: [0, 0, 0, 0, 0.55, 0.5, 1, 0],
+  /** active irrigation zone, -1 between shifts; and the x range it waters */
+  zone: -1,
+  zoneRange: [0, 0],
+  wellOn: true,
+  dosing: false,
+  /** the compartments' mode names, 0 cooling or 1 venting */
+  mode: [0, 1],
+  /** roller doors, 0 shut to 1 open (the crew drives these) */
+  door: [0, 0],
+  /** belts in the packing hall, metres travelled */
+  belt: 0,
+};
+
+const approach = (v: number, target: number, step: number) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
+
+/** Advance everything by dt seconds. */
+export function stepClimate(dt: number, zoneOf: (zone: number) => [number, number]) {
+  gh.t += dt;
+  ghTime.value = gh.t;
+  const block = Math.floor(gh.t / PERIOD);
+  const tau = gh.t - block * PERIOD;
+  for (let c = 0; c < 2; c++) {
+    const cooling = (block + c) % 2 === 0;
+    gh.mode[c] = cooling ? 0 : 1;
+    // vents first: shut before the fans start, open only after they have stopped
+    gh.vent[c] = approach(gh.vent[c], cooling ? 0 : tau > 10 ? 0.86 + 0.14 * Math.sin(tau * 0.09) : gh.vent[c], dt * 0.05);
+    gh.ventAngle[c] = gh.vent[c] * 0.62;
+    gh.ventLift[c] = gh.vent[c] * 1.45;
+    gh.padWet[c] = approach(gh.padWet[c], cooling && tau > 4 ? 1 : 0, dt * (cooling ? 0.05 : 0.018));
+    gh.haf[c] = approach(gh.haf[c], cooling ? 0.25 : 1, dt * 0.4);
+    gh.hafAngle[c] = (gh.hafAngle[c] + gh.haf[c] * dt * 15) % 6283.185;
+    gh.screen[c] = approach(gh.screen[c], cooling ? 0.62 : 0, dt / 45);
+    for (let k = 0; k < 3; k++) {
+      const g = c * 3 + k;
+      const on = cooling && tau > 18 + k * 10;
+      gh.fanSpeed[g] = approach(gh.fanSpeed[g], on ? FAN_TOP : 0, dt * (on ? 7 : 3.5));
+      gh.fanAngle[g] = (gh.fanAngle[g] + gh.fanSpeed[g] * dt) % 6283.185;
+      gh.shutter[g] = approach(gh.shutter[g], gh.fanSpeed[g] > 2 ? -1.2 : 0, dt * 1.6);
+    }
+    const fog = !cooling && tau > 35 && (tau - 35) % 34 < 15;
+    gh.gate[GATE.fog0 + c] = approach(gh.gate[GATE.fog0 + c], fog ? 1 : 0, dt * (fog ? 0.5 : 0.22));
+    const running = (gh.fanSpeed[c * 3] + gh.fanSpeed[c * 3 + 1] + gh.fanSpeed[c * 3 + 2]) / (3 * FAN_TOP);
+    gh.gate[GATE.haze0 + c] = running * gh.padWet[c];
+  }
+  gh.gate[GATE.pad] = Math.max(gh.padWet[0], gh.padWet[1]);
+
+  const cycle = ZONES * SHIFT + REST, at = gh.t % cycle;
+  gh.zone = at < ZONES * SHIFT ? Math.floor(at / SHIFT) : -1;
+  gh.dosing = gh.zone >= 0;
+  if (gh.zone >= 0) {
+    const [a, b] = zoneOf(gh.zone);
+    gh.zoneRange[0] = a;
+    gh.zoneRange[1] = b;
+  } else gh.zoneRange[0] = gh.zoneRange[1] = 1e6;
+
+  gh.wellOn = gh.t % 300 < 255;
+  gh.gate[GATE.splash] = approach(gh.gate[GATE.splash], gh.wellOn ? 1 : 0, dt * 0.5);
+  gh.spin[0] = (gh.spin[0] + (gh.wellOn ? 16 : 0) * dt) % 6283.185;
+  gh.spin[1] = (gh.spin[1] + 14 * dt) % 6283.185;
+  gh.spin[2] = (gh.spin[2] + 9 * dt) % 6283.185;
+  gh.belt += dt * 0.35;
+}
+
+/** Jump the climate to a block and a time into it, with every machine already caught up. */
+export function jumpClimate(block: number, tau: number, zoneOf: (zone: number) => [number, number]) {
+  gh.t = block * PERIOD + tau - 150;
+  for (let i = 0; i < 300; i++) stepClimate(0.5, zoneOf);
+}
