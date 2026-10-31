@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, PerformanceMonitor } from "@react-three/drei";
-import { Bloom, ChromaticAberration, EffectComposer, N8AO, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { Bloom, BrightnessContrast, ChromaticAberration, EffectComposer, HueSaturation, N8AO, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import "./land/clouds";
@@ -142,7 +142,7 @@ export function Stage() {
       <Suspense fallback={null}>
         <SkyDome />
         {/* image-based light from the same panorama, turned to match the dome */}
-        <Environment files="/hdri/straw_1k.hdr" environmentIntensity={0.6} environmentRotation={[0, -uOffset * Math.PI * 2 + Math.PI / 2, 0]} />
+        <Environment files="/hdri/straw_1k.hdr" environmentIntensity={0.7} environmentRotation={[0, -uOffset * Math.PI * 2 + Math.PI / 2, 0]} />
         <Sun tier={tier} />
         <Landscape />
         <Wheat />
@@ -172,8 +172,10 @@ export function Stage() {
           <EffectComposer multisampling={0}>
             <SMAA />
             <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-            <Vignette offset={0.3} darkness={0.42} />
-            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.14} />
+            <HueSaturation saturation={0.16} />
+            <BrightnessContrast brightness={0.025} contrast={0.03} />
+            <Vignette offset={0.3} darkness={0.28} />
+            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.1} />
           </EffectComposer>
         ) : (
           <EffectComposer multisampling={0}>
@@ -181,9 +183,11 @@ export function Stage() {
             <SMAA />
             <Bloom luminanceThreshold={0.92} intensity={0.35} mipmapBlur />
             <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+            <HueSaturation saturation={0.16} />
+            <BrightnessContrast brightness={0.025} contrast={0.03} />
             <ChromaticAberration offset={chroma} radialModulation modulationOffset={0.35} />
-            <Vignette offset={0.3} darkness={0.42} />
-            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.14} />
+            <Vignette offset={0.3} darkness={0.28} />
+            <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.1} />
           </EffectComposer>
         )}
       </Suspense>

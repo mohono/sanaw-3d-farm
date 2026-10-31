@@ -54,7 +54,7 @@ export const camera = {
 
 export const light = {
   sunColor: "#ffdcae",
-  sunIntensity: 3.0,
+  sunIntensity: 3.2,
   fogDensity: 0.00042,
 };
 

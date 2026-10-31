@@ -9,7 +9,7 @@ import * as THREE from "three";
  * Shared by reference with every material: three.js copies plain objects in uniforms by
  * reference, so one write per frame reaches them all (a vec2 uniform reads .x and .y).
  */
-export const cloudClock = { x: 0, /** how much direct sun a cloud takes away */ y: 0.8 };
+export const cloudClock = { x: 0, /** how much direct sun a cloud takes away */ y: 0.66 };
 
 /** Drift speed in m/s, along the wind (see wind.ts). */
 const SPEED = 5;
