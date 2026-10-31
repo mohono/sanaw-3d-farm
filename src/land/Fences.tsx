@@ -24,7 +24,7 @@ function ring(pts: Pt[], out = 2): Pt[] {
 export const gates = {
   front: [tracks.main[2][0] + ((tracks.main[3][0] - tracks.main[2][0]) * (tracks.main[2][1] - (fieldFront + 4))) / (tracks.main[2][1] - tracks.main[3][1]), fieldFront + 4] as Pt,
   greenhouse: [2, -28] as Pt,
-  orchard: [-180, -28] as Pt,
+  orchard: [-128, -28] as Pt,
 };
 
 /** The fence runs, each a polyline; `gaps` cut gateways (and track crossings) out of it. */

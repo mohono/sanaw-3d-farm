@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { ground, world } from "./config";
 import { elevator, lake, railway, river, road2, siding, woodland } from "./world";
 import { fieldB, maizeRadius, pivot, pumpPad, yard } from "../farm/layout";
+import { grassStrips, yard as orchardYard } from "../orchard/layout";
 import { authoredBounds, nearBounds, road, farmstead, greenhouseLot, offsetLine, orchard, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
 
 // The land painted into one data texture the ground shader reads:
@@ -173,6 +174,11 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
   g.fillStyle = rgb(ground.orchard, 0, 0.5);
   poly(orchard);
   g.fill();
+  // the orchard's headlands and alleys are plain mown grass (only the planted blocks get the row strips), its service yard gravel
+  g.fillStyle = rgb(ground.meadow, 0, 0.56);
+  for (const r of grassStrips) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sx);
+  g.fillStyle = rgb(ground.yard, 0, 0.5);
+  g.fillRect(X(orchardYard.x0), Z(orchardYard.z0), (orchardYard.x1 - orchardYard.x0) * sx, (orchardYard.z1 - orchardYard.z0) * sx);
   g.fillStyle = rgb(ground.yard, 0, 0.5);
   poly(greenhouseLot);
   g.fill();

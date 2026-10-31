@@ -16,7 +16,7 @@ import { HayBales } from "./land/HayBales";
 import { ForestStrips } from "./land/ForestStrips";
 import { PowerLine } from "./land/PowerLine";
 import { Fences } from "./land/Fences";
-import { Orchard } from "./land/Orchard";
+import { Orchard } from "./orchard/Orchard";
 import { Greenhouse } from "./greenhouse/Greenhouse";
 import { Road } from "./land/Road";
 import { Traffic } from "./land/Traffic";

@@ -93,8 +93,8 @@ function groundMaterial() {
         float furrow = mix(0.5, 0.5 + 0.5 * sin(rows * 7.5), furrowFade);
         float tram = max(lines(rows, 20.0, 0.9, 0.5), lines(rows, 20.0, -0.9, 0.5)); // tyre tracks every 20 m
         float along = dot(wxz, vec2(dir.y, -dir.x));
-        float underRow = lines(rows, 5.0, 0.0, 1.5);
-        float mowStripe = lines(wxz.y, 7.0, 0.0, 3.5);
+        float underRow = lines(rows, 3.5, 0.0, 1.3);
+        float mowStripe = lines(wxz.x, 7.0, 1.75, 2.2);
         #define DTEX(t, s) texture2D(t, duv * (s))
         #define MTEX(t, s) texture2D(t, vMapUv * (s))
         float speck = DTEX(uStraw, 3.1).g;
