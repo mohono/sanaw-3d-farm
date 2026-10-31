@@ -17,7 +17,7 @@ import { ForestStrips } from "./land/ForestStrips";
 import { PowerLine } from "./land/PowerLine";
 import { Fences } from "./land/Fences";
 import { Orchard } from "./land/Orchard";
-import { Greenhouse } from "./land/Greenhouse";
+import { Greenhouse } from "./greenhouse/Greenhouse";
 import { Road } from "./land/Road";
 import { Traffic } from "./land/Traffic";
 import { WindTurbines } from "./land/WindTurbines";
