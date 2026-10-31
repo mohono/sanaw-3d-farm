@@ -30,6 +30,7 @@ import { road2 } from "./land/world";
 import { DetailPatches } from "./land/DetailPatch";
 import { Farm } from "./farm/Farm";
 import { Estate } from "./estate/Estate";
+import { Smart } from "./smart/Smart";
 import { detectTier, refreshShadows, tickShadows, type Tier } from "./perf";
 
 /**
@@ -155,6 +156,7 @@ export function Stage() {
         <Orchard />
         <Greenhouse tier={tier} />
         <Estate />
+        <Smart />
         <Road />
         <Traffic lead />
         <Road line={road2} />

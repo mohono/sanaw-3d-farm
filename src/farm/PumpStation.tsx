@@ -23,7 +23,7 @@ const PY = 0.95; // discharge centre-line height
 const R = 0.14;
 const g0 = () => groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2);
 const WELL = well;
-const PANEL = { x: 357.5 + H.x, z: 124.5 + H.z };
+export const PANEL = { x: 357.5 + H.x, z: 124.5 + H.z };
 
 
 function flange(p: SP, x: number, y: number, z: number) {

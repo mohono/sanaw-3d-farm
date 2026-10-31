@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { vcyl } from "../kit/build";
+import { soilStation } from "../kit/furniture";
 import { box3, tube, V } from "../kit/geo";
 import { signBoard, type SignText } from "../kit/signs";
 import type { Builders } from "../kit/scene";
@@ -55,17 +55,6 @@ export function buildInstruments({ p }: Builders) {
     p.add("dark", tube(V(x + 0.5, y, z), V(x + 0.5, y + 0.22, z), 0.003, 3));
   }
   // the probe stations
-  for (const [x0, z] of PROBES) {
-    const x = x0 + 0.25;
-    const g = groundAt(x, z);
-    p.add("galv", vcyl(x, z, g, g + 1.8, 0.03, 6));
-    p.add("white", box3(x - 0.14, x + 0.14, g + 1.05, g + 1.45, z - 0.06, z + 0.06));
-    p.add("blue", new THREE.BoxGeometry(0.44, 0.02, 0.32).rotateX(-0.6).translate(x, g + 1.75, z + 0.08));
-    p.add("dark", vcyl(x + 0.1, z + 0.02, g + 1.45, g + 1.85, 0.006, 4));
-    // the probes themselves, with a cable back to the post: at 30 and 60 cm
-    p.add("white", vcyl(x - 0.8, z, g - 0.1, g + 0.1, 0.03, 8), vcyl(x - 0.8, z + 0.25, g - 0.1, g + 0.1, 0.03, 8));
-    p.add("yellow", vcyl(x - 0.8, z, g + 0.1, g + 0.13, 0.035, 8), vcyl(x - 0.8, z + 0.25, g + 0.1, g + 0.13, 0.035, 8));
-    p.add("dark", tube(V(x - 0.8, g + 0.08, z), V(x, g + 1.05, z), 0.005, 3), tube(V(x - 0.8, g + 0.08, z + 0.25), V(x, g + 1.05, z), 0.005, 3));
-  }
+  for (const [x0, z] of PROBES) soilStation(p, x0 + 0.25, z);
   return BOARDS.map((s) => signBoard(p, s.at[0], s.at[1], s.facing, s.t, 1.7, 1.25, 0.7));
 }

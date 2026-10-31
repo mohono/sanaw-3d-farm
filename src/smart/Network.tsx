@@ -1,0 +1,191 @@
+import { useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { hq, power } from "../estate/layout";
+import { PANEL as WELL_PANEL } from "../farm/PumpStation";
+import { booster, pumpPad, reservoir, yard as grainYard } from "../farm/layout";
+import { vcyl } from "../kit/build";
+import { box3, tube, V, type Pt } from "../kit/geo";
+import { soilStation } from "../kit/furniture";
+import { Lamps, Near, type Rect } from "../kit/scene";
+import { gatherPaint, type SiteFinish } from "../kit/site";
+import { blocks, blockZ, house, spanX } from "../greenhouse/layout";
+import { paintMaterial } from "../greenhouse/paint";
+import { lot } from "../orchard/layout";
+import { polePlaces } from "../land/PowerLine";
+import { groundAt } from "../land/terrain";
+import { refreshShadows } from "../perf";
+import { DeviceSet, plateTexture, type Kind } from "./devices";
+import { cctv, maizeEdge, wheatMargin } from "./layout";
+
+// The SANAW network on the estate, wired the way the public line-up describes it. The Gateway at
+// the HQ is the head of the site. A Field Station in a cabinet on each zone's power pole runs that
+// zone's modules: Relay Controllers switch the pumps and the greenhouse fans, a Variable Drive
+// Controller sets the booster's speed, Sensor Hubs bring on the probes. Out where no cable goes,
+// a Cellular Station and a Solar Power Unit stand on their own rack. The soil-moisture posts beside
+// them are plain farm instruments and carry no SANAW name: there is no soil probe in the line-up.
+// All of it is small, so each place is its own close-up group that the hero view never draws.
+
+const ALL: SiteFinish[] = ["white", "teal", "dark", "galv", "galvDark", "blue", "yellow", "concrete"];
+
+/** The pole of `line` nearest (x, z). */
+function pole(line: Pt[], [x, z]: Pt) {
+  return polePlaces(line).reduce((b, q) => (Math.hypot(q.p.x - x, q.p.z - z) < Math.hypot(b.p.x - x, b.p.z - z) ? q : b)).p;
+}
+
+/** A tap's last pole. (The taps, in estate/layout's order.) */
+const tap = (i: number) => {
+  const line = power.taps[i];
+  return pole(line, line[line.length - 1]);
+};
+const TAP = { hub: 2, greenhouse: [3, 4], orchard: 5 };
+
+/** A station's rack beside a field: two posts, its box, the Solar Power Unit that keeps it running off grid, a Sensor Hub and a Climate Probe, and the panel on top, turned to the sun. */
+function stationRack(s: DeviceSet, [x, z]: Pt, kind: Kind) {
+  const g = groundAt(x, z), hw = 0.55;
+  for (const k of [-hw, hw]) {
+    s.p.add("galv", vcyl(x + k, z, g - 0.1, g + 2.35, 0.035, 8));
+    s.p.add("concrete", vcyl(x + k, z, g - 0.1, g + 0.06, 0.13, 10));
+  }
+  for (const y of [0.42, 1.42]) s.p.add("galv", tube(V(x - hw, g + y, z), V(x + hw, g + y, z), 0.02, 6));
+  s.mount(kind, x - 0.26, g + 1.0, z + 0.03);
+  s.mount("solar", x + 0.27, g + 1.05, z + 0.03);
+  s.mount("hub", x + 0.27, g + 0.55, z + 0.03);
+  s.p.add("blue", new THREE.BoxGeometry(1.3, 0.03, 0.85).rotateX(-0.55).translate(x, g + 2.5, z - 0.03));
+  s.p.add("galvDark", new THREE.BoxGeometry(1.34, 0.02, 0.89).rotateX(-0.55).translate(x, g + 2.48, z - 0.03));
+  // the Climate Probe, out on an arm in the open air, its cable back to the hub
+  s.p.add("galv", tube(V(x + hw, g + 1.9, z), V(x + hw + 0.5, g + 1.9, z), 0.016, 6));
+  s.climateProbe(x + hw + 0.5, g + 1.89, z);
+  s.p.add("dark", tube(V(x + hw + 0.46, g + 1.74, z), V(x + 0.27, g + 0.68, z + 0.05), 0.005, 3));
+}
+
+/** One compartment's three fan stages, a relay controller each, on a frame in front of the fan wall, under a little hood. */
+function fanFrame(s: DeviceSet, x: number, z: number, wallZ: number, yaw: number) {
+  const g = groundAt(x, z), out = Math.cos(yaw);
+  for (const k of [-0.48, 0.48]) s.p.add("galv", vcyl(x + k, z, g, g + 1.95, 0.03, 8));
+  s.p.add("galv", tube(V(x - 0.48, g + 1.15, z), V(x + 0.48, g + 1.15, z), 0.018, 6), tube(V(x - 0.48, g + 1.55, z), V(x + 0.48, g + 1.55, z), 0.018, 6));
+  for (const k of [-0.27, 0, 0.27]) s.mount("relay", x + k, g + 1.35, z + out * 0.02, yaw);
+  s.p.add("galv", new THREE.BoxGeometry(1.2, 0.03, 0.42).rotateX(out * 0.16).translate(x, g + 1.98, z + out * 0.08));
+  s.p.add("dark", tube(V(x, g + 1.5, z), V(x, g + 3, wallZ), 0.012, 5));
+}
+
+/** A climate and a light probe in one compartment, hung like the farm's own climate boxes, with their Sensor Hub on the hanger. */
+function cropProbes(s: DeviceSet, x: number, z: number, yaw: number) {
+  const g = groundAt(x, z);
+  s.p.add("galv", tube(V(x, g + 2.72, z), V(x, g + house.gutter - 0.3, z), 0.006, 4));
+  s.climateProbe(x, g + 2.72, z);
+  s.mount("hub", x, g + 3.3, z + Math.cos(yaw) * 0.01, yaw);
+  s.p.add("galv", tube(V(x, g + 4.7, z), V(x + 0.42, g + 4.7, z), 0.008, 4));
+  s.lightProbe(x + 0.42, g + 4.71, z);
+  s.p.add("dark", tube(V(x + 0.42, g + 4.71, z), V(x + 0.04, g + 3.4, z + Math.cos(yaw) * 0.05), 0.004, 3));
+}
+
+function cctvPole(s: DeviceSet, x: number, z: number, looks: number[]) {
+  const g = groundAt(x, z), top = g + 6;
+  s.p.add("concrete", vcyl(x, z, g - 0.1, g + 0.12, 0.2, 10));
+  s.p.add("galv", vcyl(x, z, g, top, 0.055, 8, 0.075));
+  s.p.add("white", box3(x - 0.13, x + 0.13, g + 1.5, g + 1.9, z - 0.11, z + 0.1)); // its junction box
+  for (const a of looks) {
+    const dx = Math.cos(a), dz = Math.sin(a), ax = x + dx * 0.34, az = z + dz * 0.34, y = top - 0.25;
+    const yaw = Math.atan2(dz, dx);
+    s.p.add("galvDark", tube(V(x, y + 0.14, z), V(ax, y + 0.14, az), 0.02, 5));
+    s.p.add("white", new THREE.BoxGeometry(0.34, 0.12, 0.13).rotateZ(-0.22).rotateY(-yaw).translate(ax + dx * 0.1, y, az + dz * 0.1));
+    s.p.add("dark", new THREE.BoxGeometry(0.02, 0.09, 0.1).rotateZ(-0.22).rotateY(-yaw).translate(ax + dx * 0.28, y - 0.04, az + dz * 0.28));
+  }
+}
+
+type Place = { name: string; rect: Rect; r: number; set: DeviceSet };
+
+function places(): Place[] {
+  const out: Place[] = [];
+  const place = (name: string, rect: Rect, r: number, fill: (s: DeviceSet) => void) => {
+    const set = new DeviceSet();
+    fill(set);
+    out.push({ name, rect, r, set });
+  };
+  const around = (x: number, z: number, h: number): Rect => ({ x0: x - h, x1: x + h, z0: z - h, z1: z + h });
+
+  // the HQ: the Gateway, on the office's gable by its meter box
+  const o = hq.office;
+  place("gateway", o, 90, (s) => s.mount("gateway", o.x0, groundAt(o.x0, o.z0) + 0.14 + 1.5, o.z0 + 2.4, -Math.PI / 2));
+
+  // the water hub: its station on the pole, the pumps' controllers on their panels, the flow and the level
+  const padY = groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2) + 0.15, skid = padY + 0.15;
+  place("hub", { x0: pumpPad.x0, x1: pumpPad.x1, z0: pumpPad.z0, z1: pumpPad.z1 }, 90, (s) => {
+    s.onPole("station", tap(TAP.hub));
+    s.mount("relay", WELL_PANEL.x + 0.36, skid + 1.0, WELL_PANEL.z + 0.575);
+    const { x: bx, z: bz } = booster;
+    const vx = bx + 3.6, vz = bz - 3 + 0.515;
+    s.mount("drive", vx + 0.42, skid + 1.5, vz);
+    s.mount("hub", vx + 0.42, skid + 1.0, vz);
+    s.flowProbe(bx + 3.6, skid + 1.7, bz + 1.2, 0.15);
+    // the level, from a post on the south crest, on an arm out over the water
+    const R = reservoir, crest = padY + R.crest, x = R.x0 + 11, z = R.z1 + 0.7;
+    s.p.add("galv", vcyl(x, z, crest - 0.2, crest + 1.4, 0.035, 8));
+    s.p.add("galv", tube(V(x, crest + 1.2, z), V(x, crest + 1.2, R.z1 - 1.3), 0.02, 6));
+    s.tankProbe(x, crest + 1.18, R.z1 - 1.3);
+    s.mount("hub", x, crest + 0.65, z + 0.03);
+    s.p.add("dark", tube(V(x, crest + 1.2, R.z1 - 1.25), V(x, crest + 0.8, z), 0.005, 3));
+  });
+
+  // the grain yard and the orchard: a station on the pole that feeds them
+  const yx = pole(power.main, power.yardTx);
+  place("grain-yard", { x0: grainYard.x0, x1: grainYard.x1, z0: grainYard.z0, z1: grainYard.z1 }, 90, (s) => s.onPole("station", yx));
+  const ox = tap(TAP.orchard);
+  place("orchard", { x0: ox.x - 30, x1: ox.x, z0: lot.z0 + 100, z1: lot.z1 }, 90, (s) => {
+    s.onPole("station", ox);
+  });
+
+  // each greenhouse: its station, the fan wall's relays, probes in both compartments
+  blocks.forEach((b, i) => {
+    const yaw = b.flip ? Math.PI : 0;
+    const zs = [blockZ(b, house.z0 - 30), blockZ(b, -30)];
+    place(`greenhouse-${b.name}`, { x0: house.x0, x1: house.x1, z0: Math.min(...zs), z1: Math.max(...zs) }, 70, (s) => {
+      s.onPole("station", tap(TAP.greenhouse[i]), yaw);
+      // one frame per compartment, clear of the house signs, the downpipes and the tugs' way to the dock
+      for (const x of [-7, 20]) fanFrame(s, x, blockZ(b, house.z1 + 1.2), blockZ(b, house.z1), yaw);
+      for (const span of [3, 12]) cropProbes(s, spanX(span) + house.span * 0.42, blockZ(b, -86), yaw);
+    });
+  });
+
+  // the fields' edges: a station on its own rack, and beside it a plain soil-moisture post
+  const ring = (s: DeviceSet, at: Pt, kind: Kind, soil: Pt, probes: Pt) => {
+    stationRack(s, at, kind);
+    soilStation(s.p, soil[0], soil[1], probes);
+  };
+  place("maize-edge", around(...maizeEdge.station, 20), 120, (s) => ring(s, maizeEdge.station, "cellular", maizeEdge.soil, maizeEdge.soilProbes));
+  place("wheat-margin", around(...wheatMargin.station, 20), 120, (s) => ring(s, wheatMargin.station, "station", wheatMargin.soil, wheatMargin.soilProbes));
+
+  // the gates' cameras
+  cctv.forEach((c, i) => place(`cctv-${i}`, around(c.x, c.z, 8), 130, (s) => cctvPole(s, c.x, c.z, c.looks)));
+  return out;
+}
+
+function Body({ set }: { set: DeviceSet }) {
+  const { paint, plates } = useMemo(() => {
+    const parts = set.p.build();
+    return { paint: gatherPaint(parts, ALL), plates: set.platesGeometry() };
+  }, [set]);
+  const plateMat = useMemo(() => new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.5 }), []);
+  useEffect(() => refreshShadows(), []);
+  return (
+    <>
+      <mesh geometry={paint} material={paintMaterial} castShadow />
+      {plates && <mesh geometry={plates} material={plateMat} />}
+      {set.lamps.length > 0 && <Lamps list={set.lamps} />}
+    </>
+  );
+}
+
+export function Network() {
+  const list = useMemo(places, []);
+  return (
+    <group name="smart-network">
+      {list.map((q) => (
+        <Near key={q.name} rect={q.rect} r={q.r}>
+          <Body set={q.set} />
+        </Near>
+      ))}
+    </group>
+  );
+}
+
