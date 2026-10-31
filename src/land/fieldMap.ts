@@ -192,7 +192,8 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
     g.fill();
     g.restore();
     g.fillStyle = rgb(ground.pad, 0, 0.5);
-    for (const r of [yard, pumpPad]) {
+    // the water hub's gravel only under the well and the booster (the reservoir's berms are grassed)
+    for (const r of [yard, { ...pumpPad, x1: 373 }]) {
       poly(rect(r));
       g.fill();
     }

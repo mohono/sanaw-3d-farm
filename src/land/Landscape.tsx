@@ -8,8 +8,12 @@ import { tex } from "./textures";
 import { wind, windGLSL } from "./wind";
 import { cloudClock } from "./clouds";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
+import { yardLane } from "../farm/layout";
 import { sunDirection } from "./SkyDome";
 import { receiveMovingShadow } from "../kit/movingShadow";
+
+/** The grain trucks' lane through the yard (its wheel tracks are worn into the pad). */
+const LANE_Z = yardLane.z;
 
 /** Metres per repeat of the scanned detail textures. */
 const DETAIL = 5;
@@ -134,9 +138,11 @@ function groundMaterial() {
             vec3 soilC = DTEX(uSoil, 0.6).rgb;
             // the front of the field was baled days ago: greyer stubble, only a trace of each windrow left
             float baled = step(1.5, hPath.y);
+            // in the live block, where the baler has been: the windrow gone, the stubble still fresh
+            float picked = max(baled, harvestBaledAt(wxz) * step(hPath.y, 0.5));
             vec3 stub = mix(soilC * vec3(1.1, 0.98, 0.8), strawC * vec3(1.55, 1.32, 0.88), 0.74 + 0.16 * drill) * (0.95 + 0.18 * speck) * (0.92 + 0.16 * macro);
             stub = mix(stub, vec3(dot(stub, vec3(0.33))) * vec3(1.05, 1.0, 0.92), baled * 0.25);
-            stub = mix(stub, strawC * vec3(1.72, 1.46, 0.98) * (0.9 + 0.25 * speck), hWindrow * mix(0.85, 0.16, baled));
+            stub = mix(stub, strawC * vec3(1.72, 1.46, 0.98) * (0.9 + 0.25 * speck), hWindrow * mix(0.85, 0.16, picked));
             stub = mix(stub, stub * vec3(0.8, 0.76, 0.7), hTrack * mix(0.5, 0.28, baled));
             stub = mix(stub, soilC * vec3(0.8, 0.7, 0.58), tram * 0.4);
             // the standing crop's edge throws a long shadow over the fresh stubble in this low sun
@@ -156,7 +162,18 @@ function groundMaterial() {
           // maize: only seen down the wheel ruts and between the canopy's rows (the canopy is its own mesh): shaded soil and fallen leaves
           if (type < 9.5) col = mix(soilC * vec3(0.72, 0.64, 0.54), DTEX(uGrass, 1.0).rgb * vec3(0.5, 0.62, 0.3), 0.35 + 0.3 * speck) * 0.72;
           // pads: compacted gravel, warm limestone grey with darker tyre-worn patches
-          else col = mix(soilC * vec3(1.16, 1.02, 0.84), vec3(0.72, 0.63, 0.5), 0.42) * (0.84 + 0.3 * speck) * (0.9 + 0.18 * macro);
+          else {
+            col = mix(soilC * vec3(1.16, 1.02, 0.84), vec3(0.72, 0.63, 0.5), 0.42) * (0.84 + 0.3 * speck) * (0.9 + 0.18 * macro);
+            // the grain trucks' wheel tracks worn into the yard: the lane, the turn in at the west gate, the turn out at the east end
+            float tw = 0.0;
+            if (wxz.x > 94.0 && wxz.x < 336.0 && wxz.y > -176.0 && wxz.y < -136.0) {
+              float wheel = 1.0 - smoothstep(0.16, 0.42, abs(abs(wxz.y - ${LANE_Z.toFixed(1)}) - 1.0));
+              tw = wheel * smoothstep(102.0, 106.0, wxz.x) * (1.0 - smoothstep(316.0, 320.0, wxz.x));
+              if (wxz.x < 104.0 && wxz.y < -150.0) tw = max(tw, 1.0 - smoothstep(0.16, 0.42, abs(abs(length(wxz - vec2(104.0, ${(LANE_Z + 10).toFixed(1)})) - 9.0) - 1.0)));
+              if (wxz.x > 318.0 && wxz.y < ${(LANE_Z + 14).toFixed(1)}) tw = max(tw, 1.0 - smoothstep(0.16, 0.42, abs(abs(length(wxz - vec2(318.0, ${(LANE_Z + 14).toFixed(1)})) - 14.0) - 1.0)));
+            }
+            col *= 1.0 - tw * (0.13 + 0.14 * speck);
+          }
         } else {
           vec3 soilC = DTEX(uSoil, 0.6).rgb;
           if (type < 2.5) col = soilC * vec3(0.95, 0.85, 0.75) * (0.72 + 0.28 * furrow); // ploughed

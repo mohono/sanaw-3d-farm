@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { weathered } from "./weather";
 import { receiveMovingShadow } from "./movingShadow";
 
 // The farm's own fleet colours: warm ivory bodywork, graphite chassis and running gear, a deep
@@ -71,8 +72,8 @@ export function fleetMaterials() {
     glass: new THREE.MeshPhysicalMaterial({ color: livery.glass, roughness: 0.04, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.4 }),
     roof: std(livery.roof, 0.35, 0.1),
     rim: std(livery.rim, 0.45, 0.6),
-    lamp: std(livery.lamp, 0.15, 0.1, { emissive: "#fff6df", emissiveIntensity: 0.25 }),
-    tail: std(livery.tail, 0.25, 0.1, { emissive: "#5a0a06", emissiveIntensity: 0.4 }),
+    lamp: std(livery.lamp, 0.15, 0.1, { emissive: "#ffefcf", emissiveIntensity: 2.4 }), // work lights on: it is nearly sunset
+    tail: std(livery.tail, 0.25, 0.1, { emissive: "#8a0d06", emissiveIntensity: 0.9 }),
     amber: std(livery.amber, 0.3, 0.05, { emissive: "#ff8a00", emissiveIntensity: 0.6, transparent: true, opacity: 0.92 }),
     orange: std(livery.orange, 0.4, 0.05),
     black: std(livery.black, 0.6, 0.3),
@@ -81,5 +82,7 @@ export function fleetMaterials() {
   };
   // the machines shade themselves and each other
   for (const m of Object.values(cache)) receiveMovingShadow(m);
+  // and they have been working all day: grime low down, dust on every flat
+  for (const k of ["paint", "accent", "chassis", "steel", "roof", "rim", "black", "orange", "decal"] as const) weathered(cache[k], "machine");
   return cache;
 }

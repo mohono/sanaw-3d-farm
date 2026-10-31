@@ -11,7 +11,7 @@ import { lake, river, riverWater } from "./world";
 // banks; the sky and sun reflect off them, and slow ripples drift downstream.
 
 /** A tiling ripple normal map: overlapping soft wavelets, as seen from well above. */
-function rippleNormals() {
+export function rippleNormals() {
   const S = 256;
   const h = new Float32Array(S * S);
   const r = rng(77);

@@ -6,6 +6,8 @@ import { rng, tuftGeometry } from "../land/Wheat";
 import { tex } from "../land/textures";
 import { wind, windGLSL } from "../land/wind";
 import { refreshShadows } from "../perf";
+import { pivotUniform } from "./pivotSim";
+import { pivotRadius } from "./layout";
 
 // Field B's maize under the pivot, in mid-July: about 2.3 m tall, tasselling. A crop this tall
 // can't be a painted ground: its closed canopy is a raised surface at leaf-top height, and
@@ -240,10 +242,12 @@ function canopyGeometry() {
 }
 
 function canopyMaterial() {
-  const m = new THREE.MeshStandardMaterial({ map: canopyTexture(), color: "#ffffff", roughness: 0.72 });
+  // matt: a leaf canopy scatters the low sun instead of mirroring it
+  const m = new THREE.MeshStandardMaterial({ map: canopyTexture(), color: "#ffffff", roughness: 0.9, envMapIntensity: 0.7 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = wind.uniforms.uTime;
     sh.uniforms.uStraw = { value: tex("withered_grass", "diff") };
+    sh.uniforms.uPivot = pivotUniform;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vW;")
       .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
@@ -253,7 +257,9 @@ function canopyMaterial() {
         `#include <common>
         uniform float uTime;
         uniform sampler2D uStraw;
+        uniform vec2 uPivot;
         varying vec3 vW;
+        float vWet;
         ${windGLSL}
         ${maizeGLSL}
         const vec4 FB = vec4(${f(fieldB.x0)}, ${f(fieldB.z0)}, ${f(fieldB.x1)}, ${f(fieldB.z1)});`,
@@ -274,8 +280,14 @@ function canopyMaterial() {
         c = mix(c, c * vec3(0.86, 1.04, 0.95), smoothstep(0.55, 0.8, texture2D(uStraw, p * 0.0023 + 0.6).r) * 0.5);
         // gusts roll across the tops and turn the paler undersides of the leaves up
         c *= 1.0 + gustAt(p, uTime) * 0.09;
+        // just behind the pivot's arm the leaves are wet: darker, and glossy in the low sun
+        float ang = atan(p.y - PV_C.y, p.x - PV_C.x);
+        float behind = mod(uPivot.x - ang + 3.14159265, 6.2831853) - 3.14159265;
+        vWet = (rd < ${f(pivotRadius + 1)} ? 1.0 : 0.0) * smoothstep(-0.004, 0.003, behind) * (1.0 - smoothstep(0.015, 0.09, behind));
+        c *= 1.0 - 0.32 * vWet;
         diffuseColor.rgb *= c;`,
-      );
+      )
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.45, vWet);");
   };
   return m;
 }

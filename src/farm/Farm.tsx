@@ -4,15 +4,24 @@ import { Combine } from "./Combine";
 import { GrainCart } from "./GrainCart";
 import { GrainStreams } from "./GrainStreams";
 import { Truck } from "./Truck";
-import { YardStub } from "./YardStub";
+import { GrainYard } from "./GrainYard";
 import { logisticsAt, OPENING_T } from "./logistics";
 import { CutEdge } from "./CutEdge";
 import { Dust } from "./Dust";
 import { Maize } from "./Maize";
+import { Pivot } from "./Pivot";
+import { PumpStation } from "./PumpStation";
+import { WaterHub } from "./WaterHub";
+import { Support } from "./Support";
+import { Baler } from "./Baler";
+import { YardLights } from "./Lights";
+import { FarmFences } from "./FarmFences";
+import { WeatherStation } from "./WeatherStation";
 import { WheatCanopy } from "./WheatCanopy";
 import { farmClock, tickFarm } from "./clock";
 import { harvest, syncHarvest } from "./harvest";
 import { combineAt } from "./route";
+import { balerAt } from "./baler";
 import { farm } from "./state";
 import { MovingShadowPass } from "../kit/movingShadow";
 import { sunDirection } from "../land/SkyDome";
@@ -26,7 +35,9 @@ function Ticker() {
     tickFarm(delta);
     const st = (farm.combine = combineAt(farmClock.t));
     farm.logistics = logisticsAt(farmClock.t);
+    farm.baler = balerAt(farmClock.t);
     Object.assign(harvest, st.harvest);
+    harvest.baled = farm.baler.baled;
     syncHarvest();
   }, -3);
   return null;
@@ -36,26 +47,40 @@ function Ticker() {
 function MovingShadows({ tier }: { tier: Tier }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const pass = useMemo(() => new MovingShadowPass(sunDirection(), tier === "low" ? 1024 : 2048, tier === "low" ? 2 : 1), [tier]);
+  const pass = useMemo(() => new MovingShadowPass(sunDirection(), tier === "low" ? 1024 : 2048), [tier]);
   useEffect(() => () => pass.target.dispose(), [pass]);
   useFrame(() => pass.render(gl, scene), -1);
   return null;
 }
 
+/** Dev only: leave parts out by name for A/B timing, e.g. `?off=support,hub`. */
+const OFF = new Set(import.meta.env.DEV ? (new URLSearchParams(location.search).get("off")?.split(",") ?? []) : []);
+
 /** The industrial arable farm east of the greenhouse: Field A's wheat harvest and Field B's pivot maize. */
 export function Farm({ tier }: { tier: Tier }) {
+  const parts: [string, React.ReactNode][] = [
+    ["wheat", <WheatCanopy />],
+    ["edge", <CutEdge />],
+    ["maize", <Maize />],
+    ["pivot", <Pivot />],
+    ["pump", <PumpStation />],
+    ["hub", <WaterHub />],
+    ["weather", <WeatherStation />],
+    ["fences", <FarmFences />],
+    ["combine", <Combine />],
+    ["cart", <GrainCart />],
+    ["baler", <Baler />],
+    ["truck", <Truck />],
+    ["yard", <GrainYard />],
+    ["support", <Support />],
+    ["lights", <YardLights />],
+    ["streams", <GrainStreams />],
+    ["dust", <Dust />],
+  ];
   return (
     <group>
       <Ticker />
-      <WheatCanopy />
-      <CutEdge />
-      <Maize />
-      <Combine />
-      <GrainCart />
-      <Truck />
-      <YardStub />
-      <GrainStreams />
-      <Dust />
+      {parts.map(([k, el]) => !OFF.has(k) && <group key={k}>{el}</group>)}
       <MovingShadows tier={tier} />
     </group>
   );

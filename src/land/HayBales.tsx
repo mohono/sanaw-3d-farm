@@ -6,7 +6,7 @@ import { groundAt } from "./terrain";
 import { tex } from "./textures";
 import { rng } from "./Wheat";
 import { ground } from "./config";
-import { fieldA, passWidth, passX0 } from "../farm/layout";
+import { fieldA, passWidth, passX0, yardPlan } from "../farm/layout";
 
 /** End face of a round bale: the rolled straw spiral, drawn on a canvas. */
 function endTexture() {
@@ -30,12 +30,26 @@ function endTexture() {
   return t;
 }
 
-/** Round straw bales left in rows after harvest: scattered over the far-left fields, a few on the near stubble. */
+let mats: THREE.MeshStandardMaterial[] | null = null;
+/** A round bale's materials (side, top, bottom), shared by every bale on the farm. */
+export function baleMaterials() {
+  if (!mats) {
+    const side = tex("withered_grass", "diff").clone();
+    side.repeat.set(2, 1);
+    side.needsUpdate = true;
+    const body = new THREE.MeshStandardMaterial({ map: side, color: "#e3c88a", roughness: 1 });
+    const end = new THREE.MeshStandardMaterial({ map: endTexture(), roughness: 1 });
+    mats = [body, end, end];
+  }
+  return mats;
+}
+
+/** Round straw bales: left in rows on the far-left fields, a few still on the near stubble, and this harvest's stacked in the grain yard. */
 export function HayBales() {
   const ref = useRef<THREE.InstancedMesh>(null);
   const spots = useMemo(() => {
     const r = rng(41);
-    const out: { x: number; z: number; rot: number }[] = [];
+    const out: { x: number; z: number; rot: number; y?: number }[] = [];
     const stubble = plots.filter((p) => p.type === ground.stubble);
     const scatter = (area: Pt[], n: number, x0: number, x1: number, z0: number, z1: number, rowEvery: number) => {
       let tries = 0;
@@ -57,18 +71,17 @@ export function HayBales() {
     const rb = rng(43);
     for (let x = passX0 - passWidth / 2; x < fieldA.x1 - 4; x += passWidth)
       for (let z = fieldA.liveZ1 + 72 + rb() * 6; z < fieldA.z1 - 6; z += 22 + rb() * 18)
-        if (rb() < 0.7) out.push({ x: x + (rb() - 0.5) * 1.5, z, rot: (rb() - 0.5) * 0.4 });
+        if (rb() < 0.3) out.push({ x: x + (rb() - 0.5) * 1.5, z, rot: (rb() - 0.5) * 0.4 }); // most already carted to the stack
+    // the stack in the grain yard: rows of round bales end to end, each row bedded in the grooves of the one below
+    const st = yardPlan.baleStack, D = 1.5;
+    for (let row = 0; row < 3; row++)
+      for (let k = 0; k < 4 - row; k++)
+        for (let x = st.x0 + 0.6; x <= st.x1 - 0.6 + 1e-6; x += 1.4)
+          out.push({ x: x + (rb() - 0.5) * 0.12, z: st.z + (k - (3 - row) / 2) * (D + 0.03), rot: (rb() - 0.5) * 0.12, y: 0.74 + row * D * 0.866 });
     return out;
   }, []);
 
-  const material = useMemo(() => {
-    const side = tex("withered_grass", "diff").clone();
-    side.repeat.set(2, 1);
-    side.needsUpdate = true;
-    const body = new THREE.MeshStandardMaterial({ map: side, color: "#e3c88a", roughness: 1 });
-    const end = new THREE.MeshStandardMaterial({ map: endTexture(), roughness: 1 });
-    return [body, end, end];
-  }, []);
+  const material = baleMaterials();
 
   useLayoutEffect(() => {
     const mesh = ref.current!;
@@ -76,7 +89,7 @@ export function HayBales() {
     spots.forEach((s, i) => {
       e.set(0, s.rot, Math.PI / 2);
       q.setFromEuler(e);
-      m.compose(new THREE.Vector3(s.x, groundAt(s.x, s.z) + 0.72, s.z), q, new THREE.Vector3(1, 1, 1));
+      m.compose(new THREE.Vector3(s.x, groundAt(s.x, s.z) + (s.y ?? 0.72), s.z), q, new THREE.Vector3(1, 1, 1));
       mesh.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;

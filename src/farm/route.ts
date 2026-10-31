@@ -70,6 +70,8 @@ export const CYCLE = samples[samples.length - 1].t;
 /** How long the block takes to grow back during the drive home, and how long after the last pass it starts (the cart's last trip home crosses it). */
 const REGROW = 40, REGROW_DELAY = 25;
 const returnStart = samples.find((p) => p.kind === "return")!.t + REGROW_DELAY;
+/** When the finished block starts growing back (everything on it must be off by then). */
+export const REGROW_START = returnStart;
 
 export type CombineState = {
   x: number;

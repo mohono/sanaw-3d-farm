@@ -2,9 +2,12 @@ import * as THREE from "three";
 
 // Shadows for things that move. The sun's shadow map is drawn once and kept (the sun never
 // moves, and redrawing thousands of trees every frame would cost too much), so machines can't
-// cast into it. They get their own small map instead: an orthographic view from the sun that
-// sees only the machines (the MOVING layer), fitted round them every frame. At this 6° sun a
-// combine throws a shadow ten times its height, so this matters more than its size suggests.
+// cast into it. They get their own small map instead: an atlas of orthographic views from the
+// sun that see only the machines (the MOVING layer), one tile fitted tightly round each machine
+// every frame. (One view round all of them would spread its texels over hundreds of metres, and
+// the machines would shade themselves in blocks.) Seen along the sun's rays a shadow lies right
+// behind what casts it, so however far it falls, its tile only has to cover the machine. At this
+// 6° sun a combine throws a shadow ten times its height, so this matters more than its size suggests.
 // Materials that should receive these shadows opt in with receiveMovingShadow(); the light
 // chunk then dims the sun's light wherever a machine stands between it and the surface.
 
@@ -14,16 +17,20 @@ export const MOVING = 1;
 /** Shared by reference with every opted-in material. */
 export const movingShadow = {
   map: { value: null as THREE.Texture | null },
-  matrix: { value: new THREE.Matrix4() },
-  /** x: on, y: texel size, z: depth bias, w: strength */
+  /** one view per atlas tile */
+  matrices: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) },
+  /** the sun's direction (world, unit), for the slope-scaled offset */
+  sun: { value: new THREE.Vector3(0, 1, 0) },
+  /** x: tiles in use, y: texel size in the atlas, z: depth bias, w: strength */
   params: { value: new THREE.Vector4(0, 1 / 2048, 0.0004, 0.92) },
 };
 
 const pars = /* glsl */ `
 #ifdef MOVING_SHADOW
 uniform sampler2D uMovMap;
-uniform mat4 uMovMat;
+uniform mat4 uMovMats[4];
 uniform vec4 uMovParams;
+uniform vec3 uMovSun;
 /** Depth from the RGBA packing MeshDepthMaterial writes (three's packing chunk isn't in lit shaders). */
 float movUnpack(const in vec4 v) {
   return dot(v, vec4(255.0 / 256.0 / vec3(1.0, 256.0, 65536.0), 1.0 / 16777216.0));
@@ -31,30 +38,42 @@ float movUnpack(const in vec4 v) {
 /** Share of the sun reaching a point (view space, with its normal) past the moving machines. */
 float movingShade(vec3 viewPos, vec3 viewNormal) {
   if (uMovParams.x < 0.5) return 1.0;
-  vec3 p = viewPos + viewNormal * 0.04;
-  vec3 wp = transpose(mat3(viewMatrix)) * (p - viewMatrix[3].xyz);
-  vec4 c = uMovMat * vec4(wp, 1.0);
-  vec3 q = c.xyz / c.w * 0.5 + 0.5;
-  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
-  float d = q.z - uMovParams.z;
+  // pushed off the surface along its normal, further the more edge-on it is to the low sun
+  mat3 toWorld = transpose(mat3(viewMatrix));
+  float slope = 1.0 - abs(dot(toWorld * viewNormal, uMovSun));
+  vec3 p = viewPos + viewNormal * (0.03 + 0.09 * slope);
+  vec3 wp = toWorld * (p - viewMatrix[3].xyz);
+  float d0 = uMovParams.z, e = uMovParams.y * 4.0, lit = 1.0;
   vec2 o = vec2(uMovParams.y * 0.8);
-  float lit = step(d, movUnpack(texture2D(uMovMap, q.xy + vec2(-o.x, -o.y)))) + step(d, movUnpack(texture2D(uMovMap, q.xy + vec2(o.x, -o.y))))
-    + step(d, movUnpack(texture2D(uMovMap, q.xy + vec2(-o.x, o.y)))) + step(d, movUnpack(texture2D(uMovMap, q.xy + vec2(o.x, o.y))));
-  return mix(1.0, lit * 0.25, uMovParams.w);
+  // the darkest of the tiles this point falls in (a machine can stand in another's shadow)
+  for (int i = 0; i < int(uMovParams.x); i++) {
+    vec4 c = uMovMats[i] * vec4(wp, 1.0);
+    vec3 q = c.xyz / c.w * 0.5 + 0.5;
+    if (q.x < e || q.x > 1.0 - e || q.y < e || q.y > 1.0 - e || q.z > 1.0) continue;
+    vec2 uv = (q.xy + vec2(mod(float(i), 2.0), floor(float(i) * 0.5))) * 0.5;
+    float d = q.z - d0;
+    float t = step(d, movUnpack(texture2D(uMovMap, uv + vec2(-o.x, -o.y)))) + step(d, movUnpack(texture2D(uMovMap, uv + vec2(o.x, -o.y))))
+      + step(d, movUnpack(texture2D(uMovMap, uv + vec2(-o.x, o.y)))) + step(d, movUnpack(texture2D(uMovMap, uv + vec2(o.x, o.y))));
+    lit = min(lit, t * 0.25);
+  }
+  return mix(1.0, lit, uMovParams.w);
 }
 #endif
 `;
 
-THREE.ShaderChunk.lights_pars_begin += pars;
-// once per pixel: the sun is cut off, and (as a machine this big also hides part of the low sky
-// next to it) the skylight is dimmed a little, the way the cloud shadows dim it
-THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin
-  .replace("vec3 geometryNormal = normal;", "vec3 geometryNormal = normal;\n#ifdef MOVING_SHADOW\nfloat movLight = movingShade( geometryPosition, geometryNormal );\n#endif")
-  .replace(
-    "getDirectionalLightInfo( directionalLight, directLight );",
-    "getDirectionalLightInfo( directionalLight, directLight );\n\t\t#ifdef MOVING_SHADOW\n\t\tdirectLight.color *= movLight;\n\t\t#endif",
-  );
-THREE.ShaderChunk.lights_fragment_end += "\n#ifdef MOVING_SHADOW\nreflectedLight.indirectDiffuse *= mix( 1.0, movLight, 0.4 );\n#endif\n";
+// (patched once: a hot reload runs this module again, and the chunks are three's globals)
+if (!THREE.ShaderChunk.lights_pars_begin.includes("movingShade(")) {
+  THREE.ShaderChunk.lights_pars_begin += pars;
+  // once per pixel: the sun is cut off, and (as a machine this big also hides part of the low sky
+  // next to it) the skylight is dimmed a little, the way the cloud shadows dim it
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin
+    .replace("vec3 geometryNormal = normal;", "vec3 geometryNormal = normal;\n#ifdef MOVING_SHADOW\nfloat movLight = movingShade( geometryPosition, geometryNormal );\n#endif")
+    .replace(
+      "getDirectionalLightInfo( directionalLight, directLight );",
+      "getDirectionalLightInfo( directionalLight, directLight );\n\t\t#ifdef MOVING_SHADOW\n\t\tdirectLight.color *= movLight;\n\t\t#endif",
+    );
+  THREE.ShaderChunk.lights_fragment_end += "\n#ifdef MOVING_SHADOW\nreflectedLight.indirectDiffuse *= mix( 1.0, movLight, 0.4 );\n#endif\n";
+}
 
 /**
  * Let a material receive the machines' shadows. Call it after the material's own
@@ -70,8 +89,9 @@ export function receiveMovingShadow<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     sh.uniforms.uMovMap = movingShadow.map;
-    sh.uniforms.uMovMat = movingShadow.matrix;
+    sh.uniforms.uMovMats = movingShadow.matrices;
     sh.uniforms.uMovParams = movingShadow.params;
+    sh.uniforms.uMovSun = movingShadow.sun;
   };
   return m;
 }
@@ -79,6 +99,7 @@ export function receiveMovingShadow<T extends THREE.Material>(m: T): T {
 /** Put an object and everything under it on the moving layer (it still draws normally). */
 export function markMoving(o: THREE.Object3D) {
   o.traverse((c) => {
+    if (c.userData.noMovingShadow) return void c.layers.disable(MOVING);
     c.layers.enable(MOVING);
     c.castShadow = false; // never into the static map: it would leave a ghost where the machine was
   });
@@ -107,6 +128,7 @@ export class MovingShadowPass {
   ) {
     this.target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
     this.cam.layers.set(MOVING);
+    movingShadow.sun.value.copy(sun).normalize();
   }
 
   render(gl: THREE.WebGLRenderer, scene: THREE.Scene) {
@@ -118,37 +140,40 @@ export class MovingShadowPass {
       casters.length = 0;
       return;
     }
-    // fit the view round every caster this frame
-    let cx = 0, cy = 0, cz = 0;
-    for (const c of casters) (cx += c.x), (cy += c.y), (cz += c.z);
-    cx /= casters.length;
-    cy /= casters.length;
-    cz /= casters.length;
-    let half = 4;
-    for (const c of casters) half = Math.max(half, Math.hypot(c.x - cx, c.y - cy, c.z - cz) + c.r + 2);
-    casters.length = 0;
-    const cam = this.cam;
-    cam.left = cam.bottom = -half;
-    cam.right = cam.top = half;
-    cam.position.set(cx, cy, cz).addScaledVector(this.sun, 320);
-    cam.lookAt(cx, cy, cz);
-    cam.updateMatrixWorld();
-    cam.updateProjectionMatrix();
-    movingShadow.matrix.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     // claimed here rather than when built: React may build a pass twice and keep only one
     movingShadow.map.value = this.target.texture;
-    movingShadow.params.value.y = 1 / this.target.width;
-    movingShadow.params.value.x = 1;
-    movingShadow.params.value.z = 0.06 / (cam.far - cam.near);
+    const size = this.target.width, tile = size / 2, count = Math.min(casters.length, movingShadow.matrices.value.length);
+    movingShadow.params.value.y = 1 / size;
+    movingShadow.params.value.x = count;
+    movingShadow.params.value.z = 0.06 / (this.cam.far - this.cam.near);
 
     const prevTarget = gl.getRenderTarget(), prevOverride = scene.overrideMaterial, prevBg = scene.background, prevAlpha = gl.getClearAlpha();
     gl.getClearColor(this.clear);
     scene.overrideMaterial = this.override;
     scene.background = null;
-    gl.setRenderTarget(this.target);
     gl.setClearColor(this.white, 1); // packed depth 1: nothing in the way
+    this.target.scissorTest = false;
+    gl.setRenderTarget(this.target);
     gl.clear(true, true, false);
-    gl.render(scene, cam);
+    // one tile round each machine
+    const cam = this.cam;
+    this.target.scissorTest = true;
+    for (let i = 0; i < count; i++) {
+      const c = casters[i], half = c.r + 1;
+      cam.left = cam.bottom = -half;
+      cam.right = cam.top = half;
+      cam.position.set(c.x, c.y, c.z).addScaledVector(this.sun, 320);
+      cam.lookAt(c.x, c.y, c.z);
+      cam.updateMatrixWorld();
+      cam.updateProjectionMatrix();
+      movingShadow.matrices.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      const tx = (i % 2) * tile, ty = (i >> 1) * tile;
+      this.target.viewport.set(tx, ty, tile, tile);
+      this.target.scissor.set(tx, ty, tile, tile);
+      gl.setRenderTarget(this.target); // (applies the tile)
+      gl.render(scene, cam);
+    }
+    casters.length = 0;
     gl.setRenderTarget(prevTarget);
     gl.setClearColor(this.clear, prevAlpha);
     scene.overrideMaterial = prevOverride;

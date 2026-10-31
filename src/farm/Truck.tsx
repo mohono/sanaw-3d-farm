@@ -3,12 +3,17 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Merged } from "./Combine";
 import { emitDust } from "./Dust";
+import { Glare, MachineBeam } from "./Lights";
+import type { GlareSpot } from "../kit/glow";
 import { truckAt } from "./logistics";
 import { groundPose } from "./pose";
 import { farm, streams } from "./state";
 import { buildTruck, tarpGeometry, truck } from "./truckModel";
 import { fleetMaterials } from "../kit/livery";
 import { castMovingShadow, markMoving } from "../kit/movingShadow";
+
+/** The headlights in the bumper corners. */
+const GLARE: GlareSpot[] = [-1, 1].map((s) => ({ p: [5.46, 1.03, s * 0.86], n: [1, 0, 0], size: 2.0 }));
 
 // The grain truck on its rounds: the tractor unit drives, the trailer follows on its kingpin;
 // wheels turn with the distance driven, the roll tarp winds shut before it leaves the field and
@@ -103,6 +108,10 @@ export function Truck() {
   return (
     <group ref={root} name="grain-truck">
       <group ref={unit}>
+        {[-1, 1].map((s) => (
+          <MachineBeam key={s} at={[5.47, 1.03, s * 0.86]} pitch={0.06} len={16} r0={0.18} r1={2.6} yaw={-s * 0.04} />
+        ))}
+        <Glare spots={GLARE} />
         <Merged parts={m.unit} />
         {wheelsOn("unit")}
       </group>

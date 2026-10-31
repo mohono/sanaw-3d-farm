@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { buildCart, buildTractor, cart, cartAugerGeometry, cartSpoutGeometry, cartTrackWheels, quadTrackWheels, tractor } from "./cartModel";
 import { Merged } from "./Combine";
 import { emitDust } from "./Dust";
+import { Glare, MachineBeam } from "./Lights";
+import type { GlareSpot } from "../kit/glow";
 import { outfitAt } from "./logistics";
 import { groundPose } from "./pose";
 import { farm, streams } from "./state";
@@ -16,6 +18,11 @@ import { beltLoop, loopLugMatrices } from "../kit/running";
 // corner auger swings up and over to tip into the truck, and the grain in the bin rises and falls.
 
 const LUG_PITCH = 0.22;
+/** The tractor's lit lamps: the headlights high on the hood's nose, the cab-roof work lamps. */
+const GLARE: GlareSpot[] = [
+  ...[-1, 1].map((s): GlareSpot => ({ p: [4.3, 2.17, s * 0.42], n: [1, 0, 0], size: 1.8 })),
+  ...[-0.4, 0.4].map((z): GlareSpot => ({ p: [1.79, 3.65, z], n: [1, -0.2, 0], size: 1.5 })),
+];
 
 /** Instanced lugs for a pair of track units (left and right) round one loop, kept moving. */
 function useLugs(wheels: ReturnType<typeof quadTrackWheels>, xs: number[], z: number) {
@@ -116,6 +123,8 @@ export function GrainCart() {
     <group ref={root} name="grain-cart">
       <group ref={front}>
         <Merged parts={t.front} />
+        <MachineBeam at={[1.82, 3.65, 0]} pitch={0.3} len={12} r0={0.6} r1={4.6} />
+        <Glare spots={GLARE} />
         <instancedMesh ref={lugF} args={[t.lug, mats.rubber, lf.count]} receiveShadow frustumCulled={false} />
         <mesh position={tractor.beacon} material={beacon}>
           <cylinderGeometry args={[0.09, 0.1, 0.18, 14]} />

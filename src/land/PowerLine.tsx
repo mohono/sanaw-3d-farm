@@ -161,7 +161,7 @@ function Pylons() {
 const mainSupply: Pt[] = [...offsetLine(tracks.main, -7.5), [34, -34], [65, -40]];
 
 /** Where the poles stand along a line, about `every` metres apart (each turned along the line). */
-function polePlaces(line: Pt[], every = 44) {
+export function polePlaces(line: Pt[], every = 44) {
   const out: { p: THREE.Vector3; heading: number }[] = [];
   let carry = 0;
   for (let i = 0; i < line.length - 1; i++) {
@@ -184,7 +184,7 @@ function polePlaces(line: Pt[], every = 44) {
  * Wooden poles carrying three wires along a line; the poles listed in `transformers` (indices,
  * negative from the end) carry a pole-mounted transformer.
  */
-export function UtilityPoles({ line = mainSupply, every = 44, transformers = [-1] }: { line?: Pt[]; every?: number; transformers?: number[] }) {
+export function UtilityPoles({ line = mainSupply, every = 44, transformers = [-1], skipFirst = false }: { line?: Pt[]; every?: number; transformers?: number[]; /** the line's first pole is someone else's (it only takes the wires from it) */ skipFirst?: boolean }) {
   const places = useMemo(() => polePlaces(line, every), [line, every]);
   const withTx = new Set(transformers.map((i) => (i < 0 ? places.length + i : i)));
   const wood = useMemo(() => {
@@ -204,7 +204,7 @@ export function UtilityPoles({ line = mainSupply, every = 44, transformers = [-1
   return (
     <group>
       {places.map(({ p, heading }, i) => (
-        <group key={i} position={p} rotation-y={heading}>
+        <group key={i} position={p} rotation-y={heading} visible={!(skipFirst && i === 0)}>
           <mesh position-y={H / 2} material={wood} castShadow>
             <cylinderGeometry args={[0.12, 0.16, H, 10]} />
           </mesh>

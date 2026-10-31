@@ -22,7 +22,7 @@ const r = rng(808);
 
 /**
  * Release one puff at (x, y, z) with a first push (vx, vy, vz), living `life` seconds and
- * growing from s0 to s1 metres across; `shade` 0–1 picks dust (0) to pale chaff (1).
+ * growing from s0 to s1 metres across; `shade` 0–1 picks dust (0) to pale chaff (1), 2 is water mist.
  */
 export function emitDust(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, s0: number, s1: number, shade = 0) {
   if (!spawn || !vel || !size || !tone) return;
@@ -104,10 +104,11 @@ export function Dust() {
         varying vec2 vUv;
         #include <fog_pars_fragment>
         void main() {
-          float alpha = texture2D(uTex, vUv).a * vA * mix(0.26, 0.32, vTone);
+          float mist = step(1.5, vTone);
+          float alpha = texture2D(uTex, vUv).a * vA * mix(mix(0.26, 0.32, vTone), 0.2, mist);
           if (alpha < 0.003) discard;
           // earthy dust, paler chaff; lit up a little when the low sun is behind it
-          vec3 col = mix(vec3(0.5, 0.43, 0.33), vec3(0.66, 0.58, 0.42), vTone) * (0.75 + 0.9 * vSun);
+          vec3 col = mix(mix(vec3(0.5, 0.43, 0.33), vec3(0.66, 0.58, 0.42), min(vTone, 1.0)), vec3(0.82, 0.86, 0.88), mist) * (0.75 + 0.9 * vSun);
           gl_FragColor = vec4(col, alpha);
           #include <colorspace_fragment>
           #include <fog_fragment>

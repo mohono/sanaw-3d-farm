@@ -84,7 +84,8 @@ export function dubins(p: Pose, q: Pose, r: number): Pose[] {
     if (len < bestLen) (bestLen = len), (best = i);
   });
   // an exact turn can come out as a full circle (2π instead of 0) from rounding: snap those away
-  const segs = words(a, b, d)[best]!.map((v) => (v > TAU - 1e-6 ? 0 : v));
+  // (arcs only: a straight longer than 2π turning radii is just a long straight)
+  const segs = words(a, b, d)[best]!.map((v, k) => (WORDS[best][k] !== "S" && v > TAU - 1e-6 ? 0 : v));
   const out: Pose[] = [];
   let { x, z, h } = p;
   WORDS[best].forEach((type, k) => {

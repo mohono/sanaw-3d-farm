@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { buildCombine, combine } from "./combineModel";
 import { farm, streams } from "./state";
 import { emitDust } from "./Dust";
+import { Glare, MachineBeam } from "./Lights";
+import type { GlareSpot } from "../kit/glow";
 import { castMovingShadow, markMoving } from "../kit/movingShadow";
 import { groundPose } from "./pose";
 import { fleetMaterials, heapGeometry, type Finish } from "../kit/livery";
@@ -28,6 +30,12 @@ export function Merged({ parts }: { parts: Map<Finish, THREE.BufferGeometry> }) 
 }
 
 const LUG_PITCH = 0.21;
+/** The lit lamps: the cab-roof work bar, the headlights on the cab front, the rear work lamps. */
+const GLARE: GlareSpot[] = [
+  ...[-0.9, 0, 0.9].map((z): GlareSpot => ({ p: [2.43, 3.84, z], n: [1, -0.25, 0], size: 1.5 })),
+  ...[-1, 1].map((s): GlareSpot => ({ p: [2.17, 2.29, s * 0.7], n: [1, 0, 0], size: 1.8 })),
+  ...[-1, 1].map((s): GlareSpot => ({ p: [-5.22, 3.36, s * 0.7], n: [-1, -0.1, 0], size: 1.5 })),
+];
 
 export function Combine() {
   const model = useMemo(buildCombine, []);
@@ -61,7 +69,7 @@ export function Combine() {
     const pose = groundPose(st.x, st.z, st.fx, st.fz, 1, wheelbase, track.z);
     g.position.set(st.x, pose.y, st.z);
     g.rotation.set(pose.roll, pose.yaw, pose.pitch, "YZX");
-    castMovingShadow(st.x + st.fx * 1.5, pose.y + 2, st.z + st.fz * 1.5, 7.5);
+    castMovingShadow(st.x + st.fx * 1.5, pose.y + 2, st.z + st.fz * 1.5, 11); // (the unloading auger reaches this far)
 
     // the unload auger swings out to the left to unload on the go; the tank empties and refills
     const L = farm.logistics;
@@ -119,6 +127,8 @@ export function Combine() {
 
   return (
     <group ref={root} name="combine">
+      <MachineBeam at={[2.46, 3.84, 0]} pitch={0.3} len={13} r0={0.75} r1={5.2} />
+      <Glare spots={GLARE} />
       <Merged parts={model.parts} />
       <instancedMesh ref={lugs} args={[model.front.lug, mats.rubber, lugCount]} receiveShadow frustumCulled={false} />
       <group ref={reelRef} position={[reel.x, reel.y, 0]}>

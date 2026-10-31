@@ -19,6 +19,7 @@ const CLEARANCE = 1.5;
 export function CameraRig() {
   const controls = useRef<MapControlsImpl>(null);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const scene = useThree((s) => s.scene);
   const base = useMemo(() => new THREE.Vector3(...cam.target), []);
   const touched = useRef(false);
 
@@ -32,11 +33,11 @@ export function CameraRig() {
       Object.assign(window, {
         __vf_cam: () => {
           touched.current = true;
-          return { c, cam: camera };
+          return { c, cam: camera, scene };
         },
       });
     return () => c.removeEventListener("start", onStart);
-  }, [camera]);
+  }, [camera, scene]);
 
   useFrame((s) => {
     const c = controls.current;

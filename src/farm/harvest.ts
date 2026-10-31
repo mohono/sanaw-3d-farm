@@ -16,33 +16,36 @@ export type HarvestState = {
   progress: number;
   /** 0 normally; rises to 1 as the finished block grows back for the next cycle */
   regrow: number;
+  /** the baler behind: windrows picked up (from pass 0, in the combine's order), plus how far along the next it has got */
+  baled?: number;
 };
 
 export const passX1 = passX0 + passWidth * fieldA.passes;
 
 /** Shared by reference with every crop material: write it once per frame, all of them follow. */
-export const harvestUniform = { value: new THREE.Vector3() };
+export const harvestUniform = { value: new THREE.Vector4() };
 
-export const harvest: HarvestState = { passes: 0, progress: 0.45, regrow: 0 };
+export const harvest: HarvestState = { passes: 0, progress: 0.45, regrow: 0, baled: 0 };
 
 /** Push the state into the shared uniform. */
 export function syncHarvest() {
-  harvestUniform.value.set(harvest.passes, harvest.progress, harvest.regrow);
+  harvestUniform.value.set(harvest.passes, harvest.progress, harvest.regrow, harvest.baled ?? 0);
 }
 syncHarvest();
 
 const f = (n: number) => n.toFixed(3);
 
 /**
- * GLSL (declares `uniform vec3 uHarvest`; bind it to harvestUniform):
+ * GLSL (declares `uniform vec4 uHarvest`; bind it to harvestUniform):
  *   harvestCutAt(p)        1 where the wheat at world (x, z) has been cut, else 0 (hard edged)
  *   harvestCut(p, fw)      the same, anti-aliased over a pixel footprint fw = fwidth(p)
  *   harvestPath(p)         x: distance across from the centre line of the combine path that cut p;
  *                          y: 0 a live pass, 1 a headland, 2 the front part harvested earlier
  *   harvestShade(p, s)     0–1: how much the standing crop's edge shades cut ground toward a low sun (s = sun direction in xz)
+ *   harvestBaledAt(p)      1 where the baler has already picked up the live block's windrow
  */
 export const harvestGLSL = /* glsl */ `
-uniform vec3 uHarvest;
+uniform vec4 uHarvest;
 const vec4 HA_F = vec4(${f(fieldA.x0)}, ${f(fieldA.z0)}, ${f(fieldA.x1)}, ${f(fieldA.z1)});
 const vec4 HA_P = vec4(${f(passX0)}, ${f(passZ0)}, ${f(passX1)}, ${f(passZ1)});
 const float HA_W = ${f(passWidth)};
@@ -71,6 +74,14 @@ vec2 harvestPath(vec2 p) {
   if (p.x > HA_P.z) return vec2(HA_F.z - 6.0 - p.x, 1.0);
   if (p.y < HA_P.y) { float b = p.y - HA_F.y; return vec2(b - (floor(b / 12.0) + 0.5) * 12.0, 1.0); }
   return vec2(across, 0.0);
+}
+float harvestBaledAt(vec2 p) {
+  if (p.y > HA_P.w || p.y < HA_P.y || p.x < HA_P.x || p.x > HA_P.z) return 0.0;
+  float k = floor((p.x - HA_P.x) / HA_W);
+  float t = (p.y - HA_P.y) / (HA_P.w - HA_P.y);
+  float along = mod(k, 2.0) < 0.5 ? 1.0 - t : t;
+  float done = floor(uHarvest.w + 1e-4);
+  return k < done - 0.5 ? 1.0 : abs(k - done) < 0.5 ? step(along, uHarvest.w - done) : 0.0;
 }
 float harvestShade(vec2 p, vec2 s) {
   float sh = 0.0;

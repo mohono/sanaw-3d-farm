@@ -9,6 +9,7 @@ import { wind, windGLSL } from "./wind";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
 import { maizeGLSL, maizeTexture } from "../farm/Maize";
 import { receiveMovingShadow } from "../kit/movingShadow";
+import { weatherPlot } from "../farm/layout";
 
 // Close-up detail that follows the camera: a square of instanced tufts centred under the
 // camera, snapped to a world grid so nothing swims. Each tuft looks up the field map to find
@@ -158,6 +159,8 @@ function Patch({ kind }: { kind: Kind }) {
                 : "keep *= step(0.6, rutDist(wp)) * step(5.5, length(wp - PV_C));"
           }
           float height = ${kind === "wheat" ? "0.9 + hash(cell + 5.0) * 0.25" : kind === "maize" ? "2.1 + hash(cell + 5.0) * 0.45" : "mix(0.28 + hash(cell + 5.0) * 0.4, 0.12 + hash(cell + 5.0) * 0.06, stubble)"};
+          // the weather station's plot is kept mown short
+          if (abs(wp.x - ${weatherPlot.x.toFixed(1)}) < ${(weatherPlot.size / 2 + 0.5).toFixed(1)} && abs(wp.y - ${weatherPlot.z.toFixed(1)}) < ${(weatherPlot.size / 2 + 0.5).toFixed(1)}) height *= 0.22;
           float wide = ${kind === "maize" ? "1.3" : "1.0"};
           vStub = ${kind === "grass" ? "cut" : "0.0"};
           vTint = ${kind === "grass" ? "mix(vec3(1.15, 1.2, 0.95), vec3(1.5, 1.25, 0.78), stubble)" : "vec3(1.0)"};

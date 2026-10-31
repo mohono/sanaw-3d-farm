@@ -73,10 +73,30 @@ export function tint(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation
   return g;
 }
 
-/** A plain geometry ready to merge with others (non-indexed, position and normal only). */
+/** A plain geometry ready to merge with others: non-indexed, with position, normal and uv (zeros where it had none). */
 export function plain(geo: THREE.BufferGeometry) {
   const g = geo.index ? geo.toNonIndexed() : geo;
-  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
+  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "uv") g.deleteAttribute(k);
+  if (!g.getAttribute("uv")) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 2), 2));
+  return g;
+}
+
+/**
+ * Texture coordinates in metres, projected along each face's main axis (walls get (along, up),
+ * floors and roofs get (x, z)): so tiling textures keep one scale on any building.
+ */
+export function uvMeters(geo: THREE.BufferGeometry) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  g.computeVertexNormals();
+  const p = g.getAttribute("position"), n = g.getAttribute("normal");
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    if (ay >= ax && ay >= az) uv.set([p.getX(i), p.getZ(i)], i * 2);
+    else if (ax >= az) uv.set([p.getZ(i), p.getY(i)], i * 2);
+    else uv.set([p.getX(i), p.getY(i)], i * 2);
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   return g;
 }
 
