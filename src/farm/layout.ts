@@ -1,7 +1,7 @@
 // The estate's arable land: where everything on it stands. Field A, east of the greenhouse, is
-// ripe wheat under a live harvest; behind it, on the back edge, the grain yard. Field B, in
-// front of the orchard and the greenhouse, is a center pivot irrigating maize, fed from the water
-// hub across the main road (the well, the reservoir and the booster), which also feeds Field A's
+// ripe wheat under a live harvest; behind it, on the back edge, the grain yard. Field B, at the front
+// of the estate's west side, is a small center pivot irrigating maize, fed from the water hub
+// across the main road (the well, the reservoir and the booster), which also feeds Field A's
 // hydrants. The weather station in the HQ corner serves the whole estate.
 // Metres; +x right, +z toward the hero camera (the back of the farm is −z).
 //
@@ -47,16 +47,18 @@ export const farmRoad: Pt[] = [
   [ring.x1, ring.z1],
 ];
 
-/** Field B: the square the pivot sits in, flush with the orchard's west edge and the greenhouse lot's east edge. */
-export const fieldB: Rect = { x0: -262, z0: -14, x1: 86, z1: 302 };
+/** Field B: the field the pivot sits in, at the front of the estate, as wide as the orchard and the greenhouse behind it. */
+export const fieldB: Rect = { x0: -262, z0: 146, x1: 86, z1: 302 };
 
-/** The center pivot, in the middle of Field B: three 49 m spans and a 9 m overhang; the end gun throws about 22 m further in the corners. */
+/** The center pivot, in the middle of Field B: two 35 m spans and a 5 m overhang; the end gun throws a little further in the corners. */
 export const pivot = {
   x: (fieldB.x0 + fieldB.x1) / 2,
   z: (fieldB.z0 + fieldB.z1) / 2,
-  spans: [49, 49, 49],
-  overhang: 9,
-  gunReach: 22,
+  spans: [35, 35],
+  overhang: 5,
+  gunReach: 6,
+  /** Seconds for one turn. A real pivot takes a day or more; here it goes round where you can watch it. */
+  revSeconds: 240,
 };
 /** Radius of each drive tower (and so of each wheel-rut ring). */
 export const towerRadii = pivot.spans.map((_, i) => pivot.spans.slice(0, i + 1).reduce((a, b) => a + b, 0));
@@ -88,7 +90,7 @@ export const hydrants = { x: 108, z: [-118, -82, -46, -10, 26, 62, 98, 128] };
 /**
  * Harvest support, parked where it stays out of every machine's way (each point is the vehicle's
  * centre, h its heading in the ground plane): the manager's pickup and the field service truck on
- * the margin between the east track and Field A, nose to tail; and the fire-standby water tanker
+ * the margin between the main road and Field A, nose to tail; and the fire-standby water tanker
  * (a tractor and tank trailer, the point its rear axle) on last week's stubble at the front.
  */
 export const support = {

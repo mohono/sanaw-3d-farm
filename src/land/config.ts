@@ -36,14 +36,14 @@ export const ground = {
   rut: 7,
   orchard: 8,
   maize: 9,
-  /** gravel and concrete pads: the grain yard, the pump station */
+  /** compacted gravel, every yard on the estate: the grain yard, the water hub, the greenhouse lot, the orchard yard, the HQ */
   pad: 10,
 } as const;
 
-/** Hero camera, CleverFarm-style: high over the land, the three zones side by side in the middle. */
+/** Hero camera: a drone high in front of the estate, the whole of it in frame, the back row's buildings toward the top. */
 export const camera = {
-  position: [0, 94, 201] as [number, number, number],
-  target: [-4, 0, -104] as [number, number, number],
+  position: [38, 290, 740] as [number, number, number],
+  target: [38, 0, 20] as [number, number, number],
   fov: 40,
   /** How far the visitor may turn the view sideways, radians either side. */
   yaw: 0.44,

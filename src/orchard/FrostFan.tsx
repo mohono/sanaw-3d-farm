@@ -1,9 +1,9 @@
-import { hoop, slabM, vcyl } from "../farm/build";
+import { hoop, slabM, vcyl } from "../kit/build";
 import { box3, tube, V } from "../kit/geo";
 import * as THREE from "three";
-import type { Builders } from "../greenhouse/kit";
+import type { Builders } from "../kit/scene";
 import { groundAt } from "../land/terrain";
-import { frostFan as F } from "./layout";
+import { frostFan } from "./layout";
 import type { SignText } from "../kit/signs";
 import { signBoard } from "../kit/signs";
 
@@ -13,7 +13,7 @@ import { signBoard } from "../kit/signs";
 
 const SIGN: SignText = { fa: "فن ضد یخ‌زدگی", en: "FROST FAN", faLines: ["در حالت آماده‌باش", "خطر: روشن شدن خودکار"], enLines: ["On standby", "Danger: starts automatically"] };
 
-export function buildFrostFan({ p }: Builders) {
+export function buildFrostFan({ p }: Builders, F = frostFan) {
   const { x, z, h, r } = F;
   const g = groundAt(x, z);
   p.add("concrete", slabM(x - 1.4, x + 1.4, g - 0.2, g + 0.2, z - 1.4, z + 1.4));
@@ -42,4 +42,4 @@ export function buildFrostFan({ p }: Builders) {
   p.add("white", box3(x - 1.35, x - 0.85, g + 1, g + 1.6, z + 1.14, z + 1.3));
   return signBoard(p, x + 1.6, z + 1.6, Math.PI / 2, SIGN, 1.5, 1.1, 0.7);
 }
-export const FAN_LAMP = (): [number, number, number] => [F.x - 1.1, groundAt(F.x, F.z) + 1.45, F.z + 1.33];
+export const FAN_LAMP = (F = frostFan): [number, number, number] => [F.x - 1.1, groundAt(F.x, F.z) + 1.45, F.z + 1.33];

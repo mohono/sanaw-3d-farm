@@ -4,16 +4,27 @@
 // A wide alley splits the netted west block from the open east blocks, and a cross alley at
 // z −112…−104 carries the main pipe. The service yard fills the front-east corner, the part of the
 // lot nearest the camera that stays in the hero frame (the front-left corner falls outside it).
+// Across the cross road the rows carry on, on the same grid, in the south orchard, as big again: two
+// sections either side of a cross alley.
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
-export type Block = "net" | "main" | "golab" | "front";
+export type Block = "net" | "main" | "golab" | "front" | "s1" | "s2" | "s3";
 
 export const ROW_GAP = 3.5;
 export const IN_ROW = 1.25;
 export const TREE_H = 3;
 
-/** The lot, as in land/layout.ts. */
+/** The lot behind the cross road, as in land/layout.ts: the first orchard, with the yard and the machines. */
 export const lot: Rect = { x0: -262, x1: -98, z0: -192, z1: -30 };
+/** The south orchard, in front of the cross road. */
+export const lotSouth: Rect = { x0: lot.x0, x1: lot.x1, z0: -14, z1: 130 };
+/** The whole of it (for what shows when the camera is near any of it). */
+export const lotAll: Rect = { x0: lot.x0, x1: lot.x1, z0: lot.z0, z1: lotSouth.z1 };
+/** The south orchard's sections, between its headlands and a cross alley. */
+export const southSections: { z0: number; z1: number; west: Block; east: Block }[] = [
+  { z0: -8, z1: 58, west: "s1", east: "s2" },
+  { z0: 66, z1: 124, west: "s3", east: "s1" },
+];
 
 /** The tree lines run between the two headlands, broken by the cross alley. */
 export const headland = { back: -186, front: -38 };
@@ -41,6 +52,8 @@ export const runs: RowRun[] = (() => {
     if (net) out.push({ k, x, z0: crossAlley.z1, z1: headland.front, block: "net", zone: 1 });
     else if (k <= GOLAB_END) out.push({ k, x, z0: crossAlley.z1, z1: headland.front, block: "golab", zone: 3 });
     else out.push({ k, x, z0: crossAlley.z1, z1: yard.z0 - 4, block: "front", zone: 3 });
+    // and on across the cross road
+    southSections.forEach((sec, i) => out.push({ k, x, z0: sec.z0, z1: sec.z1, block: net ? sec.west : sec.east, zone: (net ? 0 : 2) + (i % 2) }));
   }
   return out;
 })();
@@ -54,6 +67,13 @@ export const grassStrips: Rect[] = [
   { x0: lot.x0, x1: K0 * ROW_GAP - 2, z0: lot.z0, z1: lot.z1 },
   { x0: K1 * ROW_GAP + 1.75, x1: lot.x1, z0: lot.z0, z1: lot.z1 },
   { x0: -151.5, x1: lot.x1, z0: yard.z0 - 4, z1: lot.z1 },
+  // the south orchard's headlands, alleys and margins
+  { x0: lot.x0, x1: lot.x1, z0: lotSouth.z0, z1: southSections[0].z0 },
+  { x0: lot.x0, x1: lot.x1, z0: southSections[1].z1, z1: lotSouth.z1 },
+  { x0: lot.x0, x1: lot.x1, z0: southSections[0].z1, z1: southSections[1].z0 },
+  { x0: spine.x0, x1: spine.x1, z0: lotSouth.z0, z1: lotSouth.z1 },
+  { x0: lot.x0, x1: K0 * ROW_GAP - 2, z0: lotSouth.z0, z1: lotSouth.z1 },
+  { x0: K1 * ROW_GAP + 1.75, x1: lot.x1, z0: lotSouth.z0, z1: lotSouth.z1 },
 ];
 
 /** Where the alley beside row k runs (between rows k and k + 1). */
@@ -65,8 +85,9 @@ export const PICKED_TO = -49;
 /** The anti-hail net over the west block: ridges over every second row, valleys between. */
 export const net = { x0: -259, x1: -183, z0: -188, z1: -36, ridge: 4.9, valley: 4.1, firstRidge: -255.5, step: 7 };
 
-/** One frost fan where the alleys cross, standing by in July. */
+/** A frost fan where the alleys cross, standing by in July, and one on the south orchard's wide alley. */
 export const frostFan = { x: -182, z: -108, h: 10.6, r: 2.9 };
+export const frostFanSouth = { ...frostFan, z: 62 };
 
 // ── the yard ────────────────────────────────────────────────────────────────────────────────
 export const shed = { x0: -149, x1: -121, z0: -76, z1: -66, eave: 4.5, rise: 1.2 };
@@ -83,6 +104,11 @@ export const valves = [
   { x: -216, z: -104.9, zone: 1 },
   { x: -140, z: -104.9, zone: 2 },
   { x: -146, z: -104.9, zone: 3 },
+  // the south orchard's, on the sub-main along its first alley
+  { x: -222, z: southSections[1].z0 - 0.9, zone: 0 },
+  { x: -216, z: southSections[1].z0 - 0.9, zone: 1 },
+  { x: -140, z: southSections[1].z0 - 0.9, zone: 2 },
+  { x: -146, z: southSections[1].z0 - 0.9, zone: 3 },
 ];
 /** Bin size: within the range sold for apples (100–120 × 120 × 74 cm). */
 export const BIN = { w: 1.2, d: 1.2, h: 0.74 };

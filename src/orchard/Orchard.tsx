@@ -1,15 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Parts } from "../kit/geo";
-import { siteMaterials, type SiteFinish } from "../kit/site";
-import { Near, type Builders } from "../greenhouse/kit";
+import { gatherPaint, siteMaterials, type SiteFinish } from "../kit/site";
+import { Near, type Builders } from "../kit/scene";
 import { detectTier, refreshShadows } from "../perf";
-import { farmClock } from "../farm/clock";
+import { farmClock } from "../kit/clock";
 import { buildFrostFan } from "./FrostFan";
 import { buildInstruments } from "./Instruments";
-import { lot } from "./layout";
+import { frostFanSouth, lotAll } from "./layout";
 import { machinePuffs, Movers } from "./Movers";
 import { Net } from "./Net";
 import { Puffs } from "./Puffs";
@@ -31,30 +30,16 @@ const OFF = new Set(import.meta.env.DEV ? (new URLSearchParams(location.search).
 const PAINTED: SiteFinish[] = ["red", "orange", "yellow", "green", "blue", "copper", "wood", "white", "dark", "frame", "galvDark"];
 const paintMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 });
 
-function gatherPaint(parts: Map<SiteFinish, THREE.BufferGeometry>) {
-  const sm = siteMaterials();
-  const list: THREE.BufferGeometry[] = [];
-  for (const k of PAINTED) {
-    const g = parts.get(k);
-    if (!g) continue;
-    const c = sm[k].color, n = g.getAttribute("position").count, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    list.push(g);
-    parts.delete(k);
-  }
-  return mergeGeometries(list);
-}
-
 function statics() {
   const b: Builders = { p: new Parts<SiteFinish>(), flat: new Parts<SiteFinish>() };
   const yard = buildYard(b);
   buildWater(b);
   const fan = buildFrostFan(b);
+  const fanSouth = buildFrostFan(b, frostFanSouth);
   const instruments = buildInstruments(b);
   const parts = b.p.build();
-  const paint = gatherPaint(parts);
-  return { parts, paint, flat: b.flat.build(), yardBoards: yard.boards, fieldBoards: [fan, ...instruments] };
+  const paint = gatherPaint(parts, PAINTED);
+  return { parts, paint, flat: b.flat.build(), yardBoards: yard.boards, fieldBoards: [fan, fanSouth, ...instruments] };
 }
 
 function Clock() {
@@ -98,7 +83,7 @@ export function Orchard() {
           {[...flat].map(([k, g]) => (
             <mesh key={k} geometry={g} material={sm[k]} receiveShadow />
           ))}
-          <Near rect={lot} r={70}>
+          <Near rect={lotAll} r={70}>
             {fieldBoards.map((b, i) => (
               <mesh key={i} geometry={b.geo}>
                 <meshStandardMaterial map={b.tex} roughness={0.6} />

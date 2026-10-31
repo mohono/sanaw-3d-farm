@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { hoop, ladder, slabM, vcyl } from "../farm/build";
+import { hoop, ladder, slabM, vcyl } from "../kit/build";
 import { bar, box3, tube, V } from "../kit/geo";
-import { Bars, Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../greenhouse/kit";
+import { Bars, Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { groundAt } from "../land/terrain";
-import { crossAlley, head, lot, runs, valves, yard } from "./layout";
+import { crossAlley, head, lot, lotAll, runs, southSections, valves, yard } from "./layout";
 import { EMIT, orch, wr } from "./work";
 import { FAN_LAMP } from "./FrostFan";
 import type { PuffSpec } from "./Puffs";
@@ -112,6 +112,10 @@ export function buildWater({ p, flat }: Builders) {
   // the riser and the main along the cross alley
   p.add("dark", tube(V(-116.5, g + 0.06, -80), V(-116.5, g + 0.06, MAIN_Z), 0.055, 8));
   p.add("dark", tube(V(lot.x0 + 8, g + 0.08, MAIN_Z), V(-102, g + 0.08, MAIN_Z), 0.06, 8));
+  // and on, buried under the cross road, down the east margin to the south orchard's alley
+  const zS = southSections[1].z0 - 0.7;
+  p.add("dark", tube(V(lot.x0 + 8, g + 0.08, zS), V(-99.5, g + 0.08, zS), 0.06, 8));
+  p.add("dark", tube(V(-99.5, g + 0.08, -13), V(-99.5, g + 0.08, zS), 0.06, 8));
   // the valve boxes
   for (const v of valves) {
     p.add("concrete", slabM(v.x - 0.6, v.x + 0.6, g, g + 0.08, v.z - 0.45, v.z + 0.45));
@@ -237,7 +241,7 @@ export function Water() {
       <Near rect={{ x0: yard.x0, x1: yard.x1, z0: yard.z0, z1: yard.z1 }} r={60}>
         <mesh geometry={fan} material={fanMat} frustumCulled={false} />
       </Near>
-      <Near rect={lot} r={70}>
+      <Near rect={lotAll} r={70}>
         <Bars list={subs.list} colors={subs.colors} material={subMat} />
         <mesh geometry={wet} material={wetMat} frustumCulled={false} renderOrder={1} />
         <Lamps list={lamps} />

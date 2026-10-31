@@ -1,5 +1,5 @@
-// The farm's own clock. Everything that works on the farm (the combine, the cart, the truck,
-// the pivot) is a function of this one time, so the scene can be paused, sped up or jumped to
+// The estate's one clock. Everything that works on it (the combine, the cart, the truck, the
+// pivot, the orchard's machines) is a function of this one time, so the scene can be paused, sped up or jumped to
 // any moment and always shows the same thing there (screenshots, the dev tools below).
 
 export const farmClock = {
@@ -25,6 +25,6 @@ if (import.meta.env.DEV)
       rate: (r: number) => void (farmClock.rate = r),
       pause: () => void (farmClock.paused = true),
       resume: () => void (farmClock.paused = false),
-      moments: () => import("./logistics").then((m) => m.moments),
+      moments: () => import("../farm/logistics").then((m) => m.moments),
     },
   });

@@ -94,3 +94,21 @@ export function peopleMaterial() {
 
 /** Hi-vis colours: the fluorescent yellow and orange of a work vest. */
 export const HIVIS = { yellow: "#d4f02a", orange: "#ff6a1a" };
+
+/**
+ * Who works here, dressed by the one employer: the estate's teal work shirt under the yellow vest
+ * for its staff, an ivory shirt and white hard hat for its technicians, a teal cap for its
+ * managers. Outside contractors wear their own clothes and the orange vest.
+ */
+const SHIRT = "#2f5f5c", IVORY = "#e7e3d6", TROUSERS = "#30343a", TEAL = "#1d5b58", HARD = "#f2f0ea";
+export const STAFF = {
+  picker: { shirt: SHIRT, trousers: TROUSERS, vest: HIVIS.yellow, skin: "#b98a68", hat: "cap", hatColor: IVORY },
+  picker2: { shirt: SHIRT, trousers: TROUSERS, vest: HIVIS.yellow, skin: "#a87a58", hat: "cap", hatColor: IVORY },
+  driver: { shirt: SHIRT, trousers: TROUSERS, vest: HIVIS.yellow, skin: "#9c6d4c", hat: "cap", hatColor: TEAL },
+  hand: { shirt: SHIRT, trousers: TROUSERS, vest: HIVIS.yellow, skin: "#a8775a", hat: "hard", hatColor: HARD },
+  mechanic: { shirt: SHIRT, trousers: SHIRT, vest: HIVIS.yellow, skin: "#b07f5e", hat: "cap", hatColor: TEAL },
+  tech: { shirt: IVORY, trousers: TROUSERS, vest: HIVIS.yellow, skin: "#c39474", hat: "hard", hatColor: HARD },
+  manager: { shirt: IVORY, trousers: "#3b4048", vest: HIVIS.yellow, skin: "#b98a68", hat: "cap", hatColor: TEAL },
+  guard: { shirt: "#24364f", trousers: "#24364f", vest: HIVIS.yellow, skin: "#c08f6c", hat: "cap", hatColor: "#24364f" },
+  contractor: { shirt: "#5a4a35", trousers: "#2e3135", vest: HIVIS.orange, skin: "#9c6d4c", hat: "hard", hatColor: "#f2c21f" },
+} satisfies Record<string, Look>;

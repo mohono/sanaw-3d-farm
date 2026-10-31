@@ -2,10 +2,11 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { building, hoop, rail, slabM, vcyl, type SP } from "../farm/build";
+import { building, hoop, rail, slabM, vcyl, type SP } from "../kit/build";
 import { box3, tube, V } from "../kit/geo";
+import { lampPost } from "../kit/furniture";
 import { signBoard, type SignText } from "../kit/signs";
-import { pivoted, rotPatch, Near, hash2, type Builders } from "../greenhouse/kit";
+import { pivoted, rotPatch, Near, hash2, type Builders } from "../kit/scene";
 import { BIN, binStack, chemStore, coldRoom, grading, mixPad, shed, yard } from "./layout";
 import { orch, stackPick } from "./work";
 import { groundAt } from "../land/terrain";
@@ -150,11 +151,7 @@ export function buildYard({ p, flat }: Builders) {
   p.add("green", new THREE.CylinderGeometry(0.75, 0.75, 3, 16).rotateZ(Math.PI / 2).translate(-125.2, gy + 1.15, -63));
   p.add("frame", box3(-126.5, -126.3, gy + 0.3, gy + 0.6, -63.7, -62.3), box3(-124.1, -123.9, gy + 0.3, gy + 0.6, -63.7, -62.3));
   // yard lamps
-  for (const [x, z] of [[-130, -64], [-120, -33], [-128, -36.5]]) {
-    p.add("galv", vcyl(x, z, gy, gy + 7, 0.07, 8, 0.05));
-    p.add("galv", tube(V(x, gy + 7, z), V(x, gy + 7, z + 0.6), 0.03, 6));
-    p.add("lamp", box3(x - 0.14, x + 0.14, gy + 6.9, gy + 7, z + 0.35, z + 0.75));
-  }
+  for (const [x, z] of [[-130, -64], [-120, -33], [-128, -36.5]]) lampPost(p, x, z, gy);
   return { boards: SIGNS.map((s) => signBoard(p, s.at[0], s.at[1], s.facing, s.t, s.w, s.h, s.low)) };
 }
 

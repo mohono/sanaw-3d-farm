@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { ground, world } from "./config";
 import { elevator, lake, railway, river, road2, siding, woodland } from "./world";
 import { fieldB, maizeRadius, pivot, pumpPad, yard } from "../farm/layout";
-import { grassStrips, yard as orchardYard } from "../orchard/layout";
+import { grassStrips, lotSouth, yard as orchardYard } from "../orchard/layout";
+import { hq, solar } from "../estate/layout";
+import { frontLot } from "../greenhouse/layout";
 import { authoredBounds, nearBounds, road, farmstead, greenhouseLot, offsetLine, orchard, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
 
 // The land painted into one data texture the ground shader reads:
@@ -174,14 +176,16 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
   g.fillStyle = rgb(ground.orchard, 0, 0.5);
   poly(orchard);
   g.fill();
+  g.fillRect(X(lotSouth.x0), Z(lotSouth.z0), (lotSouth.x1 - lotSouth.x0) * sx, (lotSouth.z1 - lotSouth.z0) * sx);
   // the orchard's headlands and alleys are plain mown grass (only the planted blocks get the row strips), its service yard gravel
   g.fillStyle = rgb(ground.meadow, 0, 0.56);
   for (const r of grassStrips) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sx);
-  g.fillStyle = rgb(ground.yard, 0, 0.5);
+  // every yard on the estate is the same compacted gravel
+  g.fillStyle = rgb(ground.pad, 0, 0.5);
   g.fillRect(X(orchardYard.x0), Z(orchardYard.z0), (orchardYard.x1 - orchardYard.x0) * sx, (orchardYard.z1 - orchardYard.z0) * sx);
-  g.fillStyle = rgb(ground.yard, 0, 0.5);
   poly(greenhouseLot);
   g.fill();
+  g.fillRect(X(frontLot.x0), Z(frontLot.z0), (frontLot.x1 - frontLot.x0) * sx, (frontLot.z1 - frontLot.z0) * sx);
 
   // the farm: Field B's dry corners (last year's stubble), the pivot's maize circle inside them, and the graded pads
   {
@@ -203,6 +207,18 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
       poly(rect(r));
       g.fill();
     }
+  }
+
+  // the HQ corner: the garden's mown lawn, grass kept short under the solar panels, and gravel round
+  // the gatehouse, the office and the car park, the same as every yard on the estate
+  {
+    const fill = (r: { x0: number; x1: number; z0: number; z1: number }, style: string) => {
+      g.fillStyle = style;
+      g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sx);
+    };
+    fill(hq.garden, rgb(ground.meadow, 0, 0.68));
+    fill(solar, rgb(ground.meadow, 0, 0.44));
+    fill({ x0: 100.6, x1: hq.parking.x1 + 3, z0: hq.office.z0 - 3, z1: hq.parking.z1 + 3 }, rgb(ground.pad, 0, 0.5));
   }
 
   // tracks: all verges first, then the dirt, ruts and grassy middles on top (so junctions merge)

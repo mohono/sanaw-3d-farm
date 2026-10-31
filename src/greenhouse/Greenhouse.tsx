@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Parts } from "../kit/geo";
-import { siteMaterials, type SiteFinish } from "../kit/site";
+import { gatherPaint, siteMaterials, type SiteFinish } from "../kit/site";
+import { SecondGreenhouse } from "./Blocks";
+import { PAINTED, paintMaterial } from "./paint";
 import { refreshShadows, type Tier } from "../perf";
 import { buildBoiler, Boiler, co2Puffs, plumePuffs } from "./Boiler";
 import { gh, jumpClimate, stepClimate } from "./climate";
@@ -12,8 +12,8 @@ import { Crop } from "./Crop";
 import { buildFans, Fans, hazePuffs } from "./Fans";
 import { buildRoom, Room } from "./Fertigation";
 import { Fog, fogPuffs } from "./Fog";
-import type { Builders } from "./kit";
-import { zoneRange } from "./layout";
+import type { Builders } from "../kit/scene";
+import { blocks, blockZ, zoneRange } from "./layout";
 import { buildPacking, Packing } from "./Packing";
 import { buildPadWall, PadWall } from "./PadWall";
 import { Screens } from "./Screens";
@@ -24,31 +24,14 @@ import { buildStructure, Structure } from "./Structure";
 import { Vents } from "./Vents";
 import { buildWell, Well, wellPuffs } from "./Well";
 
-// The greenhouse zone: one part per system, each its own file. Everything that stands still is
-// gathered here and merged by finish, so all the buildings together are about a dozen draw calls;
-// what moves or only shows up close stays with its own system.
+// The greenhouse zone: the first greenhouse here, one part per system, each its own file; its
+// mirror image across the cross road in SecondGreenhouse. Everything that stands still is gathered
+// and merged by finish, so all the buildings together are about a dozen draw calls; what moves or
+// only shows up close stays with its own system.
 
 /** Dev only: leave parts out by name for A/B timing, e.g. `?ghoff=crop,fog`. */
 const OFF = new Set(import.meta.env.DEV ? (new URLSearchParams(location.search).get("ghoff")?.split(",") ?? []) : []);
 
-/** Small painted parts all share one mesh: their colour rides on the vertices. */
-const PAINTED: SiteFinish[] = ["red", "orange", "yellow", "green", "blue", "copper", "wood"];
-const paintMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
-
-function gatherPaint(parts: Map<SiteFinish, THREE.BufferGeometry>) {
-  const sm = siteMaterials();
-  const list: THREE.BufferGeometry[] = [];
-  for (const k of PAINTED) {
-    const g = parts.get(k);
-    if (!g) continue;
-    const c = sm[k].color, n = g.getAttribute("position").count, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    list.push(g);
-    parts.delete(k);
-  }
-  return mergeGeometries(list);
-}
 
 function statics() {
   const b: Builders = { p: new Parts<SiteFinish>(), flat: new Parts<SiteFinish>() };
@@ -61,7 +44,7 @@ function statics() {
   buildPacking(b);
   const site = buildSite(b);
   const parts = b.p.build();
-  const paint = gatherPaint(parts);
+  const paint = gatherPaint(parts, PAINTED);
   return { parts, paint, flat: b.flat.build(), site };
 }
 
@@ -84,7 +67,13 @@ export function Greenhouse({ tier }: { tier: Tier }) {
   const { parts, paint, flat, site } = useMemo(statics, []);
   const sm = siteMaterials();
   // (chosen once: rebuilding on a tier change would restart every puff)
-  const puffs = useMemo(() => [...fogPuffs(low), ...hazePuffs(low), ...plumePuffs(low), ...co2Puffs(low), ...wellPuffs(low)], []); // eslint-disable-line react-hooks/exhaustive-deps
+  const puffs = useMemo(() => {
+    const first = [...fogPuffs(low), ...hazePuffs(low), ...plumePuffs(low), ...co2Puffs(low), ...wellPuffs(low)];
+    // and the second greenhouse's, its mirror image
+    const b = blocks[1];
+    const second = first.map((p) => ({ ...p, o: [p.o[0], p.o[1], blockZ(b, p.o[2])] as [number, number, number], v: [p.v[0], p.v[1], -p.v[2]] as [number, number, number] }));
+    return [...first, ...second];
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => refreshShadows(), []);
 
   const systems: [string, React.ReactNode][] = [
@@ -103,6 +92,7 @@ export function Greenhouse({ tier }: { tier: Tier }) {
     ["packing", <Packing />],
     ["crew", <Crew />],
     ["sprites", <Sprites puffs={puffs} />],
+    ["second", <SecondGreenhouse />],
   ];
   return (
     <group name="greenhouse">

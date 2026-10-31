@@ -98,7 +98,7 @@ function hedgeTexture() {
 export const hedgeHole = { value: new THREE.Vector3(0, 0, 0) };
 
 /** Kaolin on the open main blocks (a sunburn protectant): a pale film over the leaves. Not on fruit about to be picked. */
-export const KAOLIN: Record<Block, number> = { main: 1, front: 1, net: 0, golab: 0 };
+export const KAOLIN: Record<Block, number> = { main: 1, front: 1, net: 0, golab: 0, s1: 0, s2: 1, s3: 0 };
 export const KAOLIN_GLSL = /* glsl */ `vec3 orKaolin(vec3 c, float k) { return mix(c, vec3(0.42, 0.47, 0.42) * (0.5 + 2.4 * dot(c, vec3(0.33))), k * 0.2); }`;
 
 const BLOCK_TINT: Record<Block, [number, number, number]> = {
@@ -106,6 +106,9 @@ const BLOCK_TINT: Record<Block, [number, number, number]> = {
   front: [1.02, 1, 0.96],
   net: [0.94, 1, 0.98],
   golab: [1.04, 1.02, 0.86],
+  s1: [0.97, 1, 0.97],
+  s2: [1.01, 1.01, 0.95],
+  s3: [0.95, 1, 1],
 };
 
 /** Every row as two leaning sides, each segment a little different in height and width. */

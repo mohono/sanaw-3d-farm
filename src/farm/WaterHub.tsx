@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { gate, hoop, posts, slabM, stripGeometry, vcyl } from "./build";
+import { gate, hoop, posts, slabM, stripGeometry, vcyl } from "../kit/build";
 import { emitDust } from "./Dust";
 import { booster, hydrants, pivot, pumpPad, reservoir, well } from "./layout";
 import { box3, Parts, tube, uvMeters, V } from "../kit/geo";
-import { chainLinkTexture, siteMaterials, type SiteFinish } from "../kit/site";
+import { fenceMaterials } from "../kit/fence";
+import { siteMaterials, type SiteFinish } from "../kit/site";
 import { signBoard } from "../kit/signs";
 import { groundAt } from "../land/terrain";
 import { tex } from "../land/textures";
@@ -13,7 +14,7 @@ import { rippleNormals } from "../land/Water";
 import { refreshShadows } from "../perf";
 import type { Pt } from "./layout";
 
-// The farm's water, the way irrigated farms in Kermanshah run it: the well fills an embanked
+// The estate's field water, on the main road between the two fields, the way irrigated farms in Kermanshah run it: the well fills an embanked
 // storage reservoir (استخر ذخیره) lined with black HDPE; a booster station draws from it on a
 // floating intake and feeds the pivot at steady pressure through the buried main, and Field
 // A's hydrants through a buried lateral. Chemigation injects on the booster's discharge.
@@ -153,7 +154,6 @@ export function WaterHub() {
       track: new THREE.MeshStandardMaterial({ color: "#8f8270", roughness: 0.95, side: THREE.DoubleSide }),
       liner: new THREE.MeshStandardMaterial({ color: "#16181a", roughness: 0.38, metalness: 0.05, side: THREE.DoubleSide }),
       water: new THREE.MeshPhysicalMaterial({ color: "#2c4447", roughness: 0.06, metalness: 0, clearcoat: 1, normalMap: normals, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1 }),
-      chain: new THREE.MeshStandardMaterial({ map: chainLinkTexture(), alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.5, color: "#c9cdd0" }),
       fall: new THREE.MeshBasicMaterial({ color: "#e8eff0", transparent: true, opacity: 0.55, depthWrite: false }),
     };
   }, []);
@@ -199,7 +199,7 @@ export function WaterHub() {
         <mesh key={"f" + k} geometry={g} material={sm[k]} castShadow receiveShadow />
       ))}
       {fence.strips.map((g, i) => (
-        <mesh key={"s" + i} geometry={g} material={mats.chain} />
+        <mesh key={"s" + i} geometry={g} material={fenceMaterials().chain} />
       ))}
       <mesh geometry={earth.slope} material={mats.grass} receiveShadow />
       <mesh geometry={earth.crest} material={mats.track} receiveShadow />

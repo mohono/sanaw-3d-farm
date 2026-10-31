@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { building, hoop, rail, slabM, vcyl, type SP } from "./build";
-import { farmClock } from "./clock";
+import { building, hoop, rail, slabM, vcyl, type SP } from "../kit/build";
+import { farmClock } from "../kit/clock";
 import { hubShift as H, pumpPad, reservoir, well } from "./layout";
 import { box3, Parts, tube, V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
 import { groundAt } from "../land/terrain";
 import { refreshShadows } from "../perf";
-import { UtilityPoles } from "../land/PowerLine";
-import type { Pt } from "./layout";
 
 // The estate's farm well, in the water hub on the main road (laid out where it first stood, in
 // Field B's old corner, plus the hub's shift, H). Over the borehole a vertical-turbine
@@ -26,11 +24,7 @@ const R = 0.14;
 const g0 = () => groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2);
 const WELL = well;
 const PANEL = { x: 357.5 + H.x, z: 124.5 + H.z };
-/** The hub's power: a short branch across the main road from a pole on the supply line, to the hub's transformer pole. */
-const FEED: Pt[] = [
-  [90.5, 136],
-  [351 + H.x, 107 + H.z],
-];
+
 
 function flange(p: SP, x: number, y: number, z: number) {
   p.add("galvDark", new THREE.CylinderGeometry(R + 0.08, R + 0.08, 0.06, 16).rotateZ(Math.PI / 2).translate(x, y, z));
@@ -160,7 +154,6 @@ export function PumpStation() {
 
   return (
     <group name="pump-station">
-      <UtilityPoles line={FEED} transformers={[-1]} skipFirst />
       {[...parts].map(([k, geo]) => (
         <mesh key={k} geometry={geo} material={sm[k]} castShadow receiveShadow />
       ))}

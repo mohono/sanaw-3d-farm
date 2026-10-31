@@ -29,6 +29,7 @@ import { Cows } from "./land/Cows";
 import { road2 } from "./land/world";
 import { DetailPatches } from "./land/DetailPatch";
 import { Farm } from "./farm/Farm";
+import { Estate } from "./estate/Estate";
 import { detectTier, refreshShadows, tickShadows, type Tier } from "./perf";
 
 /**
@@ -122,7 +123,8 @@ export function Stage() {
       gl={{ antialias: false, powerPreference: "high-performance" }}
       camera={{ position: camera.position, fov: camera.fov, near: 0.5, far: 12000 }}
       onCreated={({ scene, gl }) => {
-        scene.fog = new THREE.Fog(sky.haze, 380, 2400);
+        // the haze starts beyond the estate, so the opening view sees all of it clearly
+        scene.fog = new THREE.Fog(sky.haze, 650, 2700);
         if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __tier: tier });
       }}
     >
@@ -152,6 +154,7 @@ export function Stage() {
         <Fences />
         <Orchard />
         <Greenhouse tier={tier} />
+        <Estate />
         <Road />
         <Traffic lead />
         <Road line={road2} />

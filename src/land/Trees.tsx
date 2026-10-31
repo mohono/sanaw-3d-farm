@@ -12,7 +12,7 @@ import { sunDirection } from "./SkyDome";
 import { bakeImpostor, texturesReady, type Impostor } from "./impostor";
 import { ImpostorCards } from "./ImpostorCards";
 import { refreshShadows } from "../perf";
-import { estate, inEstate } from "../estate/layout";
+import { avenue, estate, hq, inEstate } from "../estate/layout";
 
 // Procedural deciduous trees (ez-tree, MIT). A few variants are generated once. The many
 // distant trees (shelter belt, copse, hedgerows) are drawn as impostor cards baked from
@@ -255,6 +255,13 @@ function plantings() {
   // (filtered after every random draw, so nothing else moves)
   const onFarm = (s: TreeSpot) => inEstate(s.x, s.z, 6) || (s.x > estate.x1 && s.x < 740 && s.z > -180 && s.z < estate.z1 + 12);
   for (const list of far) list.splice(0, list.length, ...list.filter((s) => !onFarm(s)));
+  // the estate's own planting, on a random stream of its own so nothing else moves: the avenue up
+  // the main road, and shade trees in the owner's garden
+  const re = rng(131);
+  for (const z of avenue.z) far[1].push({ x: avenue.x + (re() - 0.5) * 0.8, z: z + (re() - 0.5) * 1.2, h: 12 + re() * 2, rot: re() * Math.PI * 2 });
+  const G = hq.garden;
+  for (const [x, z] of [[G.x0 + 6, G.z0 + 6], [G.x0 + 5, G.z0 + 30], [G.x1 - 7, G.z0 + 7], [G.x1 - 6, G.z0 + 32], [G.x1 - 18, G.z1 - 6], [G.x1 - 34, G.z1 - 7], [G.x0 + 30, G.z0 + 5]] as const)
+    far[re() < 0.5 ? 2 : 3].push({ x, z, h: 6.5 + re() * 2.5, rot: re() * Math.PI * 2 });
   // shade trees around the greenhouse service house and behind the glass house (full detail)
   const near: TreeSpot[] = [
     { x: 80, z: -58, h: 12, rot: 0.4 },

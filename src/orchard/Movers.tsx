@@ -3,14 +3,14 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bar, V } from "../kit/geo";
-import { figureGeometry, HIVIS, NECK, peopleMaterial, type Look, type Pose } from "../kit/people";
+import { figureGeometry, NECK, peopleMaterial, STAFF, type Look, type Pose } from "../kit/people";
 import { shadowPatch, softDisc } from "../kit/glow";
 import { weathered } from "../kit/weather";
 import { sunDirection } from "../land/SkyDome";
 import { groundAt } from "../land/terrain";
 import { alleyX, BIN, grading, lot, mixPad } from "./layout";
 import { BIN_TRAILER, binModel, binTexture, binTrailerModel, farFigure, FORK, forkliftModel, fruitTopModel, mowerModel, narrowTractor, PLATFORM, platformModel, SPRAYER, sprayerModel, TRACTOR, wheelUnit } from "./models";
-import { binRound, binsAt, EMIT, emitFwd, emitPos, FORK_REACH, forkAt, inOpen, loopAt, mower, orch, platformAt, platformLine, sprayer, trackAt, TRAILER_L, wr, type BinDraw } from "./work";
+import { binRound, binsAt, EMIT, emitFwd, emitPos, FORK_REACH, forkAt, inOpen, loopAt, mowerSouth, mower, orch, platformAt, platformLine, sprayer, trackAt, TRAILER_L, wr, type BinDraw } from "./work";
 import { BIN_SPOTS } from "./Yard";
 
 // Everything that moves in the orchard, in one frame loop, so that all of it together costs about a
@@ -21,11 +21,7 @@ import { BIN_SPOTS } from "./Yard";
 // patch under it, and out in the open the long shadow this low sun throws, as a decal that stays
 // put in world direction. In an alley the rows already have it in shade, so that strip is hidden.
 
-const looks: Record<string, Look> = {
-  picker: { shirt: "#3d4f63", trousers: "#30343a", vest: HIVIS.yellow, skin: "#b98a68", hat: "cap", hatColor: "#2c2f33" },
-  picker2: { shirt: "#e7e3d6", trousers: "#3b3f46", vest: HIVIS.orange, skin: "#a87a58", hat: "cap", hatColor: "#e7e3d6" },
-  tech: { shirt: "#dcd8cc", trousers: "#30343a", vest: HIVIS.yellow, skin: "#c39474", hat: "hard", hatColor: "#f2f0ea" },
-};
+const looks: Record<string, Look> = STAFF;
 
 function person(pose: Pose, look: Look) {
   const { body, head } = figureGeometry(pose, look);
@@ -133,6 +129,7 @@ export function Movers() {
     wheel: useRef<THREE.InstancedMesh>(null),
     sprayer: useRef<THREE.Mesh>(null),
     mower: useRef<THREE.Mesh>(null),
+    mowerSouth: useRef<THREE.Mesh>(null),
     binT: useRef<THREE.Mesh>(null),
     fork: useRef<THREE.Mesh>(null),
     platform: useRef<THREE.Mesh>(null),
@@ -232,20 +229,25 @@ export function Movers() {
     emitPos[EMIT.spray].set(sTl.x + sTl.fx * SPRAYER.fanX, groundAt(sTl.x, sTl.z), sTl.z + sTl.fz * SPRAYER.fanX);
     emitFwd[EMIT.spray].set(sTl.fx, 0, sTl.fz, sp.v);
 
-    // ── mower ──
-    const mw = trackAt(mower, t);
-    const mTr = loopAt(mower.path, mw.s);
-    place(mTr.x, mTr.z, mTr.fx, mTr.fz);
-    r.tractor.current!.setMatrixAt(1, tmp.m);
-    r.mower.current!.matrix.copy(tmp.m);
-    r.mower.current!.matrixWorld.copy(tmp.m);
-    for (const s of [-1, 1]) {
-      wheel(0, Rw.r, Rw.w, s * Rw.z, mw.s);
-      wheel(WB, Fw.r, Fw.w, s * Fw.z, mw.s);
-    }
-    tmp.p.set(-0.1, 2.28, 0.3).applyMatrix4(tmp.m);
-    boxes.push({ m: new THREE.Matrix4().makeTranslation(tmp.p.x, tmp.p.y, tmp.p.z).multiply(new THREE.Matrix4().makeScale(0.1, 0.12, 0.1)), c: Math.cos(t * 6.3 + 2) > 0.7 ? "#ffb347" : "#7a4a10" });
-    shadow(mTr.x + mTr.fx * 0.2, mTr.z + mTr.fz * 0.2, mTr.fx, mTr.fz, 5, 2.1, 2.2);
+    // ── the mowers ──
+    const mowing = (track: typeof mower, mesh: THREE.Mesh, index: number, offset: number) => {
+      const mw = trackAt(track, t + offset);
+      const mTr = loopAt(track.path, mw.s);
+      place(mTr.x, mTr.z, mTr.fx, mTr.fz);
+      r.tractor.current!.setMatrixAt(index, tmp.m);
+      mesh.matrix.copy(tmp.m);
+      mesh.matrixWorld.copy(tmp.m);
+      for (const s of [-1, 1]) {
+        wheel(0, Rw.r, Rw.w, s * Rw.z, mw.s);
+        wheel(WB, Fw.r, Fw.w, s * Fw.z, mw.s);
+      }
+      tmp.p.set(-0.1, 2.28, 0.3).applyMatrix4(tmp.m);
+      boxes.push({ m: new THREE.Matrix4().makeTranslation(tmp.p.x, tmp.p.y, tmp.p.z).multiply(new THREE.Matrix4().makeScale(0.1, 0.12, 0.1)), c: Math.cos(t * 6.3 + 2) > 0.7 ? "#ffb347" : "#7a4a10" });
+      shadow(mTr.x + mTr.fx * 0.2, mTr.z + mTr.fz * 0.2, mTr.fx, mTr.fz, 5, 2.1, 2.2);
+      return { mw, mTr };
+    };
+    mowing(mowerSouth, r.mowerSouth.current!, 3, 90);
+    const { mw, mTr } = mowing(mower, r.mower.current!, 1, 0);
     orch.gate[EMIT.mow] += ((mw.working ? 1 : 0) - orch.gate[EMIT.mow]) * 0.08;
     emitPos[EMIT.mow].set(mTr.x - mTr.fx * 1.7, groundAt(mTr.x, mTr.z), mTr.z - mTr.fz * 1.7);
     emitFwd[EMIT.mow].set(mTr.fx, 0, mTr.fz, mw.v);
@@ -367,18 +369,19 @@ export function Movers() {
   const still = { matrixAutoUpdate: false, frustumCulled: false } as const;
   return (
     <group name="or-movers">
-      <instancedMesh ref={r.tractor} args={[geos.tractor, mats.body, 3]} receiveShadow />
-      <instancedMesh ref={r.wheel} args={[geos.wheel, mats.body, 32]} receiveShadow />
+      <instancedMesh ref={r.tractor} args={[geos.tractor, mats.body, 4]} receiveShadow />
+      <instancedMesh ref={r.wheel} args={[geos.wheel, mats.body, 36]} receiveShadow />
       <mesh ref={r.sprayer} geometry={geos.sprayer} material={mats.body} {...still} receiveShadow />
       <mesh ref={r.mower} geometry={geos.mower} material={mats.body} {...still} receiveShadow />
+      <mesh ref={r.mowerSouth} geometry={geos.mower} material={mats.body} {...still} receiveShadow />
       <mesh ref={r.binT} geometry={geos.binT} material={mats.body} {...still} receiveShadow />
       <mesh ref={r.fork} geometry={geos.fork} material={mats.body} {...still} receiveShadow />
       <mesh ref={r.platform} geometry={geos.platform} material={mats.body} {...still} receiveShadow />
       <instancedMesh ref={r.bin} args={[geos.bin, mats.bin, STATIC_BINS + 12]} receiveShadow castShadow={false} />
       <instancedMesh ref={r.fruit} args={[geos.fruit, mats.fruit, 12]} />
-      <instancedMesh ref={(m) => { r.box.current = m; seedColor(m); }} args={[geos.box, mats.box, 24]} />
-      <instancedMesh ref={r.disc} args={[geos.disc, mats.disc, 12]} renderOrder={1} />
-      <instancedMesh ref={r.strip} args={[geos.strip, mats.strip, 12]} renderOrder={1} />
+      <instancedMesh ref={(m) => { r.box.current = m; seedColor(m); }} args={[geos.box, mats.box, 26]} />
+      <instancedMesh ref={r.disc} args={[geos.disc, mats.disc, 14]} renderOrder={1} />
+      <instancedMesh ref={r.strip} args={[geos.strip, mats.strip, 14]} renderOrder={1} />
       <instancedMesh ref={r.far} args={[geos.far, mats.far, FOLK.length]} />
       <instancedMesh ref={r.p0} args={[geos.people[0], peopleMaterial(), FOLK.length]} />
       <instancedMesh ref={r.p1} args={[geos.people[1], peopleMaterial(), FOLK.length]} />

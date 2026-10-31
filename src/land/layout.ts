@@ -1,12 +1,13 @@
-// The hand-drawn land. The four zones make one estate (see src/estate/layout.ts): the apple
-// orchard, the greenhouse and the wheat with its grain yard along the back, Field B's maize
-// pivot and the HQ corner in front. Around it, the neighbours' fields. Coordinates are world
+// The hand-drawn land. The four zones make one estate (see src/estate/layout.ts): the orchard and
+// the greenhouse, each doubled across the cross road, with the maize pivot in front of them; the
+// wheat with its grain yard and the HQ corner beside them. Around it, the neighbours' fields. Coordinates are world
 // metres (x, z); the camera looks toward −z.
 
 import * as THREE from "three";
 import { ground } from "./config";
 import { farmRoad, fieldA } from "../farm/layout";
-import { crossRoadZ, estate, mainRoadX, ring } from "../estate/layout";
+import { crossRoadZ, estate, mainRoadX, pivotRoadZ, ring, solar } from "../estate/layout";
+import { frontFence } from "../greenhouse/layout";
 
 export type Pt = [number, number];
 export type Plot = { type: number; pts: Pt[]; /** crop-row direction, radians */ rows: number; light: number };
@@ -27,9 +28,14 @@ export const tracks = {
     [ring.x0, crossRoadZ],
     [mainRoadX, crossRoadZ],
   ] as Pt[],
-  /** between the orchard and the greenhouse, to the back of the estate */
+  /** in front of the doubled orchard and greenhouse, between them and the pivot field */
+  pivotRoad: [
+    [ring.x0, pivotRoadZ],
+    [mainRoadX, pivotRoadZ],
+  ] as Pt[],
+  /** between the orchard and the greenhouse, from the pivot road to the back of the estate */
   west: [
-    [-91, crossRoadZ],
+    [-91, pivotRoadZ],
     [-91, ring.z0],
   ] as Pt[],
   /** round the inside of the fence: the front, the west side and the back (the farm road is the east side) */
@@ -41,6 +47,16 @@ export const tracks = {
   ] as Pt[],
   /** the farm road, the estate's east side, from the lorry gate on the country road to the front */
   farm: farmRoad,
+  /** from the main road past the weather station to the solar plant's gate */
+  solar: [
+    [mainRoadX, solar.gateZ],
+    [solar.x0, solar.gateZ],
+  ] as Pt[],
+  /** from the cross road to the second greenhouse's gate */
+  ghGate: [
+    [frontFence.gate, crossRoadZ],
+    [frontFence.gate, frontFence.z0],
+  ] as Pt[],
 };
 export const trackList: Pt[][] = Object.values(tracks);
 export const trackWidth = 4.6;
@@ -164,8 +180,13 @@ export const plots: Plot[] = [
   // distant fields on the left (round bales), paler in the haze
   { type: ground.stubble, rows: 0.4, light: 0.75, pts: [[-1200, -120], [-600, -150], [-620, 260], [-1150, 300]] },
   { type: ground.wheat, rows: 1.1, light: 0.4, pts: [[-1250, -700], [-560, -620], [-600, -200], [-1200, -180]] },
-  // east of the estate, where the pivot used to stand: the neighbour's ploughed field, down to the river meadows
-  { type: ground.ploughed, rows: 1.45, light: 0.7, pts: [[estate.x1 + M + 6, -180], [735, -180], [735, estate.z1 + 10], [estate.x1 + M + 6, estate.z1 + 10]] },
+  // east of the estate, where the pivot used to stand, the neighbours' fields down to the river meadows: young
+  // crop, stubble and fresh ploughland, so the estate's straight edges stand against a patchwork
+  { type: ground.greenCrop, rows: 0.3, light: 0.5, pts: [[estate.x1 + M + 6, -180], [560, -180], [548, 40], [estate.x1 + M + 6, 46]] },
+  { type: ground.stubble, rows: 1.62, light: 0.58, pts: [[572, -180], [735, -180], [735, 34], [560, 40]] },
+  { type: ground.ploughed, rows: 1.45, light: 0.85, pts: [[estate.x1 + M + 6, 58], [735, 46], [735, estate.z1 + 10], [estate.x1 + M + 6, estate.z1 + 10]] },
+  // west of the estate, the far end of the neighbour's stubble ploughed in already
+  { type: ground.ploughed, rows: 0.2, light: 0.8, pts: [[-545, 120], [estate.x0 - M, 128], [estate.x0 - M, estate.z1 + 22], [-545, estate.z1 + 22]] },
 ];
 
 /** Everything near the camera is drawn by hand; the random patchwork only fills the rest. */

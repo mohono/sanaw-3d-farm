@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { bar, V } from "../kit/geo";
-import { Bars, Near } from "../greenhouse/kit";
+import { Bars, Near } from "../kit/scene";
 import { groundAt } from "../land/terrain";
-import { lot, runs, TREE_H } from "./layout";
+import { lotAll, runs, TREE_H } from "./layout";
 
 // The trellis an M9 tree leans on for life, its roots being too weak to hold it up. A line post every
 // 6.25 m, standing a little above the canopy; at each end of a run a stouter end post raked back
@@ -58,7 +58,7 @@ export function Trellis() {
   return (
     <group name="or-trellis">
       <Bars list={far.list} colors={far.colors} material={postMat} receiveShadow />
-      <Near rect={lot} r={70}>
+      <Near rect={lotAll} r={70}>
         <Bars list={near.list} colors={near.colors} material={wireMat} />
       </Near>
     </group>

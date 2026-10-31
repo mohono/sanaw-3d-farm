@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { building, hoop, ladder, slabM, vcyl } from "../farm/build";
+import { building, hoop, ladder, slabM, vcyl } from "../kit/build";
 import { box3, tube, V } from "../kit/geo";
 import { GATE, gh } from "./climate";
-import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "./kit";
+import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { boiler as B, house } from "./layout";
 import type { Puff } from "./Sprites";
 

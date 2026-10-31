@@ -1,7 +1,10 @@
 import { world } from "./config";
 import { distToLine } from "./layout";
 import { lake, lakeDist, river, riverFloor, riverWater } from "./world";
-import { pads } from "../farm/layout";
+import { pads as farmPads } from "../farm/layout";
+import { estatePads } from "../estate/layout";
+
+const pads = [...farmPads, ...estatePads];
 
 /** Smooth 2D value noise in [0, 1]. */
 function hash(x: number, y: number) {
@@ -46,7 +49,7 @@ function naturalHeightAt(x: number, z: number) {
 
 let padLevels: number[] | null = null;
 
-/** The land with the farm's pads (yard, pump station, weather plot) graded flat at their mean height. */
+/** The land with the farm's and the estate's pads (yard, water hub, weather plot, HQ) graded flat at their mean height. */
 function baseHeightAt(x: number, z: number) {
   padLevels ??= pads.map((p) => {
     let sum = 0;

@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { bar, plain, tube, V } from "../kit/geo";
 import { siteMaterials } from "../kit/site";
 import { gh } from "./climate";
-import { Bars, Near } from "./kit";
+import { Bars, Near } from "../kit/scene";
 import { house, spanX } from "./layout";
 
 // The energy and shade screens under the gutters: aluminised strip cloth on support wires,

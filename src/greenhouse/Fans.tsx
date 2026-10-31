@@ -4,8 +4,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { box3, tube, V } from "../kit/geo";
 import { rng } from "../land/Wheat";
 import { GATE, gh } from "./climate";
-import { pivoted, rotPatch, type Builders } from "./kit";
-import { fanSize, fanWallSlots, fanY, house, spanX } from "./layout";
+import { Near, pivoted, rotPatch, type Builders } from "../kit/scene";
+import { fanSize, fanWallSlots, fanY, FINE_DETAIL, house, spanX } from "./layout";
 import type { Puff } from "./Sprites";
 
 // The exhaust fans on the front gable: 46 belt-driven 1.38 m box fans, three to a span, drawing
@@ -107,8 +107,10 @@ export function Fans() {
   );
   return (
     <group name="gh-fans">
-      <mesh geometry={bladeGeo} material={mats.blade} frustumCulled={false} />
-      <mesh geometry={slatGeo} material={mats.slat} frustumCulled={false} />
+      <Near rect={house} r={FINE_DETAIL}>
+        <mesh geometry={bladeGeo} material={mats.blade} frustumCulled={false} />
+        <mesh geometry={slatGeo} material={mats.slat} frustumCulled={false} />
+      </Near>
     </group>
   );
 }

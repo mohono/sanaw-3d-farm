@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { combine } from "./combineModel";
 import { cart, CART_TONGUE, cartSpout, tractor } from "./cartModel";
 import { fieldA, passZ0, passZ1, truckSpots, yardLane } from "./layout";
-import { Path, Schedule } from "./path";
+import { Path, Schedule } from "../kit/path";
 import { combineAt, CUT_X, CYCLE, passes, passTime } from "./route";
 import { TRAILER_AXLE, TRAILER_MID, truck } from "./truckModel";
 
@@ -108,7 +108,7 @@ for (let i = 0; i < UNLOADS; i++) {
 }
 if (cartSched.t > cartStart + CYCLE) late.push(`cart round overruns the cycle by ${(cartSched.t - cartStart - CYCLE).toFixed(1)} s`);
 
-// ── the truck's round: spot → east track → yard (weighbridge, pit) → farm road → back headland → the other spot ──
+// ── the truck's round: spot → main road → yard (weighbridge, pit) → farm road → back headland → the other spot ──
 const [spotA, spotB] = truckSpots;
 const truckPath = new Path({ x: spotA.x, z: spotA.z, h: WEST });
 const marks2: { scale: number; pit: number; stop: number }[] = [];

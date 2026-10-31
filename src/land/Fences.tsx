@@ -1,11 +1,11 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import type { Pt } from "./layout";
 import { pasture } from "./world";
 import { heightAt } from "./terrain";
 import { tex } from "./textures";
 import { rng } from "./Wheat";
+import { wireMaterial, wireObject } from "../kit/wires";
 
 // Post-and-wire farm fences: weathered wooden posts every few metres with three sagging wire
 // strands. Only the neighbours use them now: round the cattle pasture in front of the estate.
@@ -96,7 +96,8 @@ function Gate({ at, heading, open }: { at: Pt; heading: number; open: number }) 
 
 export function Fences() {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const { posts, wires } = useMemo(postsAndWires, []);
+  const { posts, wires: strands } = useMemo(postsAndWires, []);
+  const wires = useMemo(() => wireObject(strands, wireMaterial({ color: "#4a4a48", width: 0.8, opacity: 0.75, near: 60, far: 400, min: 0.1 })), [strands]);
   const wood = useMemo(() => {
     const map = tex("bark_brown_02", "diff").clone();
     map.repeat.set(0.5, 1);
@@ -115,9 +116,7 @@ export function Fences() {
       <instancedMesh ref={ref} args={[undefined, undefined, posts.length]} material={wood} castShadow receiveShadow>
         <cylinderGeometry args={[0.065, 0.08, POST_H, 7]} />
       </instancedMesh>
-      {wires.map((pts, i) => (
-        <Line key={i} points={pts} color="#4a4a48" lineWidth={0.8} transparent opacity={0.75} />
-      ))}
+      <primitive object={wires} />
       <Gate at={[pastureGate[0] + 2.5, pastureGate[1]]} heading={Math.PI} open={0.3} />
     </group>
   );

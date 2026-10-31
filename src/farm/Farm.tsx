@@ -18,7 +18,7 @@ import { YardLights } from "./Lights";
 import { FarmFences } from "./FarmFences";
 import { WeatherStation } from "./WeatherStation";
 import { WheatCanopy } from "./WheatCanopy";
-import { farmClock, tickFarm } from "./clock";
+import { farmClock, tickFarm } from "../kit/clock";
 import { harvest, syncHarvest } from "./harvest";
 import { combineAt } from "./route";
 import { balerAt } from "./baler";

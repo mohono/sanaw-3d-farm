@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { bar, V } from "../kit/geo";
 import { rng } from "../land/Wheat";
 import { GATE } from "./climate";
-import { Bars, Near } from "./kit";
+import { Bars, Near } from "../kit/scene";
 import { house, partitionX, rowZ, spanX } from "./layout";
 import type { Puff } from "./Sprites";
 

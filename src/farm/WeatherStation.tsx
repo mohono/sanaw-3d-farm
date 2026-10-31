@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { hoop, slabM, vcyl } from "./build";
-import { farmClock } from "./clock";
+import { hoop, slabM, vcyl } from "../kit/build";
+import { farmClock } from "../kit/clock";
 import { weatherPlot } from "./layout";
 import { box3, Parts, tube, V } from "../kit/geo";
-import { chainLinkTexture, siteMaterials, type SiteFinish } from "../kit/site";
+import { fenceMaterials } from "../kit/fence";
+import { siteMaterials, type SiteFinish } from "../kit/site";
 import { groundAt } from "../land/terrain";
 import { gustAt, wind, WIND_DIR } from "../land/wind";
 import { refreshShadows } from "../perf";
@@ -129,7 +130,7 @@ export function WeatherStation() {
   const parts = useMemo(() => build(g), [g]);
   const meshGeo = useMemo(() => meshGeometry(g), [g]);
   const sm = siteMaterials();
-  const fenceMat = useMemo(() => new THREE.MeshStandardMaterial({ map: chainLinkTexture(), alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.5, color: "#c9cdd0" }), []);
+  const fenceMat = fenceMaterials().chain;
   const cups = useMemo(cupsGeometry, []);
   const cupsRef = useRef<THREE.Group>(null);
   const vane = useRef<THREE.Group>(null);

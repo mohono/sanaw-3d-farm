@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { vcyl } from "../farm/build";
+import { vcyl } from "../kit/build";
 import { box3, tube, V } from "../kit/geo";
 import { signBoard, type SignText } from "../kit/signs";
-import type { Builders } from "../greenhouse/kit";
+import type { Builders } from "../kit/scene";
 import { groundAt } from "../land/terrain";
-import { crossAlley, headland } from "./layout";
+import { crossAlley, headland, southSections as S } from "./layout";
 
 // What the agronomist reads, all of it small and seen only close up. Pheromone traps hung in the
 // canopy (codling moth flies in July here, and their catches time the sprays); soil-moisture probe
@@ -19,14 +19,26 @@ const TRAPS: [number, number][] = [
   [-210, -150],
   [-210, -70],
   [-126, -92],
+  // the south orchard
+  [-210, 25],
+  [-136, 25],
+  [-210, 95],
+  [-136, 95],
 ];
 const PROBES: [number, number, string][] = [
   [-140, -146.4, "main"],
   [-168, -82.4, "golab"],
   [-224, -150.4, "net"],
+  [-224, 25.6, "s1"],
+  [-140, 95.6, "s1"],
 ];
 
+const M9 = { faLines: ["۳٫۵ × ۱٫۲۵ متر · قطره‌ای"], enLines: ["3.5 × 1.25 m · drip irrigated"] };
 const BOARDS: { at: [number, number]; facing: number; t: SignText }[] = [
+  { at: [-224, S[0].z1 + 0.9], facing: Math.PI / 2, t: { fa: "قطعه ۵ · رد دلیشس", en: "BLOCK 5 · RED DELICIOUS", ...M9 } },
+  { at: [-140, S[0].z1 + 0.9], facing: Math.PI / 2, t: { fa: "قطعه ۶ · گلدن دلیشس", en: "BLOCK 6 · GOLDEN DELICIOUS", ...M9 } },
+  { at: [-224, S[1].z0 - 0.9], facing: -Math.PI / 2, t: { fa: "قطعه ۷ · فوجی", en: "BLOCK 7 · FUJI", ...M9 } },
+  { at: [-126, S[1].z0 - 0.9], facing: -Math.PI / 2, t: { fa: "قطعه ۸ · رد دلیشس", en: "BLOCK 8 · RED DELICIOUS", ...M9 } },
   { at: [-140, crossAlley.z0 + 0.9], facing: Math.PI / 2, t: { fa: "قطعه ۳ · سیب رد و گلدن", en: "BLOCK 3 · RED & GOLDEN", faLines: ["۳٫۵ × ۱٫۲۵ متر · کائولین"], enLines: ["3.5 × 1.25 m · kaolin"] } },
   { at: [-168, crossAlley.z1 - 0.9], facing: -Math.PI / 2, t: { fa: "قطعه ۴ · گلاب زودرس", en: "BLOCK 4 · EARLY GOLAB", faLines: ["در حال برداشت"], enLines: ["Harvest in progress"] } },
   { at: [-224, crossAlley.z0 + 0.9], facing: Math.PI / 2, t: { fa: "قطعه ۱ · زیر تور ضد تگرگ", en: "BLOCK 1 · UNDER HAIL NET", faLines: ["۳٫۵ × ۱٫۲۵ متر"], enLines: ["3.5 × 1.25 m"] } },

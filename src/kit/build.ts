@@ -1,10 +1,9 @@
 import * as THREE from "three";
-import { beam, box3, Parts, tube, uvMeters, V } from "../kit/geo";
+import { beam, box3, Parts, tube, uvMeters, V, type Pt } from "./geo";
 import { groundAt } from "../land/terrain";
-import type { Pt } from "./layout";
-import type { SiteFinish } from "../kit/site";
+import type { SiteFinish } from "./site";
 
-// Building blocks for the farm's structures, in world coordinates: vertical cylinders and
+// Building blocks for the estate's structures, in world coordinates: vertical cylinders and
 // cones, steel lattice, ladders with safety cages, handrails, walkways, and simple pitched
 // buildings with clad walls and ribbed roofs. Everything goes into a Parts<SiteFinish>.
 

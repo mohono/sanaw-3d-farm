@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { farmClock } from "./clock";
+import { farmClock } from "../kit/clock";
 import { sunDirection } from "../land/SkyDome";
 import { rng } from "../land/Wheat";
 

@@ -1,6 +1,6 @@
 import { fieldA, passWidth, passX0, passZ0, passZ1 } from "./layout";
 import { logisticsAt, outfitAt, truckAt } from "./logistics";
-import { Path, Schedule } from "./path";
+import { Path, Schedule } from "../kit/path";
 import { combineAt, CYCLE, passes, REGROW_START } from "./route";
 import { rowTractor } from "./tractorModel";
 

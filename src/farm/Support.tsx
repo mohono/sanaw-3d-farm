@@ -2,16 +2,16 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { buildPickup, buildSedan, pickup, sedan } from "./pickupModel";
-import { groundPose } from "./pose";
+import { groundPose } from "../kit/pose";
 import { buildRowTractor, rowTractor, waterTankTrailer } from "./tractorModel";
 import { hubShift, support, weatherPlot, yardLane, yardPlan, type Pt } from "./layout";
-import { fleetMaterials, type Finish } from "../kit/livery";
-import { figureGeometry, HIVIS, NECK, peopleMaterial, type Look, type Pose } from "../kit/people";
-import { shadowPatch, softDisc } from "../kit/glow";
+import type { Finish } from "../kit/livery";
+import { Blob, parkedMaterials } from "../kit/parked";
+import { figureGeometry, NECK, peopleMaterial, STAFF, type Look, type Pose } from "../kit/people";
 import { groundAt } from "../land/terrain";
 import { refreshShadows } from "../perf";
 
-// The people and vehicles that keep a harvest going. On the margin by the east track, the
+// The people and vehicles that keep a harvest going. On the margin by the main road, the
 // manager's pickup and the field service truck with its diesel and oil, their crew watching
 // the work. On last week's stubble, a tractor with a water tank stands by in case the stubble
 // catches fire, as it does at every wheat harvest here. Round the farm, a hand at each place
@@ -23,29 +23,21 @@ const TANK_TONGUE = 3.4;
 /** Who stands where: position, the way they face (radians in the ground plane), pose, look; and how high their floor is above the ground (a slab). */
 const CREW: { at: Pt; f: number; pose: Pose; look: Look; y?: number }[] = [
   // by the field pickup and the service truck, watching the combine
-  { at: [101.0, -112.6], f: 0.15, pose: "tablet", look: { shirt: "#e9e6dc", trousers: "#3b4048", vest: HIVIS.yellow, skin: "#b98a68", hat: "cap", hatColor: "#1d5b58" } },
-  { at: [100.2, -113.6], f: -0.25, pose: "hips", look: { shirt: "#3d4f63", trousers: "#2d3036", vest: HIVIS.orange, skin: "#a87a58", hat: "cap", hatColor: "#2c2f33" } },
+  { at: [101.0, -112.6], f: 0.15, pose: "tablet", look: STAFF.manager },
+  { at: [100.2, -113.6], f: -0.25, pose: "hips", look: STAFF.mechanic },
   // the tanker's driver, in front of his tractor, arms folded
-  { at: [312.4, 104.9], f: -Math.PI / 2 - 0.7, pose: "cross", look: { shirt: "#6b5a43", trousers: "#3a3a36", vest: HIVIS.orange, skin: "#9c6d4c", hat: "cap", hatColor: "#c9c3b4" } },
+  { at: [312.4, 104.9], f: -Math.PI / 2 - 0.7, pose: "cross", look: STAFF.driver },
   // the weighman at the scale house door
-  { at: [yardPlan.scaleHouse.x + 1.45, yardPlan.scaleHouse.z - 2.3], f: -Math.PI / 2 + 0.3, pose: "cross", look: { shirt: "#dcd8cc", trousers: "#30343a", vest: HIVIS.yellow, skin: "#c39474", hat: "hard", hatColor: "#f2f0ea" } },
+  { at: [yardPlan.scaleHouse.x + 1.45, yardPlan.scaleHouse.z - 2.3], f: -Math.PI / 2 + 0.3, pose: "cross", look: STAFF.tech },
   // the yard hand at the receiving pit, waving the truck on
-  { at: [yardLane.pitX - 7.5, yardLane.z + 5.9], f: -Math.PI / 2 - 0.5, pose: "point", look: { shirt: "#4c5a3c", trousers: "#2e3135", vest: HIVIS.orange, skin: "#a8775a", hat: "hard", hatColor: "#f2c21b" } },
+  { at: [yardLane.pitX - 7.5, yardLane.z + 5.9], f: -Math.PI / 2 - 0.5, pose: "point", look: STAFF.hand },
   // the mechanic at the workshop's roller door
-  { at: [yardPlan.workshop.x0 + 6, yardPlan.workshop.z1 + 2.8], f: Math.PI / 2 + 0.4, pose: "hips", y: 0.08, look: { shirt: "#24364f", trousers: "#24364f", vest: HIVIS.yellow, skin: "#b07f5e", hat: "cap", hatColor: "#24364f" } },
+  { at: [yardPlan.workshop.x0 + 6, yardPlan.workshop.z1 + 2.8], f: Math.PI / 2 + 0.4, pose: "hips", y: 0.08, look: STAFF.mechanic },
   // the irrigator at the pump panel
-  { at: [357.3 + hubShift.x, 125.95 + hubShift.z], f: -Math.PI / 2, pose: "tablet", y: 0.15, look: { shirt: "#e4e0d4", trousers: "#4a4438", vest: HIVIS.yellow, skin: "#b48463", hat: "cap", hatColor: "#e4e0d4" } },
+  { at: [357.3 + hubShift.x, 125.95 + hubShift.z], f: -Math.PI / 2, pose: "tablet", y: 0.15, look: STAFF.tech },
   // someone reading the weather station, outside its gate
-  { at: [weatherPlot.x - 1.6, weatherPlot.z + weatherPlot.size / 2 + 1.4], f: -Math.PI / 2 + 0.45, pose: "phone", look: { shirt: "#7b2f2a", trousers: "#2f3237", vest: HIVIS.yellow, skin: "#c08f6c", hat: "hard", hatColor: "#f2f0ea" } },
+  { at: [weatherPlot.x - 1.6, weatherPlot.z + weatherPlot.size / 2 + 1.4], f: -Math.PI / 2 + 0.45, pose: "phone", look: STAFF.picker },
 ];
-
-const blobGeo = softDisc();
-const blobMats = new Map<number, THREE.MeshBasicMaterial>();
-/** A soft dark patch under something standing on the ground: at this low sun its own shadow falls far away, and this keeps it sitting down. */
-function Blob({ x = 0, len, wid, opacity = 0.55 }: { x?: number; len: number; wid: number; opacity?: number }) {
-  if (!blobMats.has(opacity)) blobMats.set(opacity, shadowPatch(opacity));
-  return <mesh geometry={blobGeo} material={blobMats.get(opacity)} position={[x, 0.04, 0]} scale={[len, 1, wid]} renderOrder={1} />;
-}
 
 function Parked({ parts, mats }: { parts: Map<Finish, THREE.BufferGeometry>; mats: Record<Finish, THREE.Material> }) {
   return (
@@ -74,13 +66,6 @@ function Wheels({ geo, at, mats, rim = "paint" }: { geo: { tyre: THREE.BufferGeo
       ))}
     </>
   );
-}
-
-/** The fleet's finishes for a vehicle standing parked: lamps and beacon off. */
-function parkedMaterials() {
-  const m = fleetMaterials();
-  const off = (k: "lamp" | "amber" | "tail", i: number) => Object.assign(m[k].clone(), { emissiveIntensity: i });
-  return { ...m, lamp: off("lamp", 0.12), amber: off("amber", 0.15), tail: off("tail", 0.3) } as Record<Finish, THREE.MeshStandardMaterial>;
 }
 
 export function Support() {

@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { farmClock } from "../farm/clock";
-import { Path, Schedule } from "../farm/path";
+import { farmClock } from "../kit/clock";
+import { Path, Schedule } from "../kit/path";
 import { alleyX, BIN, coldRoom, grading, mixPad } from "./layout";
 import { rng } from "../land/Wheat";
 
@@ -49,9 +49,8 @@ export const emitFwd = [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(1, 0, 0
 export type Track = { path: Path; sched: Schedule; T: number; passes: [number, number][] };
 
 /** Serpentine up and down alleys `xs` of the block between z −186.5 and −111.5. Returns where each pass is along the path. */
-function serpentine(p: Path, xs: number[], north: boolean, turn: number) {
+function serpentine(p: Path, xs: number[], north: boolean, turn: number, back = -186.5, front = -111.5) {
   const passes: [number, number][] = [];
-  const back = -186.5, front = -111.5;
   xs.forEach((x, i) => {
     const goingN = north === (i % 2 === 0);
     const a = p.length;
@@ -91,14 +90,12 @@ function sprayerTrack(): Track {
   return { path: p, sched, T: sched.t, passes };
 }
 
-function mowerTrack(): Track {
-  const xs = [-176.75, -169.75, -162.75, -155.75, -148.75];
-  const back = [-145.25, -152.25, -159.25, -166.25, -173.25];
-  const p = new Path({ x: xs[0], z: -111.5, h: NORTH });
-  const a = serpentine(p, xs, true, 3.5);
-  p.to(back[0], -186.5, SOUTH, 2.8);
-  const b = serpentine(p, back, false, 3.5);
-  p.to(xs[0], -111.5, NORTH, 2.8);
+function mowerTrack(xs: number[], back: number[], zBack: number, zFront: number): Track {
+  const p = new Path({ x: xs[0], z: zFront, h: NORTH });
+  const a = serpentine(p, xs, true, 3.5, zBack, zFront);
+  p.to(back[0], zBack, SOUTH, 2.8);
+  const b = serpentine(p, back, false, 3.5, zBack, zFront);
+  p.to(xs[0], zFront, NORTH, 2.8);
   const sched = new Schedule(0, 0);
   const v = 2;
   sched.ramp(p.length, v, v);
@@ -107,7 +104,9 @@ function mowerTrack(): Track {
 }
 
 export const sprayer = sprayerTrack();
-export const mower = mowerTrack();
+export const mower = mowerTrack([-176.75, -169.75, -162.75, -155.75, -148.75], [-145.25, -152.25, -159.25, -166.25, -173.25], -186.5, -111.5);
+/** The second mower, on the south orchard's near section, up and down the alleys east of the wide one. */
+export const mowerSouth = mowerTrack([-162.75, -155.75, -148.75, -141.75, -134.75], [-131.25, -138.25, -145.25, -152.25, -159.25], 65.5, 124.5);
 
 /** Length from tractor axle to trailer axle. */
 export const TRAILER_L = { spray: 3.3, bins: 3.5 };

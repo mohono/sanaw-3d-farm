@@ -1,9 +1,11 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { Line } from "@react-three/drei";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { refreshShadows } from "../perf";
 import * as THREE from "three";
 import { groundAt, heightAt } from "./terrain";
-import { tracks, type Pt } from "./layout";
+import type { Pt } from "./layout";
 import { tex } from "./textures";
+import { wireMaterial, wireObject } from "../kit/wires";
 
 // ── high-voltage line: steel lattice pylons ────────────────────────────────────────────
 
@@ -123,7 +125,7 @@ function Pylons() {
     const wires: THREE.Vector3[][] = [];
     for (let i = 0; i < ends.length - 1; i++)
       for (let k = 0; k < ends[i].length; k++) wires.push(sagging(ends[i][k], ends[i + 1][k], k === 4 ? 8 : 12));
-    return { members, strings, wires };
+    return { members, strings, wires: wireObject(wires, wireMaterial({ color: "#33373a", width: 1.3, opacity: 0.9, near: 220, far: 1300, min: 0.22 })) };
   }, []);
 
   useLayoutEffect(() => {
@@ -148,92 +150,98 @@ function Pylons() {
         <cylinderGeometry args={[0.5, 0.5, 1, 8]} />
         <meshStandardMaterial color="#5d6a70" roughness={0.3} metalness={0.2} />
       </instancedMesh>
-      {wires.map((pts, i) => (
-        <Line key={i} points={pts} color="#33373a" lineWidth={1.3} transparent opacity={0.9} />
-      ))}
+      <primitive object={wires} />
     </group>
   );
 }
 
-// ── local supply: wooden utility poles along the main road to the greenhouse ──────────
+// ── wooden utility poles: the estate's own network (see src/estate/Power.tsx) ──────────
 
-/** The supply to the greenhouse: along the main road's west verge, from behind the camera to its service house. */
-const mainSupply: Pt[] = [
-  [tracks.main[0][0] - 4.5, tracks.main[0][1]],
-  [tracks.main[0][0] - 4.5, -34],
-  [65, -40],
-];
-
-/** Where the poles stand along a line, about `every` metres apart (each turned along the line). */
+/**
+ * Where the poles stand along a line: one at every corner and at the end, and evenly between,
+ * about `every` metres apart. Each is turned across the line (at a corner, across the bisector,
+ * so the three wires don't cross).
+ */
 export function polePlaces(line: Pt[], every = 44) {
   const out: { p: THREE.Vector3; heading: number }[] = [];
-  let carry = 0;
+  const dirAt = (i: number) => {
+    const [ax, az] = line[i], [bx, bz] = line[i + 1], l = Math.hypot(bx - ax, bz - az);
+    return [(bx - ax) / l, (bz - az) / l];
+  };
   for (let i = 0; i < line.length - 1; i++) {
     const [ax, az] = line[i], [bx, bz] = line[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    const heading = Math.atan2(bx - ax, bz - az);
-    for (let d = carry; d < len; d += every) {
-      const x = ax + ((bx - ax) * d) / len, z = az + ((bz - az) * d) / len;
-      out.push({ p: V(x, groundAt(x, z), z), heading });
-      carry = d + every - len;
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / every));
+    const [dx, dz] = dirAt(i);
+    for (let k = 0; k < n; k++) {
+      const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
+      let [hx, hz] = [dx, dz];
+      if (k === 0 && i > 0) {
+        const [px, pz] = dirAt(i - 1);
+        [hx, hz] = [px + dx, pz + dz];
+      }
+      out.push({ p: V(x, groundAt(x, z), z), heading: Math.atan2(hx, hz) });
     }
   }
-  // always a pole at the very end, where the line is taken off
-  const [ex, ez] = line[line.length - 1];
-  if (Math.hypot(out[out.length - 1].p.x - ex, out[out.length - 1].p.z - ez) > 4) out.push({ p: V(ex, groundAt(ex, ez), ez), heading: out[out.length - 1].heading });
+  const [ex, ez] = line[line.length - 1], [dx, dz] = dirAt(line.length - 2);
+  out.push({ p: V(ex, groundAt(ex, ez), ez), heading: Math.atan2(dx, dz) });
   return out;
 }
 
+/** One pole line: its points, which poles carry a transformer (the pole nearest each given point), and whether its first pole belongs to the line it is taken off. */
+export type PoleLine = { line: Pt[]; transformers?: Pt[]; skipFirst?: boolean };
+
+const POLE_H = 9.5;
+
 /**
- * Wooden poles carrying three wires along a line; the poles listed in `transformers` (indices,
- * negative from the end) carry a pole-mounted transformer.
+ * Wooden poles carrying three wires along every given line, all of them merged: the poles and
+ * cross-arms are one mesh, the insulators another, the pole-mounted transformers a third, and all
+ * the wires one line object.
  */
-export function UtilityPoles({ line = mainSupply, every = 44, transformers = [-1], skipFirst = false }: { line?: Pt[]; every?: number; transformers?: number[]; /** the line's first pole is someone else's (it only takes the wires from it) */ skipFirst?: boolean }) {
-  const places = useMemo(() => polePlaces(line, every), [line, every]);
-  const withTx = new Set(transformers.map((i) => (i < 0 ? places.length + i : i)));
-  const wood = useMemo(() => {
+export function PoleLines({ lines, every = 44 }: { lines: PoleLine[]; every?: number }) {
+  const { wood, insulators, tanks, wires } = useMemo(() => {
+    const w: THREE.BufferGeometry[] = [], ins: THREE.BufferGeometry[] = [], tx: THREE.BufferGeometry[] = [];
+    const spans: THREE.Vector3[][] = [];
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
+    const put = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry) => list.push(g.applyMatrix4(m));
+    for (const { line, transformers = [], skipFirst = false } of lines) {
+      const places = polePlaces(line, every);
+      const withTx = new Set(transformers.map(([x, z]) => places.reduce((b, pl, i) => (Math.hypot(pl.p.x - x, pl.p.z - z) < Math.hypot(places[b].p.x - x, places[b].p.z - z) ? i : b), 0)));
+      places.forEach(({ p, heading }, i) => {
+        if (skipFirst && i === 0) return;
+        m.compose(p, q.setFromAxisAngle(up, heading), one);
+        put(w, new THREE.CylinderGeometry(0.12, 0.16, POLE_H, 10).translate(0, POLE_H / 2, 0));
+        put(w, new THREE.BoxGeometry(2.3, 0.12, 0.11).translate(0, POLE_H - 0.55, 0)); // the cross-arm, across the line
+        for (const x of [-0.95, 0, 0.95]) put(ins, new THREE.CylinderGeometry(0.05, 0.07, 0.16, 8).translate(x, POLE_H - 0.42, 0));
+        if (withTx.has(i)) put(tx, new THREE.CylinderGeometry(0.36, 0.36, 1.1, 14).translate(0, POLE_H - 3, 0.42));
+      });
+      const tips = places.map(({ p, heading }) => [-0.95, 0, 0.95].map((o) => V(p.x + Math.cos(heading) * o, p.y + POLE_H - 0.35, p.z - Math.sin(heading) * o)));
+      for (let i = 0; i < tips.length - 1; i++) for (let k = 0; k < 3; k++) spans.push(sagging(tips[i][k], tips[i + 1][k], 0.7, 12));
+    }
+    const merge = (list: THREE.BufferGeometry[]) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)).map((g) => (g.deleteAttribute("uv"), g)));
+    return {
+      wood: mergeGeometries(w.map((g) => g.toNonIndexed())),
+      insulators: merge(ins),
+      tanks: tx.length ? merge(tx) : null,
+      wires: wireObject(spans, wireMaterial({ color: "#2f3134", width: 1, opacity: 0.8 })),
+    };
+  }, [lines, every]);
+  const mats = useMemo(() => {
     const map = tex("bark_brown_02", "diff").clone();
     map.repeat.set(1, 6);
     map.needsUpdate = true;
-    return new THREE.MeshStandardMaterial({ map, normalMap: tex("bark_brown_02", "nor_gl"), color: "#a39a8c", roughness: 0.95 });
+    return {
+      wood: new THREE.MeshStandardMaterial({ map, normalMap: tex("bark_brown_02", "nor_gl"), color: "#a39a8c", roughness: 0.95 }),
+      porcelain: new THREE.MeshStandardMaterial({ color: "#d9d6cc", roughness: 0.3 }),
+      tank: new THREE.MeshStandardMaterial({ color: "#7d858a", metalness: 0.4, roughness: 0.55 }),
+    };
   }, []);
-  const H = 9.5;
-  const wires = useMemo(() => {
-    const tips = places.map(({ p, heading }) => [-0.95, 0, 0.95].map((o) => V(p.x + Math.cos(heading) * o, p.y + H - 0.35, p.z - Math.sin(heading) * o)));
-    const out: THREE.Vector3[][] = [];
-    for (let i = 0; i < tips.length - 1; i++) for (let k = 0; k < 3; k++) out.push(sagging(tips[i][k], tips[i + 1][k], 0.7, 12));
-    return out;
-  }, [places]);
-
+  useEffect(() => refreshShadows(), []);
   return (
-    <group>
-      {places.map(({ p, heading }, i) => (
-        <group key={i} position={p} rotation-y={heading} visible={!(skipFirst && i === 0)}>
-          <mesh position-y={H / 2} material={wood} castShadow>
-            <cylinderGeometry args={[0.12, 0.16, H, 10]} />
-          </mesh>
-          {/* cross-arm across the line, with three insulators */}
-          <mesh position={[0, H - 0.55, 0]} material={wood} castShadow>
-            <boxGeometry args={[2.3, 0.12, 0.11]} />
-          </mesh>
-          {[-0.95, 0, 0.95].map((x) => (
-            <mesh key={x} position={[x, H - 0.42, 0]}>
-              <cylinderGeometry args={[0.05, 0.07, 0.16, 8]} />
-              <meshStandardMaterial color="#d9d6cc" roughness={0.3} />
-            </mesh>
-          ))}
-          {/* the pole where the line is taken off carries the transformer */}
-          {withTx.has(i) && (
-            <mesh position={[0, H - 3, 0.42]} castShadow>
-              <cylinderGeometry args={[0.36, 0.36, 1.1, 14]} />
-              <meshStandardMaterial color="#7d858a" metalness={0.4} roughness={0.55} />
-            </mesh>
-          )}
-        </group>
-      ))}
-      {wires.map((pts, i) => (
-        <Line key={i} points={pts} color="#2f3134" lineWidth={1} transparent opacity={0.8} />
-      ))}
+    <group name="pole-lines">
+      <mesh geometry={wood} material={mats.wood} castShadow />
+      <mesh geometry={insulators} material={mats.porcelain} />
+      {tanks && <mesh geometry={tanks} material={mats.tank} castShadow />}
+      <primitive object={wires} />
     </group>
   );
 }
@@ -242,7 +250,6 @@ export function PowerLine() {
   return (
     <group>
       <Pylons />
-      <UtilityPoles />
     </group>
   );
 }

@@ -23,7 +23,9 @@ export const maizeGLSL = /* glsl */ `
 const vec2 PV_C = vec2(${f(pivot.x)}, ${f(pivot.z)});
 float rutDist(vec2 p) {
   float d = length(p - PV_C);
-  return min(min(abs(d - ${f(towerRadii[0])}), abs(d - ${f(towerRadii[1])})), abs(d - ${f(towerRadii[2])}));
+  float r = 1e9;
+  ${towerRadii.map((t) => `r = min(r, abs(d - ${f(t)}));`).join("\n  ")}
+  return r;
 }`;
 
 /** Distance from (x, z) to the edge of the maize (the watered circle clipped by the square). */

@@ -1,5 +1,6 @@
 // The wider world, so every direction from the farm has its own character (no two views alike):
-//   north   the farm's three zones, the country road, pylons, wind farm, farmstead and village
+//   centre  the estate, its four zones in one fenced block (see src/estate/layout.ts)
+//   north   the country road, pylons, wind farm, farmstead and village
 //   east    a river in a shallow valley, lined with poplars, bridged by both roads
 //   south   new fields and a cattle pasture behind the camera, then the regional road
 //   south-east  a lake among trees
@@ -44,7 +45,7 @@ export function lakeDist(x: number, z: number) {
   return Math.hypot(u, v);
 }
 
-/** The regional road behind the camera, running east–west; the farm's main track joins it. */
+/** The regional road behind the camera, running east–west; the estate's main road joins it at the access lane. */
 export const road2: Pt[] = [
   [-2500, 620],
   [-1600, 585],

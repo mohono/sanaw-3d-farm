@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { hoop, ladder, rail, slabM, vcyl } from "../farm/build";
+import { hoop, ladder, rail, slabM, vcyl } from "../kit/build";
 import { box3, tube, V } from "../kit/geo";
 import { rippleNormals } from "../land/Water";
 import { GATE, gh } from "./climate";
-import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "./kit";
+import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { house, water } from "./layout";
 import type { Puff } from "./Sprites";
 

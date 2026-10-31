@@ -7,7 +7,7 @@ import { emitDust } from "./Dust";
 import { Glare, MachineBeam } from "./Lights";
 import type { GlareSpot } from "../kit/glow";
 import { outfitAt } from "./logistics";
-import { groundPose } from "./pose";
+import { groundPose } from "../kit/pose";
 import { farm, streams } from "./state";
 import { fleetMaterials } from "../kit/livery";
 import { castMovingShadow, markMoving } from "../kit/movingShadow";

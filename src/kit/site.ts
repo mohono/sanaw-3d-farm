@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { weathered } from "./weather";
 import { rng } from "../land/Wheat";
 import { receiveMovingShadow } from "./movingShadow";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 // Finishes for the farm's structures: hot-dip galvanised corrugated steel (grain bins, the
 // leg), profiled cladding and roof sheet (sheds), concrete, glass, safety yellow, white
@@ -30,7 +31,9 @@ export type SiteFinish =
   | "grate"
   | "screen"
   | "water"
-  | "copper";
+  | "copper"
+  | "masonry"
+  | "teal";
 
 /** A tileable normal map of parallel ribs across v (corrugation) or u (cladding), `count` per repeat. */
 function ribs(count: number, across: "u" | "v", profile: "sine" | "trapezoid") {
@@ -82,6 +85,28 @@ function galvTexture() {
 }
 
 /** Concrete: mottled grey with a few cracks and stains. */
+/** Yellow facing brick in running bond with pale joints, the usual gate-pillar brick here (one repeat = 1 m square). */
+function brickTexture() {
+  const S = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#cfc4ae";
+  g.fillRect(0, 0, S, S);
+  const r = rng(23);
+  const rows = 16, perRow = 5, bh = S / rows, bw = S / perRow;
+  for (let j = 0; j < rows; j++)
+    for (let i = -1; i < perRow; i++) {
+      const x = i * bw + (j % 2 ? bw / 2 : 0), l = 0.86 + r() * 0.22;
+      g.fillStyle = `rgb(${Math.round(196 * l)},${Math.round(160 * l)},${Math.round(112 * l)})`;
+      g.fillRect(x + 1.5, j * bh + 1.5, bw - 3, bh - 3);
+    }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 function concreteTexture() {
   const S = 256;
   const c = document.createElement("canvas");
@@ -223,11 +248,33 @@ export function siteMaterials() {
     screen: std({ map: screen, metalness: 0.5, roughness: 0.5 }),
     water: new THREE.MeshPhysicalMaterial({ color: "#3d4f52", roughness: 0.05, metalness: 0.1, clearcoat: 1, envMapIntensity: 1.2 }),
     copper: std({ color: "#b06f3c", metalness: 0.7, roughness: 0.35 }),
+    masonry: std({ map: brickTexture(), roughness: 0.9 }),
+    // the estate's own colour (the fleet's stripe, the signs' band): gate arch, flagpole, trims
+    teal: std({ color: "#1d5b58", roughness: 0.45, metalness: 0.3 }),
   };
   for (const m of Object.values(cache)) receiveMovingShadow(m);
   // weathered by a few seasons
   for (const k of ["binWall", "galv", "galvDark", "grate"] as const) weathered(cache[k], "galv");
-  for (const k of ["clad", "roof", "frame", "white", "yellow", "red", "orange", "green", "blue"] as const) weathered(cache[k], "painted");
+  for (const k of ["clad", "roof", "frame", "white", "yellow", "red", "orange", "green", "blue", "teal"] as const) weathered(cache[k], "painted");
   weathered(cache.concrete, "concrete");
   return cache;
+}
+
+/**
+ * Small painted parts can all share one mesh, their colour riding on the vertices: takes the
+ * given finishes out of `parts` and returns them merged (to draw with a vertex-coloured material).
+ */
+export function gatherPaint(parts: Map<SiteFinish, THREE.BufferGeometry>, finishes: SiteFinish[]) {
+  const sm = siteMaterials();
+  const list: THREE.BufferGeometry[] = [];
+  for (const k of finishes) {
+    const g = parts.get(k);
+    if (!g) continue;
+    const c = sm[k].color, n = g.getAttribute("position").count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    list.push(g);
+    parts.delete(k);
+  }
+  return mergeGeometries(list);
 }

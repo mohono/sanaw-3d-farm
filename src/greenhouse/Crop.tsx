@@ -1,12 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bar, plain, tube, V } from "../kit/geo";
 import { rng } from "../land/Wheat";
 import { gh, ghTime } from "./climate";
-import { Bars, hash2, Near, tubeGeo } from "./kit";
-import { gutterY, house, rowSpacing, rows, rowZ, wireY } from "./layout";
+import { Bars, Far, hash2, Near, tubeGeo, useLocalCamera } from "../kit/scene";
+import { CROP_DETAIL, gutterY, house, partitionX, rowSpacing, rows, rowZ, wireY } from "./layout";
 
 // The crop, high-wire on hanging gutters: tomato in the west compartment, cucumber in the east.
 // Each row: a galvanised gutter hung from the trusses, white-wrapped cocopeat slabs on it, a drip
@@ -312,7 +312,7 @@ const white = new THREE.Color("#f0efe8"), twine = new THREE.Color("#d9d3c0"), st
 
 /** The close-up patch: full plants, fruit, twine, slabs, stakes and drips round the camera. */
 function Patch() {
-  const camera = useThree((s) => s.camera);
+  const localCamera = useLocalCamera();
   const mats = useMemo(() => {
     const leaf = (k: Kind) => foliage(new THREE.MeshStandardMaterial({ map: leafTexture(k), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.82 }), `leaf-${k}`, true, false);
     return {
@@ -357,9 +357,16 @@ function Patch() {
   }, []);
 
   useFrame(() => {
-    const p = camera.position;
+    const p = localCamera();
     const inside = p.y < 40 && p.x > house.x0 - R && p.x < house.x1 + R && p.z > house.z0 - R && p.z < house.z1 + R;
-    near.value.set(p.x, p.z, inside ? R - 0.6 : 0);
+    // (one hole for all the blocks' hedges, in block coordinates: only the block the camera is at may set or clear it)
+    if (inside) {
+      near.value.set(p.x, p.z, R - 0.6);
+      holeOwner = last;
+    } else if (holeOwner === last) {
+      near.value.z = 0;
+      holeOwner = null;
+    }
     if (!inside) {
       for (const r of Object.values(refs)) if (r.current) r.current.count = 0;
       last.current.set(1e9, 1e9);
@@ -461,13 +468,50 @@ function Patch() {
   );
 }
 
+/**
+ * The crop from afar. Rows 1.6 m apart are under two pixels wide from the opening view, and their
+ * cut-out leaves alias into moire; beyond CROP_DETAIL each compartment is one surface at canopy
+ * height, its stripes in a mipmapped texture that blurs to the right colour with distance.
+ */
+function carpets() {
+  const stripes = (leaf: string, gap: string) => {
+    const c = document.createElement("canvas");
+    c.width = 32;
+    c.height = 8;
+    const g = c.getContext("2d")!;
+    g.fillStyle = gap;
+    g.fillRect(0, 0, 32, 8);
+    g.fillStyle = leaf;
+    g.fillRect(5, 0, 22, 8);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  };
+  const make = (x0: number, x1: number, leaf: string, gap: string) => {
+    const w = x1 - x0, d = rowZ.z1 - rowZ.z0;
+    const geo = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, Y + 2.9, (rowZ.z0 + rowZ.z1) / 2);
+    const uv = geo.getAttribute("uv");
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * w) / rowSpacing);
+    return { geo, mat: new THREE.MeshStandardMaterial({ map: stripes(leaf, gap), roughness: 1 }) };
+  };
+  return [make(house.x0, partitionX, "#46662f", "#6c7661"), make(partitionX, house.x1, "#5a8238", "#76836a")];
+}
+let sharedCarpets: ReturnType<typeof carpets> | null = null;
+
+/** Which block's patch last set the hedges' hole. */
+let holeOwner: unknown = null;
+
+let sharedHedges: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }[] | null = null;
+
 export function Crop() {
   const hedge = useMemo(
     () =>
-      (["tomato", "cucumber"] as Kind[]).map((k) => ({
+      (sharedHedges ??= (["tomato", "cucumber"] as Kind[]).map((k) => ({
         geo: hedgeGeometry(k),
         mat: foliage(new THREE.MeshStandardMaterial({ map: hedgeTexture(k), vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78 }), `hedge-${k}`, false, true),
-      })),
+      }))),
     [],
   );
   const far = useMemo(farMembers, []);
@@ -482,10 +526,17 @@ export function Crop() {
   const rect = { x0: house.x0, x1: house.x1, z0: house.z0, z1: house.z1 };
   return (
     <group name="gh-crop">
-      {hedge.map((h, i) => (
-        <mesh key={i} geometry={h.geo} material={h.mat} castShadow />
-      ))}
-      <Bars list={far.list} colors={far.colors} material={mats.far} />
+      <Far rect={house} r={CROP_DETAIL}>
+        {(sharedCarpets ??= carpets()).map((c, i) => (
+          <mesh key={i} geometry={c.geo} material={c.mat} />
+        ))}
+      </Far>
+      <Near rect={house} r={CROP_DETAIL}>
+        {hedge.map((h, i) => (
+          <mesh key={i} geometry={h.geo} material={h.mat} castShadow />
+        ))}
+        <Bars list={far.list} colors={far.colors} material={mats.far} />
+      </Near>
       <Near rect={rect} r={75}>
         <Bars list={nearM.list} colors={nearM.colors} material={mats.thin} />
       </Near>

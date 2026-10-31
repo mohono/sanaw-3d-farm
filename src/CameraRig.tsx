@@ -42,10 +42,10 @@ export function CameraRig() {
   useFrame((s) => {
     const c = controls.current;
     if (!c) return;
-    // idle hover drift, only until the visitor takes over
+    // idle hover drift, only until the visitor takes over (scaled up: the opening view is far off)
     if (!touched.current) {
-      const t = s.clock.elapsedTime;
-      c.target.set(base.x + Math.sin(t * 0.21) * 0.9 + Math.sin(t * 0.53) * 0.25, base.y + Math.sin(t * 0.17 + 1) * 0.45, base.z + Math.sin(t * 0.13) * 0.6);
+      const t = s.clock.elapsedTime, k = 2.5;
+      c.target.set(base.x + (Math.sin(t * 0.21) * 0.9 + Math.sin(t * 0.53) * 0.25) * k, base.y + Math.sin(t * 0.17 + 1) * 0.45 * k, base.z + Math.sin(t * 0.13) * 0.6 * k);
     }
     // keep the view centre on the land and on the ground
     c.target.x = THREE.MathUtils.clamp(c.target.x, -BOUNDS, BOUNDS);
@@ -57,9 +57,10 @@ export function CameraRig() {
     const floor = heightAt(camera.position.x, camera.position.z) + CLEARANCE;
     if (camera.position.y < floor) camera.position.y = floor;
 
-    // near plane follows height above ground: close-ups don't clip, far land stays stable
+    // near plane follows height above ground: close-ups don't clip, and high up it moves out so
+    // the thin layers on the ground (slabs, pads, decals) keep their depth precision
     const h = Math.max(0.1, camera.position.y - floor + CLEARANCE);
-    const near = THREE.MathUtils.clamp(h * 0.02, 0.05, 1);
+    const near = THREE.MathUtils.clamp(h * 0.02, 0.05, 5);
     if (Math.abs(near - camera.near) / camera.near > 0.15) {
       camera.near = near;
       camera.updateProjectionMatrix();

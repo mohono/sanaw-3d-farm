@@ -2,10 +2,10 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { slabM, vcyl } from "../farm/build";
+import { slabM, vcyl } from "../kit/build";
 import { box3, plain, tube, uvMeters, V } from "../kit/geo";
 import { gh } from "./climate";
-import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "./kit";
+import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { hall as H, house } from "./layout";
 
 // The packing hall, front-west: harvest carts come in at the dock door on the yard side, crates

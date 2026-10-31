@@ -3,12 +3,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { bar, plain, tint, tube, V } from "../kit/geo";
-import { Near, hash2, tubeGeo } from "../greenhouse/kit";
+import { Near, hash2, tubeGeo } from "../kit/scene";
 import { sunDirection } from "../land/SkyDome";
 import { groundAt } from "../land/terrain";
 import { rng } from "../land/Wheat";
 import { wind, windGLSL } from "../land/wind";
-import { IN_ROW, lot, PICKED_TO, runs, TREE_H } from "./layout";
+import { IN_ROW, lotAll, PICKED_TO, runs, TREE_H } from "./layout";
 import { hedgeHole, KAOLIN, KAOLIN_GLSL } from "./Rows";
 
 // The trees themselves, close up: only those within R of the camera, in a patch rebuilt as it
@@ -177,7 +177,7 @@ function Patch() {
 
   useFrame(() => {
     const p = camera.position;
-    const inside = p.y < 16 && p.x > lot.x0 - R && p.x < lot.x1 + R && p.z > lot.z0 - R && p.z < lot.z1 + R;
+    const inside = p.y < 16 && p.x > lotAll.x0 - R && p.x < lotAll.x1 + R && p.z > lotAll.z0 - R && p.z < lotAll.z1 + R;
     hedgeHole.value.set(p.x, p.z, inside ? R - 0.6 : 0);
     if (!inside) {
       for (const r of Object.values(refs)) if (r.current) r.current.count = 0;
@@ -277,7 +277,7 @@ function DripLines({ pipe: color }: { pipe: THREE.Color }) {
 
 export function Trees() {
   return (
-    <Near rect={lot} r={52}>
+    <Near rect={lotAll} r={52}>
       <Patch />
     </Near>
   );

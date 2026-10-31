@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { farmClock } from "./clock";
+import { farmClock } from "../kit/clock";
 import { emitDust } from "./Dust";
 import { pivot, towerRadii } from "./layout";
 import { dropsAlong, gunGeometry, overhangGeometry, PIPE_Y, PLATE_Y, pivotPointGeometry, pivotTopGeometry, spanGeometry, towerWheel, WHEEL_R } from "./pivotModel";
@@ -12,23 +12,28 @@ import { fleetMaterials } from "../kit/livery";
 import { groundAt } from "../land/terrain";
 import { rng } from "../land/Wheat";
 import { refreshShadows } from "../perf";
+import { sunDirection } from "../land/SkyDome";
+import { CANOPY } from "./Maize";
 
-// The center pivot at work over the maize: its spans follow the towers as the alignment
-// switches start and stop them, the wheels turn when their motors run, every spray plate throws
-// its umbrella of water onto the canopy, and out in the corners the end gun swings its jet to
-// and fro. Being so slow, it is drawn into the main (static) shadow map, refreshed now and then.
+// The center pivot at work over the maize, going round its field: its spans follow the towers, the
+// wheels turn, every spray plate throws its umbrella of water onto the canopy, and out in the
+// corners the end gun swings its jet to and fro. Since it never stops, the arm stays out of the
+// static shadow map; its shadow is a soft strip thrown across the canopy, away from the low sun.
 
-const SPAN = 49;
+const SPAN = pivot.spans[0];
+/** How many spans, and so the index the overhang goes by among the spray plates. */
+const N = pivot.spans.length;
 const OVERHANG = pivot.overhang;
-/** End gun: a jet of about 24 m from 24° up, swinging ±40° about the arm's line every 36 s. */
+/** End gun: a short jet, in scale with this small machine, swinging ±40° about the arm's line every 36 s. */
+const JET_SCALE = 0.3;
 const GUN_SWING = 0.7, GUN_PERIOD = 36;
 
-function Merged({ parts }: { parts: Map<SiteFinish, THREE.BufferGeometry> }) {
+function Merged({ parts, cast = false }: { parts: Map<SiteFinish, THREE.BufferGeometry>; cast?: boolean }) {
   const sm = siteMaterials();
   return (
     <>
       {[...parts].map(([k, g]) => (
-        <mesh key={k} geometry={g} material={sm[k]} castShadow receiveShadow />
+        <mesh key={k} geometry={g} material={sm[k]} castShadow={cast} receiveShadow />
       ))}
     </>
   );
@@ -104,15 +109,22 @@ export function Pivot() {
   const gunRef = useRef<THREE.Group>(null);
   const jetRef = useRef<THREE.Mesh>(null);
   const sprays = useRef<THREE.InstancedMesh>(null);
-  /** Every spray plate: which span (3 = overhang) and how far along it. */
+  /** Every spray plate: which span (N = overhang) and how far along it. */
   const plates = useMemo(() => {
     const out: { span: number; d: number }[] = [];
-    for (let s = 0; s < 3; s++) for (const d of dropsAlong(SPAN)) out.push({ span: s, d: d + 0.16 });
-    for (let d = 2.45; d < OVERHANG - 0.6; d += 2.45) out.push({ span: 3, d });
+    for (let s = 0; s < N; s++) for (const d of dropsAlong(SPAN)) out.push({ span: s, d: d + 0.16 });
+    for (let d = 2.45; d < OVERHANG - 0.6; d += 2.45) out.push({ span: N, d });
     return out;
   }, []);
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), b: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), v: new THREE.Vector3(), up: V(0, 1, 0), x: V(0, 0, 0), z: V(0, 0, 0), y: V(0, 0, 0) }), []);
-  const lastShadow = useRef(-1e9);
+  const armShadow = useRef<THREE.Mesh>(null);
+  // how far the arm's shadow falls across the canopy, and which way
+  const shadowAt = useMemo(() => {
+    const sun = sunDirection(), len = Math.hypot(sun.x, sun.z), k = (PIPE_Y - CANOPY) / (sun.y / len);
+    return { x: (-sun.x / len) * k, z: (-sun.z / len) * k, y: gC + CANOPY + 0.12 };
+  }, [gC]);
+  const stripGeo = useMemo(() => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), []);
+  const stripMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.2, depthWrite: false }), []);
 
   useEffect(() => refreshShadows(), []);
 
@@ -125,7 +137,7 @@ export function Pivot() {
     });
     // each span from the joint before it to its own tower, its x axis along the pipe, y up
     const frames: THREE.Matrix4[] = [], basis: THREE.Matrix4[] = [], lens: number[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < N; i++) {
       const g = spans.current[i];
       const a = pts[i], b = pts[i + 1];
       tmp.x.subVectors(b, a);
@@ -152,24 +164,24 @@ export function Pivot() {
       topRef.current.position.copy(pts[0]);
       topRef.current.rotation.y = -st.theta[0];
     }
-    const over = basis[2].clone().setPosition(pts[3]);
+    const over = basis[N - 1].clone().setPosition(pts[N]);
     if (overRef.current) {
-      overRef.current.position.copy(pts[3]);
+      overRef.current.position.copy(pts[N]);
       overRef.current.quaternion.setFromRotationMatrix(over);
     }
     // the end gun swings to and fro across the arm's line, in the corners only
-    const on = gunOn(st.theta[2]);
+    const on = gunOn(st.theta[N - 1]);
     const phase = (farmClock.t % GUN_PERIOD) / GUN_PERIOD;
     const swing = (Math.abs(phase * 2 - 1) * 2 - 1) * GUN_SWING;
     if (gunRef.current) gunRef.current.rotation.y = swing;
     if (jetRef.current) jetRef.current.visible = on;
-    pivotUniform.value.set(st.theta[2], on ? 1 : 0);
+    pivotUniform.value.set(st.theta[N - 1], on ? 1 : 0);
 
     // the spray under every plate, turning slowly
     const im = sprays.current;
     if (im) {
       plates.forEach((pl, i) => {
-        tmp.v.set(pl.span < 3 ? (pl.d * lens[pl.span]) / SPAN : pl.d, PLATE_Y - PIPE_Y + 0.08, 0).applyMatrix4(pl.span < 3 ? basis[pl.span] : over);
+        tmp.v.set(pl.span < N ? (pl.d * lens[pl.span]) / SPAN : pl.d, PLATE_Y - PIPE_Y + 0.08, 0).applyMatrix4(pl.span < N ? basis[pl.span] : over);
         tmp.q.setFromAxisAngle(tmp.up, i * 1.7 + farmClock.t * 0.9);
         tmp.m.compose(tmp.v, tmp.q, tmp.s.set(1, 1, 1));
         im.setMatrixAt(i, tmp.m);
@@ -179,32 +191,35 @@ export function Pivot() {
       im.instanceMatrix.needsUpdate = true;
     }
     if (on && gunRef.current && Math.random() < Math.min(delta, 0.1) * 6) {
-      const land = gunRef.current.localToWorld(tmp.v.set(24, -2.4, 0));
+      const land = gunRef.current.localToWorld(tmp.v.set(24 * JET_SCALE, -2.4, 0));
       emitDust(land.x, land.y, land.z, 0, 0.2, 0, 3, 1.5, 4, 2);
     }
-    // the slow arm in the sun's shadow map: redrawn every 15 s
-    if (farmClock.t - lastShadow.current > 15 || farmClock.t < lastShadow.current) {
-      lastShadow.current = farmClock.t;
-      refreshShadows();
+    // the arm's shadow
+    const sh = armShadow.current;
+    if (sh) {
+      sh.position.set(pivot.x + shadowAt.x, shadowAt.y, pivot.z + shadowAt.z);
+      sh.rotation.y = -st.theta[N - 1];
+      sh.scale.set(towerRadii[N - 1] + OVERHANG, 1, 0.9);
     }
   });
 
   const wheelAt = (i: number, k: number) => (
     <group key={k} position={[SPAN, -PIPE_Y + WHEEL_R, k ? 1.55 : -1.55]} rotation-y={Math.PI / 2}>
       <group ref={(g) => void (wheels.current[i * 2 + k] = g)}>
-        <mesh geometry={wheel.tyre} material={fm.rubber} castShadow receiveShadow />
-        <mesh geometry={wheel.rim} material={sm.galv} castShadow receiveShadow />
+        <mesh geometry={wheel.tyre} material={fm.rubber} receiveShadow />
+        <mesh geometry={wheel.rim} material={sm.galv} receiveShadow />
       </group>
     </group>
   );
 
   return (
     <group name="center-pivot">
-      <Merged parts={point} />
+      <Merged parts={point} cast />
+      <mesh ref={armShadow} geometry={stripGeo} material={stripMat} renderOrder={1} />
       <group ref={topRef}>
         <Merged parts={top} />
       </group>
-      {[0, 1, 2].map((i) => (
+      {pivot.spans.map((_, i) => (
         <group key={i} ref={(g) => void (spans.current[i] = g)}>
           <Merged parts={span} />
           {[0, 1].map((k) => wheelAt(i, k))}
@@ -214,7 +229,7 @@ export function Pivot() {
         <Merged parts={over} />
         <group ref={gunRef} position={[OVERHANG, 0.24, 0]}>
           <Merged parts={gun} />
-          <mesh ref={jetRef} geometry={jet} material={mats.jet} />
+          <mesh ref={jetRef} geometry={jet} material={mats.jet} scale={[JET_SCALE, 1, 1]} />
         </group>
         <mesh position={[OVERHANG, 0.6, 0]}>
           <sphereGeometry args={[0.1, 10, 8]} />

@@ -5,7 +5,7 @@ import type { SiteFinish } from "../kit/site";
 import { pivot } from "./layout";
 
 // The center pivot, galvanised like the real ones: a pyramid pivot point with its riser,
-// collector ring and control panel; three 49 m spans, each a slightly arched 168 mm pipe
+// collector ring and control panel; its spans, each a slightly arched 168 mm pipe
 // carried by a bowstring truss of rods and V-jacks, with drops every ~2.5 m (gooseneck,
 // hose, pressure regulator, spray plate just above the maize); each span ending on a drive
 // tower: A-frame legs, base beam, gearmotor, wheel gearboxes and two lugged wheels; then the

@@ -5,6 +5,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 // a local frame (vehicles: x forward, y up, z across, so a vehicle's left side is −z), then
 // gathered per material and merged, so even a detailed machine is a handful of draw calls.
 
+/** A point on the ground plane: (x, z), metres. */
+export type Pt = [number, number];
+
 export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** A side profile (x forward, y up) extruded across the width (z), centred, with a small bevel. */

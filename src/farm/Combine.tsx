@@ -7,7 +7,7 @@ import { emitDust } from "./Dust";
 import { Glare, MachineBeam } from "./Lights";
 import type { GlareSpot } from "../kit/glow";
 import { castMovingShadow, markMoving } from "../kit/movingShadow";
-import { groundPose } from "./pose";
+import { groundPose } from "../kit/pose";
 import { fleetMaterials, heapGeometry, type Finish } from "../kit/livery";
 import { crawlerLugMatrices } from "../kit/running";
 

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { bar, V } from "../kit/geo";
-import { Bars } from "../greenhouse/kit";
+import { Bars } from "../kit/scene";
 import { sunDirection } from "../land/SkyDome";
 import { groundAt } from "../land/terrain";
 import { net } from "./layout";

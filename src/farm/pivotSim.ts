@@ -1,64 +1,30 @@
 import * as THREE from "three";
-import { fieldB, inRect, pivot, towerRadii } from "./layout";
+import { fieldB, inRect, pivot, pivotRadius, towerRadii } from "./layout";
 
-// How the center pivot moves. Only the end tower is set to a speed, by the percent timer: its
-// motor runs for 55% of every minute. Each inner tower has an alignment switch that starts its
-// motor when the tower outside it has got far enough ahead, and stops it once it has caught up,
-// so the line advances in small ripples from the end inwards, never as one rigid bar. All motors
-// drive at the same ground speed. Worked out in quarter-second steps from a checkpoint kept
-// every minute of farm time, so any moment can be looked up.
+// How the center pivot moves: round and round its field, at pivot.revSeconds a turn, much faster
+// than a real one so that you can watch it work. The end tower sets the pace; the inner tower lags
+// it by a slight bow that comes and goes, as a real line ripples on its alignment switches. All of
+// it is worked out from the time alone, so any moment can be looked up.
 
-/** Tower ground speed while its motor runs, m/s (about 2.4 m/min). */
-const V = 0.04;
-const PERIOD = 60, DUTY = 0.55;
-/** Inner tower alignment: start when the next tower leads by this much (m), stop when back within this. */
-const START = 0.12, STOP = 0.02;
-const DT = 0.25;
-/** At farm time 0 the arm points west, toward the farm road. */
+/** At farm time 0 the arm points west. */
 const THETA0 = Math.PI;
+const OMEGA = (Math.PI * 2) / pivot.revSeconds;
 
-export type PivotState = { theta: number[]; on: boolean[]; dist: number[] };
-
-const fresh = (): PivotState => ({ theta: towerRadii.map(() => THETA0), on: towerRadii.map(() => false), dist: towerRadii.map(() => 0) });
-const copy = (s: PivotState): PivotState => ({ theta: [...s.theta], on: [...s.on], dist: [...s.dist] });
-
-function step(s: PivotState, t: number) {
-  const n = towerRadii.length - 1;
-  s.on[n] = ((t % PERIOD) + PERIOD) % PERIOD < PERIOD * DUTY;
-  for (let i = n; i >= 0; i--) {
-    if (i < n) {
-      const lead = (s.theta[i + 1] - s.theta[i]) * towerRadii[i];
-      if (s.on[i] && lead < STOP) s.on[i] = false;
-      else if (!s.on[i] && lead > START) s.on[i] = true;
-    }
-    if (s.on[i]) {
-      s.theta[i] += (V / towerRadii[i]) * DT;
-      s.dist[i] += V * DT;
-    }
-  }
-}
-
-const checkpoints: PivotState[] = [fresh()];
+export type PivotState = { theta: number[]; dist: number[] };
 
 /** The pivot at farm time t. */
 export function pivotAt(time: number): PivotState {
-  const t = Math.max(0, time);
-  const k = Math.floor(t / PERIOD);
-  while (checkpoints.length <= k) {
-    const s = copy(checkpoints[checkpoints.length - 1]);
-    const t0 = (checkpoints.length - 1) * PERIOD;
-    for (let x = t0; x < t0 + PERIOD - 1e-9; x += DT) step(s, x);
-    checkpoints.push(s);
-  }
-  const s = copy(checkpoints[k]);
-  for (let x = k * PERIOD; x < t - 1e-9; x += DT) step(s, x);
-  return s;
+  const t = Math.max(0, time), a = THETA0 + OMEGA * t, n = towerRadii.length - 1;
+  return {
+    theta: towerRadii.map((r, i) => a - (i === n ? 0 : (0.22 + 0.12 * Math.sin(t * 0.9 + i * 2)) / r)),
+    dist: towerRadii.map((r) => r * OMEGA * t),
+  };
 }
 
-/** Whether the end gun is throwing: only where the field reaches beyond the end of the arm (the corners). */
+/** Whether the end gun is throwing: only in the corners of the square round the pivot, where the field reaches beyond the end of the arm. */
 export function gunOn(theta: number) {
-  const r = 172;
-  return inRect(pivot.x + Math.cos(theta) * r, pivot.z + Math.sin(theta) * r, { x0: fieldB.x0 + 4, z0: fieldB.z0 + 4, x1: fieldB.x1 - 4, z1: fieldB.z1 - 4 });
+  const r = pivotRadius + pivot.gunReach * 0.7, half = (fieldB.z1 - fieldB.z0) / 2 - 4;
+  return inRect(pivot.x + Math.cos(theta) * r, pivot.z + Math.sin(theta) * r, { x0: pivot.x - half, z0: pivot.z - half, x1: pivot.x + half, z1: pivot.z + half });
 }
 
 /** Shared by reference with the maize canopy: (arm angle, end gun on). */

@@ -2,12 +2,12 @@ import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { building, hoop, slabM, vcyl, type SP } from "../farm/build";
+import { building, hoop, slabM, vcyl, type SP } from "../kit/build";
 import { bar, box3, Parts, tube, V } from "../kit/geo";
 import { signTexture } from "../kit/signs";
 import { siteMaterials, type SiteFinish } from "../kit/site";
 import { gh } from "./climate";
-import { Bars, hash2, Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "./kit";
+import { Bars, hash2, Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { aisle, bridgeX, gutterY, house, room, rows, spanX } from "./layout";
 
 // The fertigation room, the heart of a soilless house. Under the translucent canopy in front, in

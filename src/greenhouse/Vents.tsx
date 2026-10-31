@@ -4,8 +4,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { bar, box3, plain, tube, V } from "../kit/geo";
 import { siteMaterials } from "../kit/site";
 import { gh } from "./climate";
-import { Bars, filmMaterial, Near, pivoted, rotPatch } from "./kit";
-import { archY, house, spanX, ventT } from "./layout";
+import { filmMaterial } from "./film";
+import { Bars, Near, pivoted, rotPatch } from "../kit/scene";
+import { archY, FINE_DETAIL, house, spanX, ventT } from "./layout";
 
 // The roof vents, the way a film multi-span does them: on every arch's sheltered (east) slope, a
 // row of film-covered frames hinged at the ridge, one to a bay, closing the opening left in the
@@ -162,7 +163,9 @@ export function Vents() {
   const rect = { x0: house.x0, x1: house.x1, z0: house.z0, z1: house.z1 };
   return (
     <group name="gh-vents">
-      <mesh geometry={frame} material={mats.frame} frustumCulled={false} />
+      <Near rect={house} r={FINE_DETAIL}>
+        <mesh geometry={frame} material={mats.frame} frustumCulled={false} />
+      </Near>
       <mesh geometry={film} material={mats.flap} renderOrder={3} frustumCulled={false} />
       <Near rect={rect} r={140}>
         <mesh geometry={net} material={mats.net} renderOrder={2} />

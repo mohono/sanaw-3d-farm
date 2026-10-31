@@ -1,13 +1,12 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { plain } from "../kit/geo";
-import type { SP } from "../farm/build";
-import { sunDirection } from "../land/SkyDome";
+import { plain } from "./geo";
+import type { SP } from "./build";
 
-// Small tools shared by the greenhouse's systems: machine parts that turn in the vertex shader
-// (so forty-six fans cost a few numbers per frame), the film material, instanced steel bars, and
-// a wrapper that only draws close-up detail when the camera has come near.
+// Small tools every zone on the estate shares: machine parts that turn in the vertex shader (so
+// forty-six fans cost a few numbers per frame), instanced steel bars, status lamps, and a wrapper
+// that only draws close-up detail when the camera has come near.
 
 /** The static parts every system adds to: `p` casts shadow, `flat` lies on the ground and only receives it. */
 export type Builders = { p: SP; flat: SP };
@@ -59,31 +58,6 @@ export function rotPatch<T extends THREE.Material>(m: T, axis: "x" | "y" | "z", 
   return m;
 }
 
-/** The film: nearly clear when looked through, milky toward edge-on, glowing where it stands between you and the low sun. */
-export function filmMaterial(a0: number, a1: number) {
-  const m = new THREE.MeshStandardMaterial({ color: "#f2f5ee", roughness: 0.22, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.8 });
-  const sun = sunDirection();
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uFilmSun = { value: sun };
-    sh.uniforms.uFilmA = { value: new THREE.Vector2(a0, a1) };
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uFilmSun;\nuniform vec2 uFilmA;")
-      .replace(
-        "#include <opaque_fragment>",
-        `{
-          vec3 fv = normalize(vViewPosition);
-          float grazing = pow(1.0 - abs(dot(normalize(vNormal), fv)), 3.0);
-          float glow = pow(max(dot(-fv, normalize((viewMatrix * vec4(uFilmSun, 0.0)).xyz)), 0.0), 6.0);
-          diffuseColor.a = clamp(mix(uFilmA.x, uFilmA.y, grazing) + glow * 0.22, 0.0, 1.0);
-          outgoingLight += vec3(1.0, 0.74, 0.46) * glow * 0.55;
-        }
-        #include <opaque_fragment>`,
-      );
-  };
-  m.customProgramCacheKey = () => `gh-film-${a0}-${a1}`;
-  return m;
-}
-
 /** A unit open tube of four sides, along y: the cheapest steel member there is. */
 export const tubeGeo = new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2, 1, 4, 1, true).rotateY(Math.PI / 4);
 
@@ -101,19 +75,55 @@ export function Bars({ list, material, colors, castShadow = false, receiveShadow
   return <instancedMesh ref={ref} args={[tubeGeo, material, list.length]} castShadow={castShadow} receiveShadow={receiveShadow} />;
 }
 
+const FrameInverse = createContext<THREE.Matrix4 | null>(null);
+
+/**
+ * Draws a copy of something built in fixed world coordinates at another place (or mirrored): its
+ * children stay exactly as written, and those that ask where the camera is (useLocalCamera, Near)
+ * are told in their own coordinates, so close-up detail still appears on the copy the camera is at.
+ */
+export function Frame({ matrix, children }: { matrix: THREE.Matrix4; children: ReactNode }) {
+  const inverse = useMemo(() => matrix.clone().invert(), [matrix]);
+  return (
+    <group matrix={matrix} matrixAutoUpdate={false}>
+      <FrameInverse.Provider value={inverse}>{children}</FrameInverse.Provider>
+    </group>
+  );
+}
+
+/** A function giving the camera's position in the enclosing Frame's coordinates (don't keep the result: it is reused). */
+export function useLocalCamera() {
+  const camera = useThree((s) => s.camera);
+  const inverse = useContext(FrameInverse);
+  const v = useMemo(() => new THREE.Vector3(), []);
+  return () => (inverse ? v.copy(camera.position).applyMatrix4(inverse) : camera.position);
+}
+
 /** Draws its children only while the camera is within r of the rectangle (they are built the first time it comes near). */
 export function Near({ rect, r, children }: { rect: Rect; r: number; children: ReactNode }) {
-  const camera = useThree((s) => s.camera);
+  const localCamera = useLocalCamera();
   const [mounted, setMounted] = useState(false);
   const group = useRef<THREE.Group>(null);
   useFrame(() => {
-    const p = camera.position;
+    const p = localCamera();
     const dx = Math.max(rect.x0 - p.x, 0, p.x - rect.x1), dz = Math.max(rect.z0 - p.z, 0, p.z - rect.z1);
     const d = Math.hypot(dx, dz, p.y);
     if (!mounted && d < r) setMounted(true);
     if (group.current) group.current.visible = d < (group.current.visible ? r * 1.12 : r);
   });
   return mounted ? <group ref={group}>{children}</group> : null;
+}
+
+/** The other side of Near: draws its children only while the camera is beyond r of the rectangle. */
+export function Far({ rect, r, children }: { rect: Rect; r: number; children: ReactNode }) {
+  const localCamera = useLocalCamera();
+  const group = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const p = localCamera();
+    const dx = Math.max(rect.x0 - p.x, 0, p.x - rect.x1), dz = Math.max(rect.z0 - p.z, 0, p.z - rect.z1);
+    if (group.current) group.current.visible = Math.hypot(dx, dz, p.y) >= r;
+  });
+  return <group ref={group}>{children}</group>;
 }
 
 export type Lamp = { at: [number, number, number]; color: THREE.ColorRepresentation; on: () => boolean; size?: number };

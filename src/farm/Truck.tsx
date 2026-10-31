@@ -6,7 +6,7 @@ import { emitDust } from "./Dust";
 import { Glare, MachineBeam } from "./Lights";
 import type { GlareSpot } from "../kit/glow";
 import { truckAt } from "./logistics";
-import { groundPose } from "./pose";
+import { groundPose } from "../kit/pose";
 import { farm, streams } from "./state";
 import { buildTruck, tarpGeometry, truck } from "./truckModel";
 import { fleetMaterials } from "../kit/livery";

@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { slabM } from "../farm/build";
+import { slabM } from "../kit/build";
 import { bar, V } from "../kit/geo";
 import { siteMaterials } from "../kit/site";
-import { Bars, filmMaterial, type Builders } from "./kit";
-import { aisle, archY, fanWallSlots, house, pad, partitionX, roofY, spanX, ventT, yard } from "./layout";
+import { filmMaterial } from "./film";
+import { Bars, Near, type Builders } from "../kit/scene";
+import { aisle, archY, fanWallSlots, FINE_DETAIL, house, pad, partitionX, roofY, spanX, ventT, yard } from "./layout";
 
 // The house itself, the way Iranian builders make a commercial multi-span: galvanised steel
 // columns on a 1 m concrete knee wall, gutters carrying gothic arches at 2 m centres (every other
@@ -165,7 +166,7 @@ function wallGeometry() {
 }
 
 /** The solid parts of the shell: knee wall and the concrete of the aisle and yard. */
-export function buildStructure({ p, flat }: Builders) {
+export function buildStructure({ p, flat }: Builders, yardLen = yard.z1 - yard.z0) {
   const t = 0.2, foot = -0.5;
   const { doors } = fanWallSlots();
   // knee wall: side walls whole, back gable lower (the pad opening starts above it), front gable broken by the doors
@@ -181,7 +182,7 @@ export function buildStructure({ p, flat }: Builders) {
   // concrete: the cross aisle inside, the central yard, the strip the fans discharge across
   // (flat on the ground: they only receive shadow, or this low sun streaks them with their own)
   flat.add("concrete", slabM(x0 + t, x1 - t, foot, Y + 0.06, aisle.z0, aisle.z1));
-  flat.add("concrete", slabM(yard.x0, yard.x1, foot, Y + 0.05, yard.z0 + t, yard.z1));
+  if (yardLen > 0) flat.add("concrete", slabM(yard.x0, yard.x1, foot, Y + 0.05, yard.z0 + t, yard.z0 + yardLen));
   flat.add("concrete", slabM(x0 - t, yard.x0, foot, Y + 0.04, z1 + t, z1 + 4));
   flat.add("concrete", slabM(yard.x1, x1 + t, foot, Y + 0.04, z1 + t, z1 + 4));
 }
@@ -206,7 +207,9 @@ export function Structure() {
       <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, Y + 0.03, (z0 + z1) / 2]} material={mats.floor} receiveShadow>
         <planeGeometry args={[x1 - x0, z1 - z0]} />
       </mesh>
-      <Bars list={members} material={sm.galv} castShadow />
+      <Near rect={house} r={FINE_DETAIL}>
+        <Bars list={members} material={sm.galv} castShadow />
+      </Near>
       <mesh geometry={walls} material={mats.poly} renderOrder={2} />
       <mesh geometry={film} material={mats.film} renderOrder={3} />
     </group>

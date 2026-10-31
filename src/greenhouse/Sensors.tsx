@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { box3, plain, tube, V } from "../kit/geo";
 import { faNum } from "../kit/signs";
 import { gh } from "./climate";
-import { Lamps, Near, pivoted, rotPatch, type Lamp } from "./kit";
+import { Lamps, Near, pivoted, rotPatch, type Lamp } from "../kit/scene";
 import { gutterY, house, rows, rowZ, spanX } from "./layout";
 import { ROOM_PANEL } from "./Fertigation";
 

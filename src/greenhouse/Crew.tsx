@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box3, tint, tube, V } from "../kit/geo";
 import { shadowPatch, softDisc } from "../kit/glow";
-import { figureGeometry, HIVIS, NECK, peopleMaterial, type Look, type Pose } from "../kit/people";
+import { figureGeometry, NECK, peopleMaterial, STAFF, type Look, type Pose } from "../kit/people";
 import { gh } from "./climate";
-import { hash2, Near } from "./kit";
+import { hash2, Near } from "../kit/scene";
 import { doorHeight, fanWallSlots, hall, house, rows, rowSpacing, rowZ } from "./layout";
 
 // The people and what they push. In the rows: scissor-lift pipe-rail trolleys riding the heating
@@ -20,12 +20,7 @@ import { doorHeight, fanWallSlots, hall, house, rows, rowSpacing, rowZ } from ".
 const Y = house.y;
 const { doors } = fanWallSlots();
 
-const looks: Record<string, Look> = {
-  picker: { shirt: "#3d4f63", trousers: "#30343a", vest: HIVIS.yellow, skin: "#b98a68", hat: "cap", hatColor: "#2c2f33" },
-  picker2: { shirt: "#e7e3d6", trousers: "#3b3f46", vest: HIVIS.orange, skin: "#a87a58", hat: "cap", hatColor: "#e7e3d6" },
-  driver: { shirt: "#5a4a35", trousers: "#2e3135", vest: HIVIS.orange, skin: "#9c6d4c", hat: "cap", hatColor: "#c9c3b4" },
-  tech: { shirt: "#dcd8cc", trousers: "#30343a", vest: HIVIS.yellow, skin: "#c39474", hat: "hard", hatColor: "#f2f0ea" },
-};
+const looks: Record<string, Look> = STAFF;
 
 /** A person as one geometry (head fixed on the neck), origin on the floor, facing +x. */
 function person(pose: Pose, look: Look) {
@@ -120,7 +115,7 @@ const FOLK: Walker[] = [
   { pose: "down", look: "picker2", at: [-40, -80], to: [-14, -80], f: 0 },
   { pose: "tablet", look: "tech", at: [26, -80], to: [50, -80], f: 0 },
   { pose: "tablet", look: "tech", at: [-6, -66], f: 0.5 },
-  { pose: "point", look: "driver", at: [hall.x1 + 2.4, hall.dockZ + 4], f: -0.2 },
+  { pose: "point", look: "contractor", at: [hall.x1 + 2.4, hall.dockZ + 4], f: -0.2 },
   // on the loading dock
   { pose: "down", look: "picker2", at: [hall.x1 - 3, hall.dockZ - 1], to: [hall.x1 - 3, hall.dockZ + 1.5], f: 0 },
   // at the packing table

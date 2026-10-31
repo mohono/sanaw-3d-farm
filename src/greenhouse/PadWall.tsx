@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { slabM } from "../farm/build";
+import { slabM } from "../kit/build";
 import { box3, tube, V } from "../kit/geo";
 import { rippleNormals } from "../land/Water";
 import { gh, ghTime } from "./climate";
-import { Near, type Builders } from "./kit";
+import { Near, type Builders } from "../kit/scene";
 import { house, pad, partitionX, sump } from "./layout";
 
 // The evaporative pad wall on the back gable: 154 m of 15 cm cross-fluted cellulose, 2.4 m high,

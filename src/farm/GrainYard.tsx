@@ -2,14 +2,13 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { building, hoop, ladder, latticeTower, rail, slabM, vcyl, walkway, type SP } from "./build";
+import { building, hoop, ladder, latticeTower, rail, slabM, vcyl, walkway, type SP } from "../kit/build";
 import { airSeeder, cornHeaderOnTrailer, discHarrow, sprayer } from "./implementsModel";
 import { yardLane, yardPlan } from "./layout";
 import { box3, Parts, plain, tube, V } from "../kit/geo";
 import { fleetMaterials, type Finish } from "../kit/livery";
 import { siteMaterials, type SiteFinish } from "../kit/site";
 import { groundAt } from "../land/terrain";
-import { polePlaces, UtilityPoles } from "../land/PowerLine";
 import { refreshShadows } from "../perf";
 import type { Pt } from "./layout";
 
@@ -19,7 +18,7 @@ import type { Pt } from "./layout";
 // aeration fans running), to the tower dryer (idle until the maize comes in) or to the
 // overhead load-out bin that fills market trucks. Beyond: the workshop, the machinery shed
 // with the spring and summer implements parked, the fuel station, yard lights, and the power
-// line that feeds it all and runs on down the farm road to the pump station.
+// line that feeds it all (see src/estate/Power.tsx).
 
 const { bins, binR, binEave, leg, dryer, loadout, scaleHouse, fuel, workshop, shed, headerTrailer } = yardPlan;
 const ROOF_RISE = binR * Math.tan(THREE.MathUtils.degToRad(30)) - 0.4;
@@ -277,13 +276,7 @@ function yardLights(p: SP) {
   }
 }
 
-/** The power: from the greenhouse's transformer pole up the main road and along the yard's south side. */
-export const supply: Pt[] = [
-  [65, -40],
-  [90.5, -47],
-  [90.5, -143],
-  [330, -143],
-];
+// (The yard's power comes along its south side on the estate's network: see src/estate/Power.tsx.)
 
 /**
  * Getting the grain back out: each bin's unload auger runs from its centre sump out through the
@@ -411,13 +404,6 @@ function buildStatic() {
   return { site: p.build(), fleet: f.build() };
 }
 
-/** Which pole on the supply line carries the yard's transformer (the one nearest the leg). */
-const yardTx = (() => {
-  const places = polePlaces(supply);
-  let best = 0;
-  places.forEach((q, i) => Math.hypot(q.p.x - leg.x, q.p.z - (-143)) < Math.hypot(places[best].p.x - leg.x, places[best].p.z + 143) && (best = i));
-  return best;
-})();
 
 export function GrainYard() {
   const { site, fleet } = useMemo(buildStatic, []);
@@ -444,7 +430,6 @@ export function GrainYard() {
       {fanSpots.map((f, i) => (
         <mesh key={i} ref={(m) => void (fans.current[i] = m)} geometry={fan} material={sm.galvDark} position={f.p} rotation={[0, -Math.atan2(f.d.z, f.d.x) + Math.PI / 2, 0, "YXZ"]} />
       ))}
-      <UtilityPoles line={supply} transformers={[yardTx]} skipFirst />
     </group>
   );
 }
