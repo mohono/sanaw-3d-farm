@@ -27,7 +27,8 @@ export const yard: Rect = { x0: -149, x1: -98, z0: -76, z1: -30 };
 /** The wide alley in place of a row. */
 export const spine = { x0: SPINE * ROW_GAP - 2, x1: SPINE * ROW_GAP + 2 };
 
-export type RowRun = { x: number; z0: number; z1: number; block: Block };
+/** k: the row's index, x = k × ROW_GAP; zone: which valve waters it. */
+export type RowRun = { k: number; x: number; z0: number; z1: number; block: Block; zone: number };
 
 /** Every continuous stretch of trees. */
 export const runs: RowRun[] = (() => {
@@ -36,10 +37,10 @@ export const runs: RowRun[] = (() => {
     if (k === SPINE) continue;
     const x = k * ROW_GAP;
     const net = k < SPINE;
-    out.push({ x, z0: headland.back, z1: crossAlley.z0, block: net ? "net" : "main" });
-    if (net) out.push({ x, z0: crossAlley.z1, z1: headland.front, block: "net" });
-    else if (k <= GOLAB_END) out.push({ x, z0: crossAlley.z1, z1: headland.front, block: "golab" });
-    else out.push({ x, z0: crossAlley.z1, z1: yard.z0 - 4, block: "front" });
+    out.push({ k, x, z0: headland.back, z1: crossAlley.z0, block: net ? "net" : "main", zone: net ? 0 : 2 });
+    if (net) out.push({ k, x, z0: crossAlley.z1, z1: headland.front, block: "net", zone: 1 });
+    else if (k <= GOLAB_END) out.push({ k, x, z0: crossAlley.z1, z1: headland.front, block: "golab", zone: 3 });
+    else out.push({ k, x, z0: crossAlley.z1, z1: yard.z0 - 4, block: "front", zone: 3 });
   }
   return out;
 })();
@@ -54,3 +55,34 @@ export const grassStrips: Rect[] = [
   { x0: K1 * ROW_GAP + 1.75, x1: lot.x1, z0: lot.z0, z1: lot.z1 },
   { x0: -151.5, x1: lot.x1, z0: yard.z0 - 4, z1: lot.z1 },
 ];
+
+/** Where the alley beside row k runs (between rows k and k + 1). */
+export const alleyX = (k: number) => (k + 0.5) * ROW_GAP;
+
+/** The Golab rows already picked, the current ones still carrying fruit. */
+export const PICKED_TO = -49;
+
+/** The anti-hail net over the west block: ridges over every second row, valleys between. */
+export const net = { x0: -259, x1: -183, z0: -188, z1: -36, ridge: 4.9, valley: 4.1, firstRidge: -255.5, step: 7 };
+
+/** One frost fan where the alleys cross, standing by in July. */
+export const frostFan = { x: -182, z: -108, h: 10.6, r: 2.9 };
+
+// ── the yard ────────────────────────────────────────────────────────────────────────────────
+export const shed = { x0: -149, x1: -121, z0: -76, z1: -66, eave: 4.5, rise: 1.2 };
+export const grading = { x0: -149, x1: -133, z0: -62, z1: -49, eave: 4.6, rise: 0.9 };
+export const coldRoom = { x0: -149, x1: -133, z0: -48, z1: -36, eave: 5, doorZ: -42, doorW: 3.4, doorH: 3.6 };
+export const chemStore = { x0: -104, x1: -98.6, z0: -41, z1: -34, eave: 3 };
+export const mixPad = { x0: -119, x1: -106, z0: -42, z1: -32 };
+export const binStack = { x0: -113, x1: -100, z0: -58, z1: -46 };
+/** Well, tank, filters and fertigation behind the bin stacks. */
+export const head = { x0: -115, x1: -98.4, z0: -76, z1: -60, well: { x: -111.5, z: -72.5 }, tank: { x: -102.2, z: -71.5, r: 3.1, h: 3.8 } };
+/** Valve boxes, one per zone, on the main along the cross alley. */
+export const valves = [
+  { x: -222, z: -104.9, zone: 0 },
+  { x: -216, z: -104.9, zone: 1 },
+  { x: -140, z: -104.9, zone: 2 },
+  { x: -146, z: -104.9, zone: 3 },
+];
+/** Bin size: within the range sold for apples (100–120 × 120 × 74 cm). */
+export const BIN = { w: 1.2, d: 1.2, h: 0.74 };

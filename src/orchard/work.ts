@@ -1,0 +1,362 @@
+import * as THREE from "three";
+import { farmClock } from "../farm/clock";
+import { Path, Schedule } from "../farm/path";
+import { alleyX, BIN, coldRoom, grading, mixPad } from "./layout";
+import { rng } from "../land/Wheat";
+
+/** Stable random numbers for what's built once. */
+export const wr = rng(99);
+
+// The orchard's working day, every part of it a function of the farm clock, so any moment can be
+// sought and always shows the same thing. Irrigation: four valve zones in shifts. Spraying: a narrow
+// tractor with a trailed air-blast sprayer fills at the mix pad, works every second alley of the open
+// block, comes back to fill, then works the alleys it skipped. Mowing: a second tractor in the
+// next alleys. Harvest: a tractor and bin trailer between the Golab rows' ends and the yard, with
+// the forklift swapping bins at the yard end. Summer tying: a platform creeping along an alley.
+
+const TAU = Math.PI * 2;
+const NORTH = -Math.PI / 2, SOUTH = Math.PI / 2, WEST = Math.PI, EAST = 0;
+
+// ── shifts ──────────────────────────────────────────────────────────────────────────────────
+export const SHIFT = 45, REST = 15;
+
+/** Emitters for the puffs: sprayer, mower, filter backflush, unused. */
+export const EMIT = { spray: 0, mow: 1, flush: 2 } as const;
+
+export const orch = {
+  t: 0,
+  /** the zone being watered, -1 between shifts */
+  zone: -1,
+  /** how wet each zone's strip looks, 0–1 */
+  wet: [0, 0, 0, 0],
+  /** puffs: strength of each emitter */
+  gate: [0, 0, 0, 0],
+  /** spinning parts, radians: 0 pumps and mixers, 1 condenser fans, 2 grading rollers */
+  spin: [0, 0, 0],
+  pumpOn: false,
+  dosing: false,
+  flushing: false,
+  /** cold-room door, 0 shut to 1 open */
+  door: 0,
+  /** metres the grading belt has run */
+  belt: 0,
+};
+
+export const emitPos = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+export const emitFwd = [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(1, 0, 0, 0)];
+
+// ── routes ──────────────────────────────────────────────────────────────────────────────────
+export type Track = { path: Path; sched: Schedule; T: number; passes: [number, number][] };
+
+/** Serpentine up and down alleys `xs` of the block between z −186.5 and −111.5. Returns where each pass is along the path. */
+function serpentine(p: Path, xs: number[], north: boolean, turn: number) {
+  const passes: [number, number][] = [];
+  const back = -186.5, front = -111.5;
+  xs.forEach((x, i) => {
+    const goingN = north === (i % 2 === 0);
+    const a = p.length;
+    p.line(x, goingN ? back : front);
+    passes.push([a, p.length]);
+    const nx = xs[i + 1];
+    if (nx !== undefined) p.to(nx, goingN ? back : front, goingN ? SOUTH : NORTH, turn);
+  });
+  return passes;
+}
+
+const PAD = { x: (mixPad.x0 + mixPad.x1) / 2, z: -37 };
+
+function sprayerTrack(): Track {
+  const p = new Path({ x: PAD.x, z: PAD.z, h: EAST });
+  const sched = new Schedule(0, 0);
+  const passes: [number, number][] = [];
+  const road = 3, work = 1.7;
+  const load = (xs: number[]) => {
+    sched.wait(32); // filling at the pad
+    // out: the lane behind the shed, along the back of the yard, up the lot's east margin
+    p.to(-118, -46, NORTH, 3).line(-118, -73).to(-113, -78, EAST, 3).line(-103, -78).to(-98.7, -83, NORTH, 3).line(-98.7, -103).to(xs[0], -111.5, NORTH, 3);
+    sched.drive(p.length, 0, road, work);
+    const ps = serpentine(p, xs, true, 3.5);
+    for (const [a, b] of ps) {
+      sched.ramp(a, work, work);
+      sched.ramp(b, work, work);
+    }
+    passes.push(...ps);
+    // home: along the cross alley, down the margin, back through the lane to the pad
+    p.to(xs[xs.length - 1] + 5, -108, EAST, 3).line(-103, -108).to(-98.7, -103, SOUTH, 3).line(-98.7, -83).to(-103, -78, WEST, 3).line(-113, -78).to(-118, -73, SOUTH, 3).line(-118, -44).to(PAD.x, PAD.z, EAST, 3.2);
+    sched.drive(p.length, work, road, 0);
+  };
+  load([-103.25, -110.25, -117.25, -124.25, -131.25, -138.25]);
+  load([-106.75, -113.75, -120.75, -127.75, -134.75, -141.75]);
+  sched.wait(0.01);
+  return { path: p, sched, T: sched.t, passes };
+}
+
+function mowerTrack(): Track {
+  const xs = [-176.75, -169.75, -162.75, -155.75, -148.75];
+  const back = [-145.25, -152.25, -159.25, -166.25, -173.25];
+  const p = new Path({ x: xs[0], z: -111.5, h: NORTH });
+  const a = serpentine(p, xs, true, 3.5);
+  p.to(back[0], -186.5, SOUTH, 2.8);
+  const b = serpentine(p, back, false, 3.5);
+  p.to(xs[0], -111.5, NORTH, 2.8);
+  const sched = new Schedule(0, 0);
+  const v = 2;
+  sched.ramp(p.length, v, v);
+  sched.wait(0.01);
+  return { path: p, sched, T: sched.t, passes: [...a, ...b] };
+}
+
+export const sprayer = sprayerTrack();
+export const mower = mowerTrack();
+
+/** Length from tractor axle to trailer axle. */
+export const TRAILER_L = { spray: 3.3, bins: 3.5 };
+
+/** Where along `track.path` a tractor is at time t, with how far it has rolled. */
+export function trackAt(tr: Track, t: number) {
+  const tc = ((t % tr.T) + tr.T) % tr.T;
+  const { s, v } = tr.sched.at(tc);
+  return { s, v, working: tr.passes.some(([a, b]) => s > a + 1 && s < b - 1) };
+}
+
+/** The path as a loop: distance s wraps round. */
+export function loopAt(p: Path, s: number) {
+  const L = p.length;
+  return p.at(((s % L) + L) % L);
+}
+
+// ── the harvest ─────────────────────────────────────────────────────────────────────────────
+/** Filling at the Golab rows' ends, where the alleys open on the front headland. */
+export const fieldBins = [
+  { x: alleyX(-45), z: -36 },
+  { x: alleyX(-46), z: -36 },
+];
+/** The bin trailer's two deck places, along its length from its axle. */
+export const DECK_X = [-0.72, 0.72];
+export const DECK_Y = 0.72;
+/** The tractor's stop on the yard apron. */
+const APRON = { x: -124, z: -52 };
+/** Where the forklift tips and collects. */
+export const tipper = { x: grading.x1 - 0.2, z: grading.z0 + 7 };
+export const stackPick = { x: -113.6, z: -50 };
+export const gradedOut = { x: grading.x1 + 1.2, z: grading.z1 - 2.4 };
+export const coldDoor = { x: coldRoom.x1 + 0.2, z: coldRoom.doorZ };
+/** Empties for the forklift to take (it reaches in from the west side of the stacks). */
+
+function binTrack() {
+  const p = new Path({ x: APRON.x, z: APRON.z, h: NORTH });
+  p.line(APRON.x, -58).to(-118, -55, SOUTH, 3).line(-118, -40).to(-124, -33, WEST, 3.2).line(-127, -33);
+  const lineS = p.length;
+  const sAtX = (x: number) => lineS + (-127 - x);
+  // heading west: the deck's rear place (toward +x) lines up first with the nearer bin
+  const L = TRAILER_L.bins;
+  const stop0 = sAtX(fieldBins[0].x - DECK_X[1] - L);
+  const stop1 = sAtX(fieldBins[1].x - DECK_X[0] - L);
+  p.line(-168, -33).to(-164, -30.6, EAST, 2.6).line(-127, -30.6).to(APRON.x, -36, NORTH, 3).line(APRON.x, APRON.z);
+  const s = new Schedule(0, 0);
+  const YARD_WAIT = 92, SWAP = 13;
+  const road = 2.6;
+  s.wait(YARD_WAIT);
+  s.drive(stop0, 0, road, 0);
+  const swap0 = s.t;
+  s.wait(SWAP);
+  s.drive(stop1, 0, 1, 0);
+  const swap1 = s.t;
+  s.wait(SWAP);
+  s.drive(p.length, 0, road, 0);
+  const arrive = s.t;
+  // a little while for the field bins to fill: the whole round is one bin's filling time
+  s.wait(30);
+  return { path: p, sched: s, T: s.t, swap: [swap0, swap1], SWAP, arrive, YARD_WAIT };
+}
+
+export const binRound = binTrack();
+
+/** arm: it is being swung by the trailer's side-loader. */
+export type BinDraw = { x: number; y: number; z: number; yaw: number; fill: number; arm?: boolean };
+
+const smooth = (a: number, b: number, x: number) => {
+  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+
+/** The forklift's round at the yard end, relative to the start of the bin round: [time, x, z, heading, fork height, carrying]. */
+type ForkKey = [number, number, number, number, number, -1 | 0 | 1];
+const APRON_DECK = (i: number): [number, number] => {
+  // the trailer stands behind the tractor, nose north; a bin's place in world coordinates
+  const az = APRON.z + TRAILER_L.bins - DECK_X[i];
+  return [APRON.x, az];
+};
+/** From the forklift's drive axle to the middle of what it carries. */
+export const FORK_REACH = 1.15;
+export const forkKeys: ForkKey[] = (() => {
+  const k: ForkKey[] = [];
+  const deck0 = APRON_DECK(0), deck1 = APRON_DECK(1);
+  // approaches deck from the west, nose east, forks reaching the bin
+  const at = (x: number, z: number, h: number) => [x - Math.cos(h) * FORK_REACH, z - Math.sin(h) * FORK_REACH] as const;
+  const [ax0, az0] = at(deck0[0], deck0[1], EAST);
+  const [ax1, az1] = at(deck1[0], deck1[1], EAST);
+  const [tx, tz] = at(tipper.x + 1.3, tipper.z, WEST);
+  const [sx, sz] = at(stackPick.x, stackPick.z, EAST);
+  const add = (dt: number, x: number, z: number, h: number, y: number, c: -1 | 0 | 1) => k.push([(k.length ? k[k.length - 1][0] : 0) + dt, x, z, h, y, c]);
+  const tripBins = (ax: number, az: number) => {
+    add(6, ax, az, EAST, DECK_Y - 0.05, -1); // up to the deck
+    add(2.5, ax, az, EAST, DECK_Y + 0.15, 1); // lift the full bin
+    add(2.5, ax - 2, az, EAST, 0.4, 1); // reverse out
+    add(7, tx, tz, WEST, 0.95, 1); // to the tipper
+    add(2.5, tx, tz, WEST, 0.75, -1); // set down
+    add(2, tx + 2, tz, WEST, 0.4, -1); // reverse
+    add(7, sx, sz, EAST, 0.8, -1); // to the empties
+    add(2.5, sx, sz, EAST, 1, 0); // take one
+    add(2, sx - 2, sz, EAST, 0.5, 0); // reverse
+    add(6, ax, az, EAST, DECK_Y + 0.15, 0); // to the deck
+    add(2.5, ax, az, EAST, DECK_Y - 0.05, -1); // set down
+    add(2, ax - 2, az, EAST, 0.4, -1); // reverse
+  };
+  add(0, -132, -44, EAST, 0.3, -1);
+  tripBins(ax0, az0);
+  tripBins(ax1, az1);
+  return k;
+})();
+export const FORK_END = forkKeys[forkKeys.length - 1][0];
+/** Graded fruit from the end of the line into the cold room, for the rest of the round. */
+const [gx, gz] = [gradedOut.x + FORK_REACH, gradedOut.z];
+const [dx, dz] = [coldDoor.x + FORK_REACH + 2.5, coldDoor.z];
+const COLD: [number, number, number, number, number, -1 | 2][] = [
+  [0, -132, -44, EAST, 0.3, -1],
+  [6, gx, gz, WEST, 0.12, -1],
+  [8.5, gx, gz, WEST, 0.5, 2],
+  [10.5, gx + 1.6, gz, WEST, 0.3, 2],
+  [18, dx, dz, WEST, 0.4, 2],
+  [24, coldDoor.x + FORK_REACH - 2.2, dz, WEST, 0.4, 2], // into the room
+  [27, coldDoor.x + FORK_REACH - 2.2, dz, WEST, 0.2, -1],
+  [33, dx, dz, WEST, 0.3, -1],
+  [39, -132, -44, EAST, 0.3, -1],
+];
+const COLD_T = 39;
+
+export type ForkPose = { x: number; z: number; h: number; lift: number; carry: -1 | 0 | 1 | 2; v: number };
+const forkOut: ForkPose = { x: 0, z: 0, h: 0, lift: 0, carry: -1, v: 0 };
+
+function angleLerp(a: number, b: number, k: number) {
+  let d = (b - a) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return a + d * k;
+}
+
+function follow(keys: readonly (readonly number[])[], t: number, out: ForkPose) {
+  let i = 0;
+  while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+  const a = keys[i], b = keys[i + 1];
+  const k = smooth(a[0], b[0], t);
+  out.x = a[1] + (b[1] - a[1]) * k;
+  out.z = a[2] + (b[2] - a[2]) * k;
+  out.h = angleLerp(a[3], b[3], k);
+  out.lift = a[4] + (b[4] - a[4]) * k;
+  out.carry = a[5] as ForkPose["carry"];
+  // what the forks hold while moving is decided by the key it is heading for
+  out.carry = (b[5] === a[5] ? a[5] : t > (a[0] + b[0]) / 2 ? b[5] : a[5]) as ForkPose["carry"];
+  out.v = Math.hypot(b[1] - a[1], b[2] - a[2]) / Math.max(0.1, b[0] - a[0]);
+}
+
+/** Where the forklift is. The bin round starts with the trailer waiting on the apron with two full bins. */
+export function forkAt(t: number) {
+  const tc = ((t % binRound.T) + binRound.T) % binRound.T;
+  if (tc < FORK_END) follow(forkKeys, tc, forkOut);
+  else {
+    const r = (tc - FORK_END) % COLD_T;
+    follow(COLD, r, forkOut);
+  }
+  return forkOut;
+}
+
+/** Times, within the round, of when each bin leaves the deck in the yard and when its empty replaces it. */
+const forkTimes = (() => {
+  const on: [number, number][] = [];
+  // tripBins has 12 keys; what the forks hold changes half way through the lift and the set-down
+  const mid = (i: number) => (forkKeys[i][0] + forkKeys[i + 1][0]) / 2;
+  for (const i of [0, 1]) on.push([mid(1 + i * 12), mid(1 + i * 12 + 9)]);
+  return on;
+})();
+
+/** Every bin that isn't parked in a stack this moment: on the deck, on the forks, at the rows' ends, at the tipper. */
+export function binsAt(t: number, deck: { x: number; z: number; fx: number; fz: number }, fork: ForkPose, out: BinDraw[]) {
+  out.length = 0;
+  const R = binRound, tc = ((t % R.T) + R.T) % R.T;
+  const deckYaw = Math.atan2(-deck.fz, deck.fx);
+  for (const i of [0, 1]) {
+    const ts = R.swap[i], dur = R.SWAP;
+    const sp = fieldBins[i];
+    const dx0 = deck.x + deck.fx * DECK_X[i], dz0 = deck.z + deck.fz * DECK_X[i];
+    const arc = (k: number, a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, lift: number, fill: number) => {
+      const e = smooth(0, 1, k);
+      out.push({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e + Math.sin(e * Math.PI) * lift, z: a.z + (b.z - a.z) * e, yaw: deckYaw, fill, arm: true });
+    };
+    // on the deck: full from the swap until the forklift lifts it, then gone, then empty until the next swap
+    const [lifted, placed] = forkTimes[i];
+    const before = tc < ts, during = tc >= ts && tc < ts + dur;
+    const deckPt = { x: dx0, y: DECK_Y, z: dz0 }, spotPt = { x: sp.x, y: 0, z: sp.z };
+    if (during) {
+      const k = (tc - ts) / dur;
+      arc(k, deckPt, spotPt, 1.5, 0); // the empty out, high
+      arc(k, spotPt, deckPt, 0.35, 1); // the full one in, low
+    } else if (before) {
+      if (tc < lifted) out.push({ ...deckPt, yaw: deckYaw, fill: 1 });
+      else if (tc >= placed) out.push({ ...deckPt, yaw: deckYaw, fill: 0 });
+    } else out.push({ ...deckPt, yaw: deckYaw, fill: 1 });
+    // the bin at the row's end: empty when set down, filling for the whole round, until it's taken
+    if (!during) {
+      const f = ((tc - (ts + dur) + R.T) % R.T) / (R.T - dur);
+      out.push({ x: sp.x, y: 0, z: sp.z, yaw: 0, fill: f });
+    }
+    // at the tipper, emptying, once the forklift has set it down
+    const down = (forkKeys[1 + i * 12 + 3][0] + forkKeys[1 + i * 12 + 4][0]) / 2;
+    if (tc >= down && tc < down + 34) out.push({ x: tipper.x + 1.3, y: 0.08, z: tipper.z, yaw: 0, fill: 1 - (tc - down) / 34 });
+  }
+  // on the forks
+  if (fork.carry >= 0) {
+    const reach = FORK_REACH;
+    out.push({ x: fork.x + Math.cos(fork.h) * reach, y: fork.lift, z: fork.z + Math.sin(fork.h) * reach, yaw: -fork.h, fill: fork.carry === 0 ? 0 : 1 });
+  }
+  return out;
+}
+
+// ── the summer crew ─────────────────────────────────────────────────────────────────────────
+export const platformLine = { x: alleyX(-38), z0: -101.5, z1: -82.5, speed: 0.1 };
+export function platformAt(t: number) {
+  const L = platformLine.z1 - platformLine.z0;
+  const d = (t * platformLine.speed) % (2 * L);
+  const u = d < L ? d : 2 * L - d;
+  return { x: platformLine.x, z: platformLine.z0 + u, moved: t * platformLine.speed };
+}
+
+// ── the clock ───────────────────────────────────────────────────────────────────────────────
+export function tickOrchard(delta: number) {
+  const dt = Math.min(delta, 0.1) * farmClock.rate * (farmClock.paused ? 0 : 1);
+  const t = farmClock.t;
+  orch.t = t;
+  const P = 4 * SHIFT + REST;
+  const c = ((t % P) + P) % P;
+  const zone = c < 4 * SHIFT ? Math.floor(c / SHIFT) : -1;
+  orch.zone = zone;
+  const into = c < 4 * SHIFT ? c % SHIFT : 0;
+  orch.pumpOn = zone >= 0;
+  orch.dosing = zone >= 0 && into > 6 && into < SHIFT - 8; // nutrients go in the middle of the shift, plain water flushes the line
+  orch.flushing = c >= 4 * SHIFT && c < 4 * SHIFT + 10;
+  for (let i = 0; i < 4; i++) orch.wet[i] += ((zone === i ? 1 : 0.18) - orch.wet[i]) * Math.min(1, dt * (zone === i ? 0.22 : 0.012));
+  orch.gate[EMIT.flush] += ((orch.flushing ? 1 : 0) - orch.gate[EMIT.flush]) * Math.min(1, dt * 2);
+  orch.spin[0] += dt * (orch.pumpOn ? 22 : 0);
+  orch.spin[1] += dt * 14;
+  orch.spin[2] += dt * 5;
+  orch.belt += dt * 0.32;
+  // the cold-room door opens while the forklift is at it
+  const f = forkAt(t);
+  const near = f.x < coldDoor.x + 8 && Math.abs(f.z - coldDoor.z) < 3 ? 1 : 0;
+  orch.door += (near - orch.door) * Math.min(1, dt * 1.5);
+}
+
+/** How far the machine's own shadow should show: rows shade whatever is in an alley. */
+export const inOpen = (x: number, z: number) => !(z < -38 && z > -186 && !(z > -112 && z < -104) && x < -101 && !(z > -80 && x > -151.5));
+
+export const BIN_H = BIN.h;

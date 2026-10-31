@@ -148,6 +148,9 @@ function Patch({ kind }: { kind: Kind }) {
           float d = distance(wp, uCam.xz);
           float fade = 1.0 - smoothstep(uRadius * 0.55, uRadius * 0.95, d);
           keep *= inside * step(hash(cell + 3.0), fade * 1.6);
+          ${kind === "grass" ? `// the orchard's tree strips are kept bare, its alleys mown short
+          float orchardRow = abs(type - ${ground.orchard.toFixed(1)}) < 0.5 ? 1.0 : 0.0;
+          keep *= 1.0 - orchardRow * (1.0 - step(0.72, abs(fract(wp.x / 3.5 + 0.5) - 0.5) * 3.5));` : ""}
           float stubble = abs(type - ${ground.stubble.toFixed(1)}) < 0.5 ? 1.0 : 0.0;
           // Field A follows the live harvest: standing wheat where uncut, stubble where the combine has been
           float cut = abs(type - ${ground.wheat.toFixed(1)}) < 0.5 ? harvestCutAt(wp) : 0.0;
@@ -159,6 +162,7 @@ function Patch({ kind }: { kind: Kind }) {
                 : "keep *= step(0.6, rutDist(wp)) * step(5.5, length(wp - PV_C));"
           }
           float height = ${kind === "wheat" ? "0.9 + hash(cell + 5.0) * 0.25" : kind === "maize" ? "2.1 + hash(cell + 5.0) * 0.45" : "mix(0.28 + hash(cell + 5.0) * 0.4, 0.12 + hash(cell + 5.0) * 0.06, stubble)"};
+          ${kind === "grass" ? "height *= 1.0 - orchardRow * 0.55;" : ""}
           // the weather station's plot is kept mown short
           if (abs(wp.x - ${weatherPlot.x.toFixed(1)}) < ${(weatherPlot.size / 2 + 0.5).toFixed(1)} && abs(wp.y - ${weatherPlot.z.toFixed(1)}) < ${(weatherPlot.size / 2 + 0.5).toFixed(1)}) height *= 0.22;
           float wide = ${kind === "maize" ? "1.3" : "1.0"};

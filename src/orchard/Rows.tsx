@@ -94,28 +94,38 @@ function hedgeTexture() {
   return t;
 }
 
+/** Where the close-up trees stand in for the hedges: (x, z, radius), radius 0 when there are none. */
+export const hedgeHole = { value: new THREE.Vector3(0, 0, 0) };
+
+/** Kaolin on the open main blocks (a sunburn protectant): a pale film over the leaves. Not on fruit about to be picked. */
+export const KAOLIN: Record<Block, number> = { main: 1, front: 1, net: 0, golab: 0 };
+export const KAOLIN_GLSL = /* glsl */ `vec3 orKaolin(vec3 c, float k) { return mix(c, vec3(0.42, 0.47, 0.42) * (0.5 + 2.4 * dot(c, vec3(0.33))), k * 0.2); }`;
+
 const BLOCK_TINT: Record<Block, [number, number, number]> = {
   main: [1, 1, 1],
   front: [1.02, 1, 0.96],
   net: [0.94, 1, 0.98],
-  golab: [1.12, 1.05, 0.82],
+  golab: [1.04, 1.02, 0.86],
 };
 
 /** Every row as two leaning sides, each segment a little different in height and width. */
 function hedgeGeometry() {
   const r = rng(58);
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], dust: number[] = [];
   const SEG = 2.5, LOW = 0.66, TOP = 0.34;
   const CROSS = 7.5;
+  let kaolin = 0;
   const vert = (x: number, y: number, z: number, nx: number, u: number, v: number, c: number[], k: number) => {
     pos.push(x, y, z);
     nor.push(nx, 0.88, 0);
     uv.push(u, v);
     col.push(c[0] * k, c[1] * k, c[2] * k);
+    dust.push(kaolin);
   };
   for (const run of runs) {
     const len = run.z1 - run.z0, n = Math.max(1, Math.round(len / SEG));
     const tint = BLOCK_TINT[run.block];
+    kaolin = KAOLIN[run.block];
     const off = r();
     const tops: number[] = [], widths: number[] = [], lean: number[] = [];
     for (let i = 0; i <= n; i++) {
@@ -162,6 +172,7 @@ function hedgeGeometry() {
   g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute("aDust", new THREE.Float32BufferAttribute(dust, 1));
   return g;
 }
 
@@ -170,16 +181,22 @@ function hedgeMaterial() {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = wind.uniforms.uTime;
     sh.uniforms.uOrSun = { value: sunDirection() };
+    sh.uniforms.uOrHole = hedgeHole;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>\nuniform float uTime;\nvarying float vOrH;\n${windGLSL}`)
+      .replace("#include <common>", `#include <common>\nuniform float uTime;\nattribute float aDust;\nvarying float vOrH;\nvarying float vOrDust;\nvarying vec2 vOrXZ;\n${windGLSL}`)
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
         vOrH = uv.y;
+        vOrDust = aDust;
+        vOrXZ = position.xz;
         transformed.x += gustAt(position.xz, uTime) * uv.y * uv.y * 0.07;`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uOrSun;\nvarying float vOrH;")
+      .replace("#include <common>", `#include <common>\nuniform vec3 uOrSun;\nuniform vec3 uOrHole;\nvarying float vOrH;\nvarying float vOrDust;\nvarying vec2 vOrXZ;\n${KAOLIN_GLSL}`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+      if (uOrHole.z > 0.0 && distance(vOrXZ, uOrHole.xy) < uOrHole.z) discard;
+      diffuseColor.rgb = orKaolin(diffuseColor.rgb, vOrDust);`)
       // lit the same from both sides, as with all thin leaves
       .replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;", "float faceDirection = 1.0;"))
       // a leaf canopy has no mirror-like sheen: without this, sun behind the row whitens whole faces at a shallow angle
