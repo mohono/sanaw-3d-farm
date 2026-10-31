@@ -11,11 +11,12 @@ import { BIN, binStack, chemStore, coldRoom, grading, mixPad, shed, yard } from 
 import { orch, stackPick } from "./work";
 import { groundAt } from "../land/terrain";
 
-// The service yard. Along the back, the machinery shed, open on its long side, with the implements
-// not in use. On the west, the grading line under its roof, and beside it the insulated cold room
-// sized for this block's crop (Golab keeps poorly, so it comes straight in), its condenser on the roof. On the east, the
-// empty bins, stacked, the locked chemical store in its bund, and the concrete mix pad where the
-// sprayer fills. Everything stands on a yard graded flat, so one floor height serves.
+// The buildings, in one row along the cross road, across the whole lot, west to east. The machinery
+// shed, open on its long south side, with the implements not in use. The insulated cold room, sized
+// for this block's crop (Golab keeps poorly, so it comes straight in), its condenser on the roof and
+// its door facing the grading line's end. The grading line under its roof. The empty bins, stacked.
+// The locked chemical store in its bund, and the concrete mix pad where the sprayer fills. Everything
+// stands on a yard graded flat, so one floor height serves.
 
 const G = () => groundAt((yard.x0 + yard.x1) / 2, (yard.z0 + yard.z1) / 2);
 const gy = G();
@@ -43,7 +44,7 @@ function shedBuild(p: SP, flat: SP) {
 function gradingBuild(p: SP, flat: SP) {
   const { x0, x1, z0, z1, eave, rise } = grading;
   const zm = (z0 + z1) / 2;
-  flat.add("concrete", slabM(x0 - 0.3, x1 + 4, gy - 0.3, gy + 0.08, z0 - 0.3, z1 + 0.3));
+  flat.add("concrete", slabM(x0 - 0.3, x1 + 0.3, gy - 0.3, gy + 0.08, z0 - 0.3, z1 + 0.3));
   // a roof on posts, open all round for the air (building's walls would close it, so roof only)
   for (const x of [x0, x0 + (x1 - x0) / 2, x1])
     for (const z of [z0, z1]) p.add("frame", vcyl(x, z, gy, gy + eave, 0.09, 8));
@@ -69,7 +70,7 @@ function gradingBuild(p: SP, flat: SP) {
 
 function coldBuild(p: SP, flat: SP) {
   const { x0, x1, z0, z1, eave, doorZ, doorW, doorH } = coldRoom;
-  flat.add("concrete", slabM(x0 - 0.3, x1 + 5, gy - 0.3, gy + 0.08, z0 - 0.3, z1 + 0.8));
+  flat.add("concrete", slabM(x0 - 0.3, x1 + 6.2, gy - 0.3, gy + 0.08, z0 - 0.3, z1 + 0.8));
   // insulated panel walls, the door frame cut from the east wall
   p.add("white", slabM(x0, x1, gy, gy + eave, z0, z0 + 0.15), slabM(x0, x1, gy, gy + eave, z1 - 0.15, z1), slabM(x0, x0 + 0.15, gy, gy + eave, z0, z1));
   p.add("white", slabM(x1 - 0.15, x1, gy, gy + eave, z0, doorZ - doorW / 2));
@@ -147,11 +148,12 @@ export function buildYard({ p, flat }: Builders) {
   coldBuild(p, flat);
   chemBuild(p, flat);
   // a diesel tank in a bund by the shed
-  p.add("concrete", slabM(-127.5, -123, gy, gy + 0.3, -64.4, -61.6));
-  p.add("green", new THREE.CylinderGeometry(0.75, 0.75, 3, 16).rotateZ(Math.PI / 2).translate(-125.2, gy + 1.15, -63));
-  p.add("frame", box3(-126.5, -126.3, gy + 0.3, gy + 0.6, -63.7, -62.3), box3(-124.1, -123.9, gy + 0.3, gy + 0.6, -63.7, -62.3));
+  const dx = -226, dz = -40;
+  p.add("concrete", slabM(dx - 2.3, dx + 2.2, gy, gy + 0.3, dz - 1.4, dz + 1.4));
+  p.add("green", new THREE.CylinderGeometry(0.75, 0.75, 3, 16).rotateZ(Math.PI / 2).translate(dx, gy + 1.15, dz));
+  p.add("frame", box3(dx - 1.3, dx - 1.1, gy + 0.3, gy + 0.6, dz - 0.7, dz + 0.7), box3(dx + 1.1, dx + 1.3, gy + 0.3, gy + 0.6, dz - 0.7, dz + 0.7));
   // yard lamps
-  for (const [x, z] of [[-130, -64], [-120, -33], [-128, -36.5]]) lampPost(p, x, z, gy);
+  for (const [x, z] of [[-224, -33], [-198, -33], [-172, -33], [-145, -33], [-116.5, -33], [-224, -50], [-146, -50]]) lampPost(p, x, z, gy);
   return { boards: SIGNS.map((s) => signBoard(p, s.at[0], s.at[1], s.facing, s.t, s.w, s.h, s.low)) };
 }
 

@@ -50,13 +50,13 @@ const picker = (kind: 0 | 1 | 2, x: number, z0: number, range: number, side: num
 });
 
 const FOLK: Folk[] = [
-  picker(0, a0, -46, -6, 1, 0.1),
-  picker(1, a0, -54, -6, -1, 0.4),
-  picker(0, a1, -44, -6, -1, 0.7),
-  picker(1, a1, -52, -6, 1, 0.9),
+  picker(0, a0, -63, -6, 1, 0.1),
+  picker(1, a0, -71, -6, -1, 0.4),
+  picker(0, a1, -62, -6, -1, 0.7),
+  picker(1, a1, -69, -6, 1, 0.9),
   // on their three-legged ladders, standing still to reach the tops
-  fixed(0, a0 - 0.45, -60, Math.PI, 1.05),
-  fixed(1, a1 + 0.45, -62, 0, 1.05),
+  fixed(0, a0 - 0.45, -78, Math.PI, 1.05),
+  fixed(1, a1 + 0.45, -80, 0, 1.05),
   // on the platform: tying branches either side (their places set in the loop below)
   { kind: 1, at: (t) => ({ x: platformLine.x + 0.42, y: groundAt(platformLine.x, -90) + PLATFORM.deckY, z: platformAt(t).z - 0.9, yaw: 0 }) },
   { kind: 0, at: (t) => ({ x: platformLine.x - 0.42, y: groundAt(platformLine.x, -90) + PLATFORM.deckY, z: platformAt(t).z + 0.2, yaw: Math.PI }) },
@@ -66,7 +66,7 @@ const FOLK: Folk[] = [
   fixed(2, grading.x0 + 8, grading.z0 + 8.4, -Math.PI / 2),
   fixed(2, grading.x0 + 7.2, grading.z0 + 8.6, -Math.PI / 2),
   fixed(2, mixPad.x1 - 2.2, mixPad.z0 + 2.6, Math.PI),
-  fixed(2, -108, -68.6, Math.PI),
+  fixed(2, -108, -44.6, Math.PI),
 ];
 
 // ── static geometry ─────────────────────────────────────────────────────────────────────────

@@ -76,7 +76,7 @@ export const power = {
     /** the second greenhouse's, its mirror image across the cross road */
     [[W, -17.5], [65, -4]],
     /** along the cross road and the west track to the orchard's well head (orchard/layout) */
-    [[W, -17.5], [-95, -17.5], [-95.5, -64]],
+    [[W, -17.5], [-95, -17.5], [-95.5, -40]],
   ] as Pt[][],
 };
 

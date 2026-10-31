@@ -2,8 +2,8 @@
 // the hero camera. Trellised M9 hedgerows run along z (across x they would hide the alleys from the
 // hero, and along z the low sun runs almost straight down them), at x = multiples of 3.5 m.
 // A wide alley splits the netted west block from the open east blocks, and a cross alley at
-// z −112…−104 carries the main pipe. The service yard fills the front-east corner, the part of the
-// lot nearest the camera that stays in the hero frame (the front-left corner falls outside it).
+// z −112…−104 carries the main pipe. Everything that isn't a tree stands in one row along the cross
+// road, across the whole width of the lot, on the same front line as the greenhouse's packing hall.
 // Across the cross road the rows carry on, on the same grid, in the south orchard, as big again: two
 // sections either side of a cross alley.
 
@@ -27,13 +27,14 @@ export const southSections: { z0: number; z1: number; west: Block; east: Block }
 ];
 
 /** The tree lines run between the two headlands, broken by the cross alley. */
-export const headland = { back: -186, front: -38 };
+export const headland = { back: -186, front: -60.5 };
 export const crossAlley = { z0: -112, z1: -104 };
 
 /** The first and last row indices, x = k × ROW_GAP. Row −52 is left out: the wide alley between the blocks. */
 const K0 = -73, K1 = -29, SPINE = -52, GOLAB_END = -44;
 
-export const yard: Rect = { x0: -149, x1: -98, z0: -76, z1: -30 };
+/** The yard: a gravel band across the whole lot, between the trees and the cross road. */
+export const yard: Rect = { x0: lot.x0, x1: lot.x1, z0: headland.front + 1.5, z1: lot.z1 };
 
 /** The wide alley in place of a row. */
 export const spine = { x0: SPINE * ROW_GAP - 2, x1: SPINE * ROW_GAP + 2 };
@@ -51,7 +52,7 @@ export const runs: RowRun[] = (() => {
     out.push({ k, x, z0: headland.back, z1: crossAlley.z0, block: net ? "net" : "main", zone: net ? 0 : 2 });
     if (net) out.push({ k, x, z0: crossAlley.z1, z1: headland.front, block: "net", zone: 1 });
     else if (k <= GOLAB_END) out.push({ k, x, z0: crossAlley.z1, z1: headland.front, block: "golab", zone: 3 });
-    else out.push({ k, x, z0: crossAlley.z1, z1: yard.z0 - 4, block: "front", zone: 3 });
+    else out.push({ k, x, z0: crossAlley.z1, z1: headland.front, block: "front", zone: 3 });
     // and on across the cross road
     southSections.forEach((sec, i) => out.push({ k, x, z0: sec.z0, z1: sec.z1, block: net ? sec.west : sec.east, zone: (net ? 0 : 2) + (i % 2) }));
   }
@@ -66,7 +67,6 @@ export const grassStrips: Rect[] = [
   { x0: spine.x0, x1: spine.x1, z0: lot.z0, z1: lot.z1 },
   { x0: lot.x0, x1: K0 * ROW_GAP - 2, z0: lot.z0, z1: lot.z1 },
   { x0: K1 * ROW_GAP + 1.75, x1: lot.x1, z0: lot.z0, z1: lot.z1 },
-  { x0: -151.5, x1: lot.x1, z0: yard.z0 - 4, z1: lot.z1 },
   // the south orchard's headlands, alleys and margins
   { x0: lot.x0, x1: lot.x1, z0: lotSouth.z0, z1: southSections[0].z0 },
   { x0: lot.x0, x1: lot.x1, z0: southSections[1].z1, z1: lotSouth.z1 },
@@ -83,21 +83,24 @@ export const alleyX = (k: number) => (k + 0.5) * ROW_GAP;
 export const PICKED_TO = -49;
 
 /** The anti-hail net over the west block: ridges over every second row, valleys between. */
-export const net = { x0: -259, x1: -183, z0: -188, z1: -36, ridge: 4.9, valley: 4.1, firstRidge: -255.5, step: 7 };
+export const net = { x0: -259, x1: -183, z0: -188, z1: headland.front + 2, ridge: 4.9, valley: 4.1, firstRidge: -255.5, step: 7 };
 
 /** A frost fan where the alleys cross, standing by in July, and one on the south orchard's wide alley. */
 export const frostFan = { x: -182, z: -108, h: 10.6, r: 2.9 };
 export const frostFanSouth = { ...frostFan, z: 62 };
 
 // ── the yard ────────────────────────────────────────────────────────────────────────────────
-export const shed = { x0: -149, x1: -121, z0: -76, z1: -66, eave: 4.5, rise: 1.2 };
-export const grading = { x0: -149, x1: -133, z0: -62, z1: -49, eave: 4.6, rise: 0.9 };
-export const coldRoom = { x0: -149, x1: -133, z0: -48, z1: -36, eave: 5, doorZ: -42, doorW: 3.4, doorH: 3.6 };
-export const chemStore = { x0: -104, x1: -98.6, z0: -41, z1: -34, eave: 3 };
-export const mixPad = { x0: -119, x1: -106, z0: -42, z1: -32 };
-export const binStack = { x0: -113, x1: -100, z0: -58, z1: -46 };
-/** Well, tank, filters and fertigation behind the bin stacks. */
-export const head = { x0: -115, x1: -98.4, z0: -76, z1: -60, well: { x: -111.5, z: -72.5 }, tank: { x: -102.2, z: -71.5, r: 3.1, h: 3.8 } };
+// The row, west to east, on one front line (z −36, as the packing hall), from one side of the lot to
+// the other: the machinery shed; the cold room, whose door faces the end of the grading line; the
+// grading line; the empty bins; the chemical store and the sprayer's mix pad; the well, tank and filters.
+export const shed = { x0: -259, x1: -231, z0: -46, z1: -36, eave: 4.5, rise: 1.2 };
+export const coldRoom = { x0: -217, x1: -201, z0: -48, z1: -36, eave: 5, doorZ: -42, doorW: 3.4, doorH: 3.6 };
+export const grading = { x0: -194.5, x1: -178.5, z0: -49, z1: -36, eave: 4.6, rise: 0.9 };
+export const binStack = { x0: -165, x1: -152, z0: -48, z1: -36 };
+export const chemStore = { x0: -139.4, x1: -134, z0: -43, z1: -36, eave: 3 };
+export const mixPad = { x0: -131, x1: -118, z0: -46, z1: -36 };
+/** Well, tank, filters and fertigation. */
+export const head = { x0: -115, x1: -98.4, z0: -52, z1: -36, well: { x: -111.5, z: -48.5 }, tank: { x: -102.2, z: -47.5, r: 3.1, h: 3.8 } };
 /** Valve boxes, one per zone, on the main along the cross alley. */
 export const valves = [
   { x: -222, z: -104.9, zone: 0 },

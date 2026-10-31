@@ -13,7 +13,7 @@ import { hq, power } from "./layout";
 // with a service cable from there down to what it feeds. The orchard's well, on the way, gets
 // its supply here (its starter panel stands at the wellhead, orchard/layout).
 
-const ORCHARD_PANEL = { x: -109.45, z: -72.5 };
+const ORCHARD_PANEL = { x: -109.45, z: -48.5 };
 
 function cables() {
   const p = new Parts<SiteFinish>();

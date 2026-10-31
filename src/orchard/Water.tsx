@@ -6,7 +6,7 @@ import { hoop, ladder, slabM, vcyl } from "../kit/build";
 import { bar, box3, tube, V } from "../kit/geo";
 import { Bars, Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { groundAt } from "../land/terrain";
-import { crossAlley, head, lot, lotAll, runs, southSections, valves, yard } from "./layout";
+import { crossAlley, head, headland, lot, lotAll, runs, southSections, valves } from "./layout";
 import { EMIT, orch, wr } from "./work";
 import { FAN_LAMP } from "./FrostFan";
 import type { PuffSpec } from "./Puffs";
@@ -20,9 +20,9 @@ import type { PuffSpec } from "./Puffs";
 
 const g = groundAt((head.x0 + head.x1) / 2, (head.z0 + head.z1) / 2);
 const { well: W, tank: T } = head;
-const FILTER = { x: -106.5, z: -64.4 };
-const PUMP = { x: -101.5, z: -64.4 };
-const SKID = { x: -112.5, z: -64.2 };
+const FILTER = { x: -106.5, z: -40.4 };
+const PUMP = { x: -101.5, z: -40.4 };
+const SKID = { x: -112.5, z: -40.2 };
 const MAIN_Z = crossAlley.z1 - 0.7;
 
 /** A surface turned to face the other way: an open cylinder seen from within. */
@@ -107,10 +107,9 @@ export function buildWater({ p, flat }: Builders) {
   // from the filters, through the injectors, out as the main (buried across the yard, surfacing at the riser)
   p.add("galv", tube(V(f.x - 2, g + 0.3, f.z + 0.6), V(s.x + 1.4, g + 0.8, s.z + 1.52), 0.05, 8));
   p.add("blue", tube(V(s.x - 1.8, g + 0.8, s.z + 1.52), V(s.x - 2.2, g + 0.1, s.z + 2.4), 0.06, 8));
-  p.add("dark", tube(V(-116.5, g + 0.06, -62), V(-116.5, g + 0.06, -80), 0.055, 8));
-  p.add("blue", tube(V(s.x - 2.2, g + 0.1, s.z + 2.4), V(-116.5, g + 0.06, -62), 0.055, 8));
-  // the riser and the main along the cross alley
-  p.add("dark", tube(V(-116.5, g + 0.06, -80), V(-116.5, g + 0.06, MAIN_Z), 0.055, 8));
+  p.add("blue", tube(V(s.x - 2.2, g + 0.1, s.z + 2.4), V(s.x - 2.8, g - 0.1, s.z + 2.4), 0.055, 8));
+  // the riser, from the end of the buried run, and the main along the cross alley
+  p.add("dark", tube(V(-116.5, g + 0.06, headland.front), V(-116.5, g + 0.06, MAIN_Z), 0.055, 8));
   p.add("dark", tube(V(lot.x0 + 8, g + 0.08, MAIN_Z), V(-102, g + 0.08, MAIN_Z), 0.06, 8));
   // and on, buried under the cross road, down the east margin to the south orchard's alley
   const zS = southSections[1].z0 - 0.7;
@@ -238,7 +237,7 @@ export function Water() {
   });
   return (
     <group name="or-water">
-      <Near rect={{ x0: yard.x0, x1: yard.x1, z0: yard.z0, z1: yard.z1 }} r={60}>
+      <Near rect={head} r={60}>
         <mesh geometry={fan} material={fanMat} frustumCulled={false} />
       </Near>
       <Near rect={lotAll} r={70}>
