@@ -56,7 +56,7 @@ export function Cows() {
   const r = useMemo(() => rng(919), []);
   const herd = useMemo(() => {
     const xs = pasture.map((p) => p[0]), zs = pasture.map((p) => p[1]);
-    const mid: [number, number] = [-140, 290];
+    const mid: [number, number] = [-125, 406];
     return Array.from({ length: HERD }, (_, i) => {
       // loosely bunched, as a herd grazes
       const x = THREE.MathUtils.clamp(mid[0] + (r() - 0.5) * 120, Math.min(...xs) + 6, Math.max(...xs) - 6);

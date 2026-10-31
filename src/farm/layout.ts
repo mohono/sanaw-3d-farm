@@ -1,10 +1,13 @@
-// The industrial arable farm, east of the greenhouse: where everything on it stands.
-// Field A is ripe wheat under a live harvest; behind it, on the back edge, the grain yard;
-// beyond the farm road, Field B is a center pivot irrigating maize, fed by the well and pump
-// station in its south-west corner. The weather station on the meadow serves the whole site.
+// The estate's arable land: where everything on it stands. Field A, east of the greenhouse, is
+// ripe wheat under a live harvest; behind it, on the back edge, the grain yard. Field B, in
+// front of the orchard and the greenhouse, is a center pivot irrigating maize, fed from the water
+// hub across the main road (the well, the reservoir and the booster), which also feeds Field A's
+// hydrants. The weather station in the HQ corner serves the whole estate.
 // Metres; +x right, +z toward the hero camera (the back of the farm is −z).
 //
-// Kept free of other imports: the terrain, the field map and the shaders all read it.
+// Imports only the (import-free) estate outline: the terrain, the field map and the shaders all read it.
+
+import { ring } from "../estate/layout";
 
 export type Pt = [number, number];
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
@@ -37,20 +40,20 @@ export const passWidth = (fieldA.x1 - fieldA.x0 - fieldA.sideHeadland * 2) / fie
 /** The grain yard on the back edge of the wheat (graded flat). */
 export const yard: Rect = { x0: 104, z0: -198, x1: 330, z1: -142 };
 
-/** The farm road between the fields: from the country road down to the pump station. */
+/** The farm road, the estate's east side: from the lorry gate on the country road down to the front of the estate. */
 export const farmRoad: Pt[] = [
-  [340, -249],
-  [340, -150],
-  [340, 122],
+  [ring.x1, -249],
+  [ring.x1, -150],
+  [ring.x1, ring.z1],
 ];
 
-/** Field B: the square the pivot sits in. */
-export const fieldB: Rect = { x0: 352, z0: -178, x1: 712, z1: 138 };
+/** Field B: the square the pivot sits in, flush with the orchard's west edge and the greenhouse lot's east edge. */
+export const fieldB: Rect = { x0: -262, z0: -14, x1: 86, z1: 302 };
 
-/** The center pivot: three 49 m spans and a 9 m overhang; the end gun throws about 22 m further in the corners. */
+/** The center pivot, in the middle of Field B: three 49 m spans and a 9 m overhang; the end gun throws about 22 m further in the corners. */
 export const pivot = {
-  x: 532,
-  z: -20,
+  x: (fieldB.x0 + fieldB.x1) / 2,
+  z: (fieldB.z0 + fieldB.z1) / 2,
   spans: [49, 49, 49],
   overhang: 9,
   gunReach: 22,
@@ -62,16 +65,23 @@ export const pivotRadius = towerRadii[towerRadii.length - 1] + pivot.overhang;
 /** Maize grows out to here; beyond it the corners stay dry. */
 export const maizeRadius = pivotRadius + pivot.gunReach;
 
-/** The water hub, in Field B's dry south-west corner by the farm road: the well, the storage reservoir, the booster station. */
-export const pumpPad: Rect = { x0: 348, z0: 103, x1: 405, z1: 137 };
+/**
+ * The water hub: the well, the storage reservoir and the booster station, on the main road
+ * between Field A and the HQ, where it can feed both fields. It was designed in Field B's old
+ * corner and moved here whole: everything in it is laid out from its first spot plus this shift.
+ */
+export const hubShift = { x: -243, z: 44 };
+const hub = <T extends { x: number; z: number }>(p: T): T => ({ ...p, x: p.x + hubShift.x, z: p.z + hubShift.z });
+const hubRect = <T extends Rect>(r: T): T => ({ ...r, x0: r.x0 + hubShift.x, x1: r.x1 + hubShift.x, z0: r.z0 + hubShift.z, z1: r.z1 + hubShift.z });
+export const pumpPad: Rect = hubRect({ x0: 348, z0: 103, x1: 405, z1: 137 });
 /**
  * The embanked storage reservoir (استخر ذخیره), lined with black HDPE: the inner edge of its crest,
  * and heights above the pad of the crest, the water and the floor (dug a little below ground).
  */
-export const reservoir = { x0: 378, x1: 401, z0: 111, z1: 132, crest: 2.6, water: 2.05, floor: -0.8, slope: 3.2 };
+export const reservoir = hubRect({ x0: 378, x1: 401, z0: 111, z1: 132, crest: 2.6, water: 2.05, floor: -0.8, slope: 3.2 });
 /** The well (vertical-turbine pump) and the booster station that feeds the pivot and the hydrants from the reservoir. */
-export const well = { x: 360, z: 118 };
-export const booster = { x: 366, z: 108 };
+export const well = hub({ x: 360, z: 118 });
+export const booster = hub({ x: 366, z: 108 });
 /** Field A's hydrants: fixed-sprinkler risers along its west edge, fed by a buried lateral from the booster. */
 export const hydrants = { x: 108, z: [-118, -82, -46, -10, 26, 62, 98, 128] };
 
@@ -87,8 +97,8 @@ export const support = {
   tanker: { x: 318, z: 104, h: Math.PI },
 };
 
-/** The weather station's fenced plot on the meadow between the greenhouse and the wheat. */
-export const weatherPlot = { x: 60, z: 48, size: 10 };
+/** The weather station's fenced plot, on open grass in the HQ corner, clear of buildings and the reservoir. */
+export const weatherPlot = { x: 215, z: 170, size: 10 };
 
 /**
  * Where the grain truck is loaded: in Field A's back headland, heading west for the yard (the

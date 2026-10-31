@@ -62,9 +62,10 @@ export function HayBales() {
         n--;
       }
     };
-    scatter(stubble[1].pts, 110, -1180, -620, -110, 290, 24);
-    scatter(stubble[0].pts, 22, -470, -276, -150, -40, 26);
-    scatter(stubble[2].pts, 14, 270, 530, 170, 462, 26);
+    // (stubble[0] is west of the estate, [1] in front of it behind the camera, [2] the distant fields on the left)
+    scatter(stubble[2].pts, 110, -1180, -620, -110, 290, 24);
+    scatter(stubble[0].pts, 22, -470, -292, -150, -40, 26);
+    scatter(stubble[1].pts, 14, 270, 530, 345, 462, 26);
     // the front of Field A, harvested last week: bales where the baler dropped them along each windrow
     // (none on the lanes the combine and the grain cart use across it)
     // (their own random stream, so the bales above stay where they were)

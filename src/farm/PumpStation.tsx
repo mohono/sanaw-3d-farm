@@ -3,13 +3,16 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { building, hoop, rail, slabM, vcyl, type SP } from "./build";
 import { farmClock } from "./clock";
-import { pumpPad, reservoir, well } from "./layout";
+import { hubShift as H, pumpPad, reservoir, well } from "./layout";
 import { box3, Parts, tube, V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
 import { groundAt } from "../land/terrain";
 import { refreshShadows } from "../perf";
+import { UtilityPoles } from "../land/PowerLine";
+import type { Pt } from "./layout";
 
-// The farm's well, in Field B's dry south-west corner. Over the borehole a vertical-turbine
+// The estate's farm well, in the water hub on the main road (laid out where it first stood, in
+// Field B's old corner, plus the hub's shift, H). Over the borehole a vertical-turbine
 // pump: its hollow-shaft motor under a rain cap on the discharge head. The 250 mm discharge runs
 // east through a check valve (with its vacuum relief and drain), a butterfly valve, an
 // electromagnetic flow meter with its live display (the well's yield) and the pressure gauge
@@ -22,7 +25,12 @@ const PY = 0.95; // discharge centre-line height
 const R = 0.14;
 const g0 = () => groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2);
 const WELL = well;
-const PANEL = { x: 357.5, z: 124.5 };
+const PANEL = { x: 357.5 + H.x, z: 124.5 + H.z };
+/** The hub's power: a short branch across the main road from a pole on the supply line, to the hub's transformer pole. */
+const FEED: Pt[] = [
+  [90.5, 136],
+  [351 + H.x, 107 + H.z],
+];
 
 function flange(p: SP, x: number, y: number, z: number) {
   p.add("galvDark", new THREE.CylinderGeometry(R + 0.08, R + 0.08, 0.06, 16).rotateZ(Math.PI / 2).translate(x, y, z));
@@ -32,8 +40,8 @@ function build() {
   const p = new Parts<SiteFinish>();
   const g = g0();
   const { x: wx, z: wz } = WELL;
-  p.add("concrete", slabM(355, 370, g - 0.3, g + 0.15, 114.5, 127.5));
-  p.add("concrete", slabM(349, 355, g - 0.3, g + 0.15, 125.5, 130.6)); // the pump house's floor
+  p.add("concrete", slabM(355 + H.x, 370 + H.x, g - 0.3, g + 0.15, 114.5 + H.z, 127.5 + H.z));
+  p.add("concrete", slabM(349 + H.x, 355 + H.x, g - 0.3, g + 0.15, 125.5 + H.z, 130.6 + H.z)); // the pump house's floor
   const y = g + 0.15;
   // the pump: base plate, discharge head, motor with its cooling fins and rain cap
   p.add("galvDark", slabM(wx - 0.7, wx + 0.7, y, y + 0.12, wz - 0.7, wz + 0.7));
@@ -98,13 +106,13 @@ function build() {
   p.add("dark", tube(V(px, y + 0.55, pz + 0.3), V(px, y + 0.05, pz + 0.3), 0.05, 8));
   p.add("dark", tube(V(px, y + 0.05, pz + 0.3), V(wx, y + 0.05, wz + 0.6), 0.05, 8));
   p.add("dark", tube(V(wx, y + 0.05, wz + 0.6), V(wx, y + 1.6, wz + 0.48), 0.04, 8));
-  p.add("dark", tube(V(px - 0.9, y + 2.3, pz + 0.3), V(351.6, y + 2.3, 107.6), 0.04, 6)); // overhead feed to the pole
+  p.add("dark", tube(V(px - 0.9, y + 2.3, pz + 0.3), V(351.6 + H.x, y + 2.3, 107.6 + H.z), 0.04, 6)); // overhead feed to the pole
 
   // the pump house: block walls, a steel door, a vent, a window
-  building(p, 349.5, 354.5, 126, 130, y, 2.7, 0.6);
-  p.add("galvDark", box3(350.5, 351.5, y, y + 2.1, 130.0, 130.06));
-  p.add("glass", box3(352.4, 353.6, y + 1.3, y + 2.0, 130.0, 130.05));
-  p.add("galvDark", box3(354.5, 354.56, y + 1.6, y + 2.2, 127.2, 128.2));
+  building(p, 349.5 + H.x, 354.5 + H.x, 126 + H.z, 130 + H.z, y, 2.7, 0.6);
+  p.add("galvDark", box3(350.5 + H.x, 351.5 + H.x, y, y + 2.1, 130.0 + H.z, 130.06 + H.z));
+  p.add("glass", box3(352.4 + H.x, 353.6 + H.x, y + 1.3, y + 2.0, 130.0 + H.z, 130.05 + H.z));
+  p.add("galvDark", box3(354.5 + H.x, 354.56 + H.x, y + 1.6, y + 2.2, 127.2 + H.z, 128.2 + H.z));
 
   // a rail round the well head
   rail(p, [V(wx - 1.2, y, wz - 1.2), V(wx + 1.0, y, wz - 1.2)], 1.0);
@@ -152,6 +160,7 @@ export function PumpStation() {
 
   return (
     <group name="pump-station">
+      <UtilityPoles line={FEED} transformers={[-1]} skipFirst />
       {[...parts].map(([k, geo]) => (
         <mesh key={k} geometry={geo} material={sm[k]} castShadow receiveShadow />
       ))}

@@ -1,14 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
-import { fieldFront, greenhouseLot, orchard, tracks, type Pt } from "./layout";
+import type { Pt } from "./layout";
 import { pasture } from "./world";
 import { heightAt } from "./terrain";
 import { tex } from "./textures";
 import { rng } from "./Wheat";
 
-// Post-and-wire farm fences: weathered wooden posts every few metres with three
-// sagging wire strands, enclosing the orchard, the greenhouse lot, the pasture and the foreground.
+// Post-and-wire farm fences: weathered wooden posts every few metres with three sagging wire
+// strands. Only the neighbours use them now: round the cattle pasture in front of the estate.
 
 const POST_EVERY = 3.6;
 const POST_H = 1.35;
@@ -20,35 +20,13 @@ function ring(pts: Pt[], out = 2): Pt[] {
   return [...pts, pts[0]].map(([x, z]) => [x + Math.sign(x - cx) * out, z + Math.sign(z - cz) * out]);
 }
 
-/** Gate openings, shared by the fence runs and the gates drawn in them. */
-export const gates = {
-  front: [tracks.main[2][0] + ((tracks.main[3][0] - tracks.main[2][0]) * (tracks.main[2][1] - (fieldFront + 4))) / (tracks.main[2][1] - tracks.main[3][1]), fieldFront + 4] as Pt,
-  greenhouse: [2, -28] as Pt,
-  orchard: [-128, -28] as Pt,
-};
+/** The pasture's gateway, onto the regional road's verge. */
+const pastureGate: Pt = [-120, 472];
 
-/** The fence runs, each a polyline; `gaps` cut gateways (and track crossings) out of it. */
+/** The fence runs, each a polyline; `gaps` cut gateways out of it. (The estate's own fences are in src/estate.) */
 function runs(): { pts: Pt[]; gaps: { at: Pt; w: number }[] }[] {
-  const back = -198;
-  return [
-    // across the foreground, between the pasture strip and the land (and on along the front of the farm), with a gate on the main track
-    { pts: [[-560, fieldFront + 4], [720, fieldFront + 4]], gaps: [{ at: gates.front, w: 9 }] },
-    // around the orchard, gate onto the cross track
-    { pts: ring(orchard), gaps: [{ at: gates.orchard, w: 6 }] },
-    // around the greenhouse lot, gate where the main track arrives
-    { pts: ring(greenhouseLot), gaps: [{ at: gates.greenhouse, w: 9 }] },
-    // the cattle pasture behind the camera, its gate onto the main track
-    { pts: ring(pasture), gaps: [{ at: [-10, 300], w: 5 }] },
-    // the pasture behind the zones, then behind the farm's grain yard and pivot field, with openings where the tracks run out to the road
-    {
-      pts: [[-470, back + 10], [-250, back], [100, back - 4], [346, back - 4], [470, back + 15], [720, back + 15]],
-      gaps: [
-        { at: [tracks.west[1][0], back], w: 8 },
-        { at: [tracks.east[1][0], back - 3], w: 8 },
-        { at: [tracks.farm[0][0], back - 4], w: 8 },
-      ],
-    },
-  ];
+  // the neighbour's cattle pasture in front of the estate
+  return [{ pts: ring(pasture), gaps: [{ at: pastureGate, w: 5 }] }];
 }
 
 function postsAndWires() {
@@ -140,9 +118,7 @@ export function Fences() {
       {wires.map((pts, i) => (
         <Line key={i} points={pts} color="#4a4a48" lineWidth={0.8} transparent opacity={0.75} />
       ))}
-      <Gate at={[gates.greenhouse[0] + 4.5, gates.greenhouse[1]]} heading={Math.PI} open={-1.2} />
-      <Gate at={[gates.front[0] + 4.5, gates.front[1]]} heading={Math.PI} open={0.9} />
-      <Gate at={[gates.orchard[0] + 3, gates.orchard[1]]} heading={Math.PI} open={0.4} />
+      <Gate at={[pastureGate[0] + 2.5, pastureGate[1]]} heading={Math.PI} open={0.3} />
     </group>
   );
 }

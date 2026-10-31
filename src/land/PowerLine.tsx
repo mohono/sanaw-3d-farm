@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
 import { groundAt, heightAt } from "./terrain";
-import { offsetLine, tracks, type Pt } from "./layout";
+import { tracks, type Pt } from "./layout";
 import { tex } from "./textures";
 
 // ── high-voltage line: steel lattice pylons ────────────────────────────────────────────
@@ -155,10 +155,14 @@ function Pylons() {
   );
 }
 
-// ── local supply: wooden utility poles along the main track to the greenhouse ──────────
+// ── local supply: wooden utility poles along the main road to the greenhouse ──────────
 
-/** The supply to the greenhouse: along the main track's right verge, from behind the camera to the service house. */
-const mainSupply: Pt[] = [...offsetLine(tracks.main, -7.5), [34, -34], [65, -40]];
+/** The supply to the greenhouse: along the main road's west verge, from behind the camera to its service house. */
+const mainSupply: Pt[] = [
+  [tracks.main[0][0] - 4.5, tracks.main[0][1]],
+  [tracks.main[0][0] - 4.5, -34],
+  [65, -40],
+];
 
 /** Where the poles stand along a line, about `every` metres apart (each turned along the line). */
 export function polePlaces(line: Pt[], every = 44) {

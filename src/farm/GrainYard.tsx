@@ -277,15 +277,12 @@ function yardLights(p: SP) {
   }
 }
 
-/** The power: from the greenhouse's transformer pole along the east track, along the yard's south side, and down the farm road to the pump station. */
+/** The power: from the greenhouse's transformer pole up the main road and along the yard's south side. */
 export const supply: Pt[] = [
   [65, -40],
   [90.5, -47],
   [90.5, -143],
   [330, -143],
-  [347, -134],
-  [347, 102],
-  [351, 107],
 ];
 
 /**
@@ -447,7 +444,7 @@ export function GrainYard() {
       {fanSpots.map((f, i) => (
         <mesh key={i} ref={(m) => void (fans.current[i] = m)} geometry={fan} material={sm.galvDark} position={f.p} rotation={[0, -Math.atan2(f.d.z, f.d.x) + Math.PI / 2, 0, "YXZ"]} />
       ))}
-      <UtilityPoles line={supply} transformers={[yardTx, -1]} skipFirst />
+      <UtilityPoles line={supply} transformers={[yardTx]} skipFirst />
     </group>
   );
 }

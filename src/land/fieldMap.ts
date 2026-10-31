@@ -170,7 +170,7 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
     corridor(roadWidth + shoulderWidth * 2 + 10, rgb(ground.meadow, 0, 0.66));
   }
 
-  // the three zones' own ground
+  // the orchard's and the greenhouse's own ground
   g.fillStyle = rgb(ground.orchard, 0, 0.5);
   poly(orchard);
   g.fill();
@@ -199,7 +199,7 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
     g.restore();
     g.fillStyle = rgb(ground.pad, 0, 0.5);
     // the water hub's gravel only under the well and the booster (the reservoir's berms are grassed)
-    for (const r of [yard, { ...pumpPad, x1: 373 }]) {
+    for (const r of [yard, { ...pumpPad, x1: pumpPad.x0 + 25 }]) {
       poly(rect(r));
       g.fill();
     }

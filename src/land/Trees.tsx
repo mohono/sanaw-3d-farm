@@ -12,6 +12,7 @@ import { sunDirection } from "./SkyDome";
 import { bakeImpostor, texturesReady, type Impostor } from "./impostor";
 import { ImpostorCards } from "./ImpostorCards";
 import { refreshShadows } from "../perf";
+import { estate, inEstate } from "../estate/layout";
 
 // Procedural deciduous trees (ez-tree, MIT). A few variants are generated once. The many
 // distant trees (shelter belt, copse, hedgerows) are drawn as impostor cards baked from
@@ -209,8 +210,8 @@ function worldPlantings(r: () => number, put: (x: number, z: number, h: number) 
       if (open(x, z)) put(x, z, 15 + r() * 7);
     }
   }
-  // shade trees in the cattle pasture behind the camera
-  for (const [x, z] of [[-196, 196], [-58, 405], [-150, 318]] as const) put(x, z, 13 + r() * 4);
+  // shade trees in the neighbour's cattle pasture in front of the estate
+  for (const [x, z] of [[-196, 372], [-58, 448], [-150, 420]] as const) put(x, z, 13 + r() * 4);
 }
 
 /** Where the trees stand: a dense shelter belt behind the zones, a copse on the right, hedgerow trees on the left. */
@@ -250,8 +251,9 @@ function plantings() {
   // hedgerow trees along the far-left field boundary
   for (let t = 0; t <= 1; t += 0.07 + r() * 0.05) put(-472 - 88 * t + (r() - 0.5) * 4, -178 + 300 * t, 9 + r() * 7);
   worldPlantings(r, put, putIn);
-  // none on the farm's fields and yard (filtered after every random draw, so nothing else moves)
-  const onFarm = (s: TreeSpot) => s.x > 100 && s.x < 725 && s.z > -180 && s.z < 146;
+  // none inside the estate (it plants its own), nor on the neighbour's ploughed field east of it
+  // (filtered after every random draw, so nothing else moves)
+  const onFarm = (s: TreeSpot) => inEstate(s.x, s.z, 6) || (s.x > estate.x1 && s.x < 740 && s.z > -180 && s.z < estate.z1 + 12);
   for (const list of far) list.splice(0, list.length, ...list.filter((s) => !onFarm(s)));
   // shade trees around the greenhouse service house and behind the glass house (full detail)
   const near: TreeSpot[] = [

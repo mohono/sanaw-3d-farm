@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { buildPickup, buildSedan, pickup, sedan } from "./pickupModel";
 import { groundPose } from "./pose";
 import { buildRowTractor, rowTractor, waterTankTrailer } from "./tractorModel";
-import { support, weatherPlot, yardLane, yardPlan, type Pt } from "./layout";
+import { hubShift, support, weatherPlot, yardLane, yardPlan, type Pt } from "./layout";
 import { fleetMaterials, type Finish } from "../kit/livery";
 import { figureGeometry, HIVIS, NECK, peopleMaterial, type Look, type Pose } from "../kit/people";
 import { shadowPatch, softDisc } from "../kit/glow";
@@ -34,7 +34,7 @@ const CREW: { at: Pt; f: number; pose: Pose; look: Look; y?: number }[] = [
   // the mechanic at the workshop's roller door
   { at: [yardPlan.workshop.x0 + 6, yardPlan.workshop.z1 + 2.8], f: Math.PI / 2 + 0.4, pose: "hips", y: 0.08, look: { shirt: "#24364f", trousers: "#24364f", vest: HIVIS.yellow, skin: "#b07f5e", hat: "cap", hatColor: "#24364f" } },
   // the irrigator at the pump panel
-  { at: [357.3, 125.95], f: -Math.PI / 2, pose: "tablet", y: 0.15, look: { shirt: "#e4e0d4", trousers: "#4a4438", vest: HIVIS.yellow, skin: "#b48463", hat: "cap", hatColor: "#e4e0d4" } },
+  { at: [357.3 + hubShift.x, 125.95 + hubShift.z], f: -Math.PI / 2, pose: "tablet", y: 0.15, look: { shirt: "#e4e0d4", trousers: "#4a4438", vest: HIVIS.yellow, skin: "#b48463", hat: "cap", hatColor: "#e4e0d4" } },
   // someone reading the weather station, outside its gate
   { at: [weatherPlot.x - 1.6, weatherPlot.z + weatherPlot.size / 2 + 1.4], f: -Math.PI / 2 + 0.45, pose: "phone", look: { shirt: "#7b2f2a", trousers: "#2f3237", vest: HIVIS.yellow, skin: "#c08f6c", hat: "hard", hatColor: "#f2f0ea" } },
 ];

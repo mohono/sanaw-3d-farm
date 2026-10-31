@@ -23,17 +23,18 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /**
- * Ground height at (x, z): the three zones in the middle are graded flat, the pivot field
- * on the right swells gently toward the back, and the land beyond rolls softly into the haze.
+ * Ground height at (x, z): the orchard, the greenhouse and the pivot are graded flat, the
+ * neighbour's field east of the estate swells gently toward the back, and the land beyond
+ * rolls softly into the haze.
  */
 function naturalHeightAt(x: number, z: number) {
   // gentle swells everywhere near the farm
   const near = (fbm(x / 260 + 3, z / 260 + 9) - 0.5) * 5;
-  // the pivot field (beyond the wheat and the farm road) rises gently toward the back;
+  // the neighbour's field beyond the farm road rises gently toward the back;
   // the wheat and the grain yard stay on the near-level ground in front of it
   const rise = smooth(330, 480, x) * smooth(260, -150, z) * 7;
-  // the three zones and the meadow in front of them are graded flat
-  const zx = Math.max(0, Math.max(-250 - x, x - 72)), zz = Math.max(0, Math.max(-200 - z, z - 150));
+  // the orchard, the greenhouse and Field B's pivot in front of them are graded flat
+  const zx = Math.max(0, Math.max(-250 - x, x - 72)), zz = Math.max(0, Math.max(-200 - z, z - 320));
   const flat = 1 - smooth(0, 60, Math.hypot(zx, zz));
   // farther away: wider rolling land, then low hills
   const d = Math.hypot(x, z + 100);

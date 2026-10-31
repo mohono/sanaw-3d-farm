@@ -90,12 +90,12 @@ export const woodland: Pt[] = [
   [-395, 1000],
 ];
 
-/** The cattle pasture behind the camera, west of the main track (fenced). */
+/** The neighbour's cattle pasture behind the camera, in front of the estate (fenced). */
 export const pasture: Pt[] = [
-  [-235, 152],
-  [-12, 152],
-  [-12, 440],
-  [-235, 440],
+  [-235, 342],
+  [-12, 342],
+  [-12, 470],
+  [-235, 470],
 ];
 
 /** The wind farm to the north-east: where each turbine stands (x, z), how fast it turns (rad/s) and its rotor's starting angle. */

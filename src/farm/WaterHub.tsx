@@ -122,8 +122,11 @@ function build() {
       if (carry < 0) carry += every;
     }
   };
-  along([[bx + 6, dz], [pivot.x - 6, pivot.z]], 25, 10);
-  along([[bx - 5, dz], [346.5, 141], [hydrants.x, 141], [hydrants.x, hydrants.z[0]]], 40, 12);
+  // one trench north to Field A's front margin, then the main runs on west under the main road to
+  // the pivot point, and the lateral turns up Field A's west edge to the hydrants
+  const trenchZ = hydrants.z[hydrants.z.length - 1] + 14;
+  along([[bx - 5, dz], [bx - 5, trenchZ], [pivot.x + 6, pivot.z]], 25, 10);
+  along([[hydrants.x, trenchZ], [hydrants.x, hydrants.z[0]]], 40, 12);
   // the hydrants: a valve box at the ground, the riser, the coupling head with its red handle
   for (const z of hydrants.z) {
     const x = hydrants.x, gy = groundAt(x, z);
