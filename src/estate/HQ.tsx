@@ -139,7 +139,7 @@ function Flag() {
       g.textAlign = "center";
       g.direction = "rtl";
       g.font = "bold 92px Vazirmatn, Tahoma, sans-serif";
-      g.fillText("سناو", c.width / 2, 150);
+      g.fillText("ساناو", c.width / 2, 150);
       g.direction = "ltr";
       g.font = "600 46px Inter, sans-serif";
       g.fillText(FARM_NAME.en.split(" ")[0], c.width / 2, 222);

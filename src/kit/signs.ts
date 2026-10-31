@@ -12,7 +12,7 @@ import { groundAt } from "../land/terrain";
 export type SignText = { fa: string; en: string; faLines?: string[]; enLines?: string[] };
 
 /** The estate's name, on its gate and at the foot of every sign. */
-export const FARM_NAME = { fa: "مزرعه سناو", en: "SANAW FARM" };
+export const FARM_NAME = { fa: "مزرعه ساناو", en: "SANAW FARM" };
 export const TEAL = "#1d5b58";
 const IVORY = "#f2f1ec";
 
