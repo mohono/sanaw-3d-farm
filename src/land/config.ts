@@ -1,5 +1,7 @@
 // Everything about the land in one place. Units are metres; +x right, +z toward the viewer, y up.
 
+import { REAL } from "../real/flag";
+
 /** The whole modelled ground; beyond it the photographed horizon takes over. */
 export const world = {
   size: 5000,
@@ -10,7 +12,7 @@ export const world = {
  * The photographed sky and horizon (Poly Haven "straw_rolls_field_01", CC0).
  * The panorama is turned so the sun sits just left of the farm, as on CleverFarm.
  */
-export const sky = {
+const photoSky = {
   /** Panorama u (0–1) that appears straight ahead (−z). */
   forwardU: 0.66,
   /** The sharp crop in public/sky/horizon.jpg covers this window of the panorama (u, elevation°). */
@@ -23,6 +25,21 @@ export const sky = {
   /** Colour the ground fades into toward the horizon (sampled from the photo). */
   haze: "#aaa68f",
 };
+
+/**
+ * The realistic version's sky (Poly Haven "goegap_road", CC0): a clear evening over arid mountains, which
+ * from a drone over the plain stand on the horizon as the Zagros do. Turned so its sun keeps the approved scene's bearing.
+ */
+const mountainSky = {
+  forwardU: 0.639,
+  crop: { u0: 0, u1: 1, e0: -3, e1: 24 },
+  sunU: 0.6,
+  sunElevation: 13,
+  squeeze: 1,
+  haze: "#aaa68f",
+};
+
+export const sky = REAL ? mountainSky : photoSky;
 
 /** Ground types painted into the field map (ids are spaced in the texture, see fieldMap.ts). */
 export const ground = {
@@ -40,8 +57,21 @@ export const ground = {
   pad: 10,
 } as const;
 
+/**
+ * The realistic version's opening view: a small drone's 24 mm-style lens (about 46 degrees vertically), flying
+ * low enough that nothing reads as a map.
+ */
+const droneCamera = {
+  position: [352, 60, 150] as [number, number, number],
+  target: [190, 0, 2] as [number, number, number],
+  fov: 46,
+  yaw: 0.44,
+  pitch: [1.05, 1.38] as [number, number],
+  distance: [170, 400] as [number, number],
+};
+
 /** Hero camera: a drone high in front of the estate, the whole of it in frame, the back row's buildings toward the top. */
-export const camera = {
+export const camera = REAL ? droneCamera : {
   position: [38, 290, 740] as [number, number, number],
   target: [38, 0, 20] as [number, number, number],
   fov: 40,
@@ -53,8 +83,8 @@ export const camera = {
 };
 
 export const light = {
-  sunColor: "#ffdcae",
-  sunIntensity: 3.2,
+  sunColor: REAL ? "#ffe4c2" : "#ffdcae",
+  sunIntensity: REAL ? 3.6 : 3.2,
   fogDensity: 0.00042,
 };
 

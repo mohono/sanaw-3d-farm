@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { realize } from "../real/realize";
 import { box, drum, Parts, prism, tube, V } from "../kit/geo";
 import { lugTyre } from "../kit/running";
 import type { Finish } from "../kit/livery";
@@ -29,6 +30,10 @@ function sideProfile() {
 }
 
 export function buildPickup(kind: "crew" | "service") {
+  return realize(kind === "crew" ? "pickupCrew" : "pickupService", buildPickupBuilt(kind));
+}
+
+function buildPickupBuilt(kind: "crew" | "service") {
   const p = new Parts<Finish>();
   const { rearX, frontX, half } = pickup;
   p.add("paint", prism(sideProfile(), half * 2 - 0.07, 0, 0.035));
@@ -106,6 +111,10 @@ export function buildPickup(kind: "crew" | "service") {
 export const sedan = { rearX: -1.32, frontX: 1.36, r: 0.31, z: 0.76, half: 0.89 };
 
 export function buildSedan() {
+  return realize("sedan", buildSedanBuilt());
+}
+
+function buildSedanBuilt() {
   const p = new Parts<Finish>();
   const { rearX, frontX, r, half } = sedan, R = r + 0.06, base = 0.36;
   const a0 = Math.asin(Math.min(1, (base - r) / R));

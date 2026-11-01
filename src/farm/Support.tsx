@@ -25,8 +25,8 @@ const CREW: { at: Pt; f: number; pose: Pose; look: Look; y?: number }[] = [
   // by the field pickup and the service truck, watching the combine
   { at: [101.0, -112.6], f: 0.15, pose: "tablet", look: STAFF.manager },
   { at: [100.2, -113.6], f: -0.25, pose: "hips", look: STAFF.mechanic },
-  // the tanker's driver, in front of his tractor, arms folded
-  { at: [312.4, 104.9], f: -Math.PI / 2 - 0.7, pose: "cross", look: STAFF.driver },
+  // the tanker's driver, in front of the tractor, arms folded
+  { at: [support.tanker.x - 0.9, support.tanker.z - 5.6], f: -Math.PI / 2 - 0.7, pose: "cross", look: STAFF.driver },
   // the weighman at the scale house door
   { at: [yardPlan.scaleHouse.x + 1.45, yardPlan.scaleHouse.z - 2.3], f: -Math.PI / 2 + 0.3, pose: "cross", look: STAFF.tech },
   // the yard hand at the receiving pit, waving the truck on

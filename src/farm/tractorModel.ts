@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { realize } from "../real/realize";
 import { beam, box, drum, Parts, prism, slab, tube, V } from "../kit/geo";
 import { lugTyre } from "../kit/running";
 import type { Finish } from "../kit/livery";
@@ -18,6 +19,10 @@ export const rowTractor = {
 };
 
 export function buildRowTractor() {
+  return realize("rowTractor", buildRowTractorBuilt());
+}
+
+function buildRowTractorBuilt() {
   const p = new Parts<Finish>();
   const { wheelbase: L, rear, front, hitchX } = rowTractor;
   // frame and front axle
@@ -82,6 +87,10 @@ export function buildRowTractor() {
 
 /** A single-axle water tank trailer (fire standby): a red-banded white tank, hose reel, pump, its drawbar forward to the hitch. Origin under the axle. */
 export function waterTankTrailer(tongue = 3.4) {
+  return realize("tankTrailer", waterTankTrailerBuilt(tongue));
+}
+
+function waterTankTrailerBuilt(tongue = 3.4) {
   const p = new Parts<Finish>();
   p.add("chassis", box(-2.0, tongue - 0.4, 0.55, 0.75, 0.9));
   p.add("chassis", beam(V(1.4, 0.65, 0), V(tongue, 0.55, 0), 0.14));

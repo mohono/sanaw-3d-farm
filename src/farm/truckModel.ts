@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { realize } from "../real/realize";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { beam, box, Parts, plain, prism, tube, V } from "../kit/geo";
 import { roadWheel } from "../kit/running";
@@ -120,6 +121,10 @@ export function trailerFillGeometries(levels = 16) {
 }
 
 export function buildTruck() {
+  return realize("truck", buildTruckBuilt());
+}
+
+function buildTruckBuilt() {
   const unit = new Parts<Finish>(), trl = new Parts<Finish>();
   tractorUnit(unit);
   trailer(trl);
@@ -134,6 +139,10 @@ export function buildTruck() {
 
 /** The roll tarp: one panel across the top from the left rim (rolled over to the right as it opens), and its roll. */
 export function tarpGeometry() {
+  return realize("truckTarp", tarpGeometryBuilt());
+}
+
+function tarpGeometryBuilt() {
   const { x0, x1, half, top } = truck.trailer;
   const len = x1 - x0 - 0.1;
   return {

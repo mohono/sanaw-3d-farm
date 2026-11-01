@@ -4,6 +4,7 @@ import { groundPose } from "./pose";
 import { shadowPatch, softDisc } from "./glow";
 import { plain } from "./geo";
 import { fleetMaterials, type Finish } from "./livery";
+import { REAL } from "../real/flag";
 
 // Vehicles standing still, anywhere on the estate: the fleet's finishes with the lamps off, a
 // soft patch to sit them on the ground, and a whole car park merged into one mesh per finish.
@@ -38,6 +39,15 @@ export type ParkedVehicle = {
   rim?: Finish;
 };
 
+/** Ready to merge, keeping baked contact darkening where a model has it (and none where it hasn't, so they still merge). */
+function mergeable(g: THREE.BufferGeometry) {
+  if (!REAL) return plain(g);
+  const occ = g.index ? (g.toNonIndexed().getAttribute("aOcc") as THREE.BufferAttribute | undefined) : (g.getAttribute("aOcc") as THREE.BufferAttribute | undefined);
+  const p = plain(g);
+  p.setAttribute("aOcc", occ ?? new THREE.BufferAttribute(new Float32Array(p.getAttribute("position").count), 1));
+  return p;
+}
+
 /** A car park as one mesh per finish, each vehicle sat on the drawn ground. */
 export function carPark(list: ParkedVehicle[]) {
   const by = new Map<string, THREE.BufferGeometry[]>();
@@ -49,14 +59,14 @@ export function carPark(list: ParkedVehicle[]) {
     const pose = groundPose(v.x, v.z, Math.cos(v.heading), Math.sin(v.heading), frontX, -rearX, z);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.roll, pose.yaw, pose.pitch, "YZX"));
     const m = new THREE.Matrix4().compose(new THREE.Vector3(v.x, pose.y, v.z), q, new THREE.Vector3(1, 1, 1));
-    for (const [k, g] of v.parts) add(k === "decal" && v.paint ? `#${v.paint}` : k, plain(g.clone()).applyMatrix4(m));
+    for (const [k, g] of v.parts) add(k === "decal" && v.paint ? `#${v.paint}` : k, mergeable(g.clone()).applyMatrix4(m));
     if (v.paint) paints.set(`#${v.paint}`, new THREE.MeshStandardMaterial({ color: v.paint, roughness: 0.32, metalness: 0.55 }));
     for (const x of [rearX, frontX])
       for (const s of [1, -1]) {
         const w = new THREE.Matrix4().makeTranslation(x, r, s * z).multiply(new THREE.Matrix4().makeRotationX(s < 0 ? Math.PI : 0));
         const at = m.clone().multiply(w);
-        add("rubber", plain(v.wheel.tyre.clone()).applyMatrix4(at));
-        add(v.rim ?? "steel", plain(v.wheel.rim.clone()).applyMatrix4(at));
+        add("rubber", mergeable(v.wheel.tyre.clone()).applyMatrix4(at));
+        add(v.rim ?? "steel", mergeable(v.wheel.rim.clone()).applyMatrix4(at));
       }
   }
   return [...by].map(([k, gs]) => ({ geo: mergeGeometries(gs), mat: paints.get(k) ?? mats[k as Finish] }));

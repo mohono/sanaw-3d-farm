@@ -25,9 +25,9 @@ const V_BALE = 2.6, V_TURN = 1.5, V_ROAD = 3.8;
  */
 const BALE_AT = [0.3, 0.63, 0.95], WRAP = 10, DROP_AT = 6.5;
 const DROP_BEHIND = -rowTractor.hitchX + baler.tongue - (baler.backX - baler.baleR - 0.15);
-const NORTH = -Math.PI / 2, SOUTH = Math.PI / 2, WEST = Math.PI;
-/** Where it waits between rounds: on last week's stubble at the front, facing west. */
-export const balerHome = { x: 160, z: 104 };
+const NORTH = -Math.PI / 2, SOUTH = Math.PI / 2, EAST = 0;
+/** Where it waits between rounds: on last week's stubble at the east end, north of the plough's land and clear of the grain cart's lanes, facing east. */
+export const balerHome = { x: 306, z: 84 };
 
 const passX = (k: number) => passX0 + (k + 0.5) * passWidth;
 const north = (k: number) => k % 2 === 0;
@@ -66,7 +66,7 @@ function others(t: number): Box[] {
 }
 
 // ── the route: home, every windrow in turn with a loop turn between, home again ─────────────
-const path = new Path({ x: balerHome.x, z: balerHome.z, h: WEST });
+const path = new Path({ x: balerHome.x, z: balerHome.z, h: EAST });
 type Row = { k: number; sIn: number; sOut: number };
 const rows: Row[] = [];
 {
@@ -84,7 +84,7 @@ const rows: Row[] = [];
 function homeFrom(k: number) {
   const p = new Path({ x: passX(k), z: rowEnds(k).zOut, h: north(k) ? NORTH : SOUTH });
   if (north(k)) p.to(passX(k) + passWidth / 2, passZ0 - LAG - 1, SOUTH, passWidth / 4).line(passX(k) + passWidth / 2, passZ1 + LAG + 3);
-  p.to(balerHome.x + 14, balerHome.z, WEST, 7).line(balerHome.x, balerHome.z);
+  p.to(balerHome.x - 14, balerHome.z, EAST, 7).line(balerHome.x, balerHome.z);
   return p;
 }
 

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { realize } from "../real/realize";
 import { beam, box, drum, Parts, prism, tube, V } from "../kit/geo";
 import { lugTyre } from "../kit/running";
 import type { Finish } from "../kit/livery";
@@ -23,6 +24,10 @@ function frontProfile(): [number, number][] {
 }
 
 export function buildBaler() {
+  return realize("baler", buildBalerBuilt());
+}
+
+function buildBalerBuilt() {
   const p = new Parts<Finish>();
   const { wheel, reel } = balerParts;
   // the main frame and axle, the fixed front of the chamber with its side shields
@@ -64,6 +69,10 @@ export function buildBaler() {
 
 /** The tailgate, in a frame whose origin is its hinge: the rear half of the chamber, its belts' rollers showing at the sides, lamps and the slow-vehicle triangle. */
 export function buildTailgate() {
+  return realize("balerTailgate", buildTailgateBuilt());
+}
+
+function buildTailgateBuilt() {
   const p = new Parts<Finish>();
   const [hx, hy] = balerParts.hinge;
   const { x: cx, y: cy, r } = balerParts.chamber;
@@ -90,6 +99,10 @@ export function buildTailgate() {
 
 /** The pickup reel, in a frame centred on its axle: the drum and its rows of spring tines. */
 export function buildReel() {
+  return realize("balerReel", buildReelBuilt());
+}
+
+function buildReelBuilt() {
   const p = new Parts<Finish>();
   const { r, w } = balerParts.reel;
   p.add("chassis", drum(0, 0, 0, r * 0.7, w, 12));

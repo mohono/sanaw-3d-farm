@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { realize } from "../real/realize";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { beam, box, drum, Parts, plain, prism, slab, tube, V } from "../kit/geo";
 import { crawlerBelt, crawlerLug, lugTyre } from "../kit/running";
@@ -237,7 +238,11 @@ function header(p: P) {
 }
 
 /** The reel, about its own centre, axle along z: centre tube, spiders, six bats with tines. */
-export function reelGeometry(): Map<Finish, THREE.BufferGeometry> {
+export function reelGeometry() {
+  return realize("combineReel", reelGeometryBuilt());
+}
+
+function reelGeometryBuilt(): Map<Finish, THREE.BufferGeometry>  {
   const p = new Parts<Finish>();
   const half = combine.header.width / 2 - 0.25, r = combine.reel.r;
   p.add("chassis", tube(V(0, 0, -half), V(0, 0, half), 0.085, 12));
@@ -256,7 +261,11 @@ export function reelGeometry(): Map<Finish, THREE.BufferGeometry> {
 }
 
 /** The unload auger about its turret pivot: tube along +x, elbow, the spout pointing down at the end. */
-export function augerGeometry(): Map<Finish, THREE.BufferGeometry> {
+export function augerGeometry() {
+  return realize("combineAuger", augerGeometryBuilt());
+}
+
+function augerGeometryBuilt(): Map<Finish, THREE.BufferGeometry>  {
   const p = new Parts<Finish>();
   const { len, r } = combine.auger;
   p.add("paint", tube(V(0, 0, 0), V(len, 0.35, 0), r, 16));
@@ -271,6 +280,10 @@ export function augerGeometry(): Map<Finish, THREE.BufferGeometry> {
 
 /** One spreader disc with its paddles, horizontal, about its centre. */
 export function discGeometry() {
+  return realize("combineDisc", discGeometryBuilt());
+}
+
+function discGeometryBuilt() {
   const r = combine.discs.r;
   const parts = [plain(new THREE.CylinderGeometry(r, r, 0.03, 20))];
   for (let k = 0; k < 4; k++) parts.push(plain(new THREE.BoxGeometry(r * 0.9, 0.12, 0.03).translate(r * 0.45, 0.06, 0).rotateY((k / 4) * Math.PI * 2)));
@@ -279,6 +292,10 @@ export function discGeometry() {
 
 /** The rotary radiator screen: a horizontal perforated disc with radial ribs, about its centre. */
 export function screenGeometry() {
+  return realize("combineScreen", screenGeometryBuilt());
+}
+
+function screenGeometryBuilt() {
   const r = combine.screen.r;
   const parts = [plain(new THREE.CylinderGeometry(r, r, 0.04, 32))];
   for (let k = 0; k < 8; k++) parts.push(plain(new THREE.BoxGeometry(r * 0.95, 0.06, 0.05).translate(r * 0.48, 0.04, 0).rotateY((k / 8) * Math.PI * 2)));
@@ -287,6 +304,10 @@ export function screenGeometry() {
 }
 
 export function buildCombine() {
+  return realize("combine", buildCombineBuilt());
+}
+
+function buildCombineBuilt() {
   const p = new Parts<Finish>();
   body(p);
   runningGear(p);

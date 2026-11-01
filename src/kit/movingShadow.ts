@@ -18,7 +18,7 @@ export const MOVING = 1;
 export const movingShadow = {
   map: { value: null as THREE.Texture | null },
   /** one view per atlas tile */
-  matrices: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) },
+  matrices: { value: Array.from({ length: 6 }, () => new THREE.Matrix4()) },
   /** the sun's direction (world, unit), for the slope-scaled offset */
   sun: { value: new THREE.Vector3(0, 1, 0) },
   /** x: tiles in use, y: texel size in the atlas, z: depth bias, w: strength */
@@ -28,7 +28,7 @@ export const movingShadow = {
 const pars = /* glsl */ `
 #ifdef MOVING_SHADOW
 uniform sampler2D uMovMap;
-uniform mat4 uMovMats[4];
+uniform mat4 uMovMats[6];
 uniform vec4 uMovParams;
 uniform vec3 uMovSun;
 /** Depth from the RGBA packing MeshDepthMaterial writes (three's packing chunk isn't in lit shaders). */
@@ -50,7 +50,7 @@ float movingShade(vec3 viewPos, vec3 viewNormal) {
     vec4 c = uMovMats[i] * vec4(wp, 1.0);
     vec3 q = c.xyz / c.w * 0.5 + 0.5;
     if (q.x < e || q.x > 1.0 - e || q.y < e || q.y > 1.0 - e || q.z > 1.0) continue;
-    vec2 uv = (q.xy + vec2(mod(float(i), 2.0), floor(float(i) * 0.5))) * 0.5;
+    vec2 uv = (q.xy + vec2(mod(float(i), 3.0), floor(float(i) / 3.0))) * vec2(1.0 / 3.0, 0.5);
     float d = q.z - d0;
     float t = step(d, movUnpack(texture2D(uMovMap, uv + vec2(-o.x, -o.y)))) + step(d, movUnpack(texture2D(uMovMap, uv + vec2(o.x, -o.y))))
       + step(d, movUnpack(texture2D(uMovMap, uv + vec2(-o.x, o.y)))) + step(d, movUnpack(texture2D(uMovMap, uv + vec2(o.x, o.y))));
@@ -126,7 +126,9 @@ export class MovingShadowPass {
     size: number,
     private every = 1,
   ) {
-    this.target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    // three tiles across and two up: a size that divides by both, so the tiles land on whole texels
+    const s = Math.round(size / 6) * 6;
+    this.target = new THREE.WebGLRenderTarget(s, s, { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
     this.cam.layers.set(MOVING);
     movingShadow.sun.value.copy(sun).normalize();
   }
@@ -142,7 +144,7 @@ export class MovingShadowPass {
     }
     // claimed here rather than when built: React may build a pass twice and keep only one
     movingShadow.map.value = this.target.texture;
-    const size = this.target.width, tile = size / 2, count = Math.min(casters.length, movingShadow.matrices.value.length);
+    const size = this.target.width, tileW = size / 3, tileH = size / 2, count = Math.min(casters.length, movingShadow.matrices.value.length);
     movingShadow.params.value.y = 1 / size;
     movingShadow.params.value.x = count;
     movingShadow.params.value.z = 0.06 / (this.cam.far - this.cam.near);
@@ -167,9 +169,9 @@ export class MovingShadowPass {
       cam.updateMatrixWorld();
       cam.updateProjectionMatrix();
       movingShadow.matrices.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-      const tx = (i % 2) * tile, ty = (i >> 1) * tile;
-      this.target.viewport.set(tx, ty, tile, tile);
-      this.target.scissor.set(tx, ty, tile, tile);
+      const tx = (i % 3) * tileW, ty = Math.floor(i / 3) * tileH;
+      this.target.viewport.set(tx, ty, tileW, tileH);
+      this.target.scissor.set(tx, ty, tileW, tileH);
       gl.setRenderTarget(this.target); // (applies the tile)
       gl.render(scene, cam);
     }

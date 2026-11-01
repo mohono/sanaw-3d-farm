@@ -1,3 +1,4 @@
+import { REAL } from "../real/flag";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { fieldA } from "./layout";
@@ -114,6 +115,14 @@ function canopyMaterial() {
         if (abs(abs(tm - 10.0) - 0.9) < 0.26) discard;
         // the same ripe-wheat colouring the ground used to carry, so the hero view keeps its look
         vec3 strawC = texture2D(map, p * 0.14).rgb;
+        ${REAL ? `
+        // from the air the texture's 7 m repeat would show as cloth: it fades to its mean as pixels widen, and long
+        // drilling and spraying streaks, never repeating, carry the crop instead
+        vec2 pdx = dFdx(p), pdy = dFdy(p);
+        float pm = sqrt(abs(pdx.x * pdy.y - pdx.y * pdy.x));
+        strawC = mix(strawC, textureLod(map, vec2(0.5), 12.0).rgb, smoothstep(0.03, 0.2, pm));
+        float streak = texture2D(map, vec2(p.x * 0.31, p.y * 0.0033)).g * 0.6 + texture2D(uGrass, vec2(p.x * 0.083, p.y * 0.0019)).g * 0.4;
+        strawC *= 0.74 + 1.05 * streak;` : ""}
         vec3 c = mix(strawC * vec3(1.3, 1.0, 0.45), vec3(0.8, 0.58, 0.26), 0.55);
         float macro = texture2D(map, p * 0.0014).r * 0.6 + texture2D(uGrass, p * 0.0046).g * 0.4;
         c *= 0.86 + 0.3 * macro;

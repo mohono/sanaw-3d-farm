@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { tube, V } from "./geo";
 import { receiveMovingShadow } from "./movingShadow";
+import { REAL } from "../real/flag";
+import { realFigure } from "../real/people";
 
 // Farm workers, low-poly and seen from a distance: boots, work trousers, a shirt under a
 // hi-vis vest with its two reflective bands, a cap or a hard hat. Each figure is two meshes:
@@ -45,6 +47,8 @@ function arm(pose: Pose, s: number): [THREE.Vector3, THREE.Vector3, THREE.Vector
 
 /** One worker: the body (feet to shoulders, with the arms) and the head (relative to the neck pivot). */
 export function figureGeometry(pose: Pose, look: Look) {
+  const real = REAL ? realFigure(pose, look) : null;
+  if (real) return real;
   const body: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, c: string) => body.push(colored(g, c));
   for (const s of [-1, 1]) {

@@ -1,3 +1,4 @@
+import { REAL } from "../real/flag";
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Combine } from "./Combine";
@@ -14,6 +15,7 @@ import { PumpStation } from "./PumpStation";
 import { WaterHub } from "./WaterHub";
 import { Support } from "./Support";
 import { Baler } from "./Baler";
+import { Plough } from "./Plough";
 import { YardLights } from "./Lights";
 import { FarmFences } from "./FarmFences";
 import { WeatherStation } from "./WeatherStation";
@@ -22,6 +24,7 @@ import { farmClock, tickFarm } from "../kit/clock";
 import { harvest, syncHarvest } from "./harvest";
 import { combineAt } from "./route";
 import { balerAt } from "./baler";
+import { ploughAt } from "./plough";
 import { farm } from "./state";
 import { MovingShadowPass } from "../kit/movingShadow";
 import { sunDirection } from "../land/SkyDome";
@@ -36,6 +39,7 @@ function Ticker() {
     const st = (farm.combine = combineAt(farmClock.t));
     farm.logistics = logisticsAt(farmClock.t);
     farm.baler = balerAt(farmClock.t);
+    farm.plough = [ploughAt(farmClock.t, 0), ploughAt(farmClock.t, 1)];
     Object.assign(harvest, st.harvest);
     harvest.baled = farm.baler.baled;
     syncHarvest();
@@ -47,7 +51,7 @@ function Ticker() {
 function MovingShadows({ tier }: { tier: Tier }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const pass = useMemo(() => new MovingShadowPass(sunDirection(), tier === "low" ? 1024 : 2048), [tier]);
+  const pass = useMemo(() => new MovingShadowPass(sunDirection(), tier === "low" ? 1024 : REAL ? 4096 : 2048), [tier]);
   useEffect(() => () => pass.target.dispose(), [pass]);
   useFrame(() => pass.render(gl, scene), -1);
   return null;
@@ -70,6 +74,7 @@ export function Farm({ tier }: { tier: Tier }) {
     ["combine", <Combine />],
     ["cart", <GrainCart />],
     ["baler", <Baler />],
+    ["plough", <Plough />],
     ["truck", <Truck />],
     ["yard", <GrainYard />],
     ["support", <Support />],

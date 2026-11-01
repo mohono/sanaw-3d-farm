@@ -24,7 +24,7 @@ const P0 = 0.18, P1 = 0.72;
  * the north end; how far south it runs back (clear of the combine's turns at the block's edge),
  * and on the last trip of the cycle further still (clear of the combine driving home).
  */
-const ZQ = 75, ZN = passZ0 + 10, ZS = 62, ZS_LAST = 90;
+const ZQ = 75, ZN = passZ0 + 10, ZS = 62, ZS_LAST = 80;
 const UNLOADS = fieldA.passes / 2;
 /** The combine's spout, unloading, in its own frame (behind the front axle, out to the left). */
 const spoutLocal = (() => {

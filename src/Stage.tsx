@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, PerformanceMonitor } from "@react-three/drei";
 import { Bloom, BrightnessContrast, ChromaticAberration, EffectComposer, HueSaturation, N8AO, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
@@ -31,7 +31,12 @@ import { DetailPatches } from "./land/DetailPatch";
 import { Farm } from "./farm/Farm";
 import { Estate } from "./estate/Estate";
 import { Smart } from "./smart/Smart";
-import { detectTier, refreshShadows, tickShadows, type Tier } from "./perf";
+import { detectTier, refreshShadows, tickShadows, tierLocked, type Tier } from "./perf";
+import { MAX_DPR, MAX_QUALITY, REAL } from "./real/flag";
+
+// the realistic version's own parts load only when it is on: the normal page doesn't carry them
+const RealPost = lazy(() => import("./real/RealPost").then((m) => ({ default: m.RealPost })));
+const RealExtras = lazy(() => import("./real/RealExtras").then((m) => ({ default: m.RealExtras })));
 
 /**
  * The sun, placed exactly where it is in the photographed sky, so shadows agree with the photo.
@@ -132,13 +137,13 @@ export function Stage() {
   return (
     <Canvas
       shadows
-      dpr={dpr}
+      dpr={MAX_QUALITY ? MAX_DPR : dpr}
       frameloop={low ? "demand" : "always"}
       gl={{ antialias: false, powerPreference: "high-performance" }}
       camera={{ position: camera.position, fov: camera.fov, near: 0.5, far: 12000 }}
       onCreated={({ scene, gl }) => {
-        // the haze starts beyond the estate, so the opening view sees all of it clearly
-        scene.fog = new THREE.Fog(sky.haze, 650, 2700);
+        // the haze starts beyond the estate and its tree belt (994 and 1098 m deep in the opening view), so all of it is clear
+        scene.fog = new THREE.Fog(sky.haze, 1100, 2700);
         if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __tier: tier });
       }}
     >
@@ -151,6 +156,7 @@ export function Stage() {
         onDecline={() => {
           if (performance.now() < SETTLE_MS) return;
           if (!low) {
+            if (tierLocked()) return;
             setTier("low");
             setDpr((d) => Math.min(1, d));
           } else if (dpr > 0.75) {
@@ -164,7 +170,7 @@ export function Stage() {
       <Suspense fallback={null}>
         <SkyDome />
         {/* image-based light from the same panorama, turned to match the dome */}
-        <Environment files="/hdri/straw_1k.hdr" environmentIntensity={0.7} environmentRotation={[0, -uOffset * Math.PI * 2 + Math.PI / 2, 0]} />
+        <Environment files={REAL ? "/hdri/goegap_1k.hdr" : "/hdri/straw_1k.hdr"} environmentIntensity={REAL ? 0.78 : 0.7} environmentRotation={[0, -uOffset * Math.PI * 2 + Math.PI / 2, 0]} />
         <Sun tier={tier} />
         <Landscape />
         <Wheat />
@@ -190,7 +196,10 @@ export function Stage() {
         <Settlements />
         <Birds />
         <DetailPatches />
-        {low ? (
+        {REAL && <RealExtras />}
+        {REAL ? (
+          <RealPost />
+        ) : low ? (
           <EffectComposer multisampling={0}>
             <SMAA />
             <ToneMapping mode={ToneMappingMode.NEUTRAL} />

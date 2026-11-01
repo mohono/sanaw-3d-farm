@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { realize } from "../real/realize";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { beam, box, drum, Parts, plain, prism, slab, tube, V } from "../kit/geo";
 import { beltGeometry, beltLoop, crawlerLug, type Wheel } from "../kit/running";
@@ -82,6 +83,10 @@ function handrail(p: P, a: THREE.Vector3, b: THREE.Vector3, h: number) {
 
 /** The tractor's front half (engine, cab, front tracks) about the joint, and its rear half (rear tracks, hitch). */
 export function buildTractor() {
+  return realize("cartTractor", buildTractorBuilt());
+}
+
+function buildTractorBuilt() {
   const front = new Parts<Finish>(), rear = new Parts<Finish>();
   const { trackX, trackZ, trackW, hitchX } = tractor;
   const wheels = quadTrackWheels();
@@ -186,6 +191,10 @@ export function cartFillGeometries(levels = 16) {
 }
 
 export function buildCart() {
+  return realize("cart", buildCartBuilt());
+}
+
+function buildCartBuilt() {
   const p = new Parts<Finish>();
   const { bin, trackZ, trackW, hitchX } = cart;
   for (const s of [-1, 1]) trackUnit(p, 0, s * trackZ, trackW, cartTrackWheels(), true);
@@ -234,6 +243,10 @@ export function buildCart() {
 
 /** The folding upper auger tube, about its pivot: along +z (folded it lies across the bin's front, pointing right). */
 export function cartAugerGeometry() {
+  return realize("cartAuger", cartAugerGeometryBuilt());
+}
+
+function cartAugerGeometryBuilt() {
   const p = new Parts<Finish>();
   const { len, r } = cart.auger;
   p.add("paint", tube(V(0, 0, 0.1), V(0, 0, len), r, 16));
@@ -244,6 +257,10 @@ export function cartAugerGeometry() {
 
 /** The spout at the auger's end: a short downturn and its rubber sock, hanging straight down from the origin. */
 export function cartSpoutGeometry() {
+  return realize("cartSpout", cartSpoutGeometryBuilt());
+}
+
+function cartSpoutGeometryBuilt() {
   const p = new Parts<Finish>();
   p.add("chassis", tube(V(0, 0.05, 0), V(0, -0.25, 0), cart.auger.r * 0.95, 14));
   p.add("rubber", tube(V(0, -0.25, 0), V(0, -0.45, 0), cart.auger.r * 0.9, 12, cart.auger.r));

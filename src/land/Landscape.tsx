@@ -1,3 +1,5 @@
+import { REAL } from "../real/flag";
+import { realGroundGLSL } from "../real/ground";
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -9,6 +11,7 @@ import { wind, windGLSL } from "./wind";
 import { cloudClock } from "./clouds";
 import { farGroundGLSL, farMarksGLSL } from "./farGround";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
+import { ploughGLSL, ploughUniform } from "../farm/plough";
 import { yardLane } from "../farm/layout";
 import { sunDirection } from "./SkyDome";
 import { receiveMovingShadow } from "../kit/movingShadow";
@@ -35,6 +38,8 @@ function terrainGeometry() {
  *  - track: dirt with two darker tyre ruts and a grassy middle (painted in the map)
  *  - Field A's wheat turns to fresh stubble wherever the harvest mask says it has been cut,
  *    with the straw windrow the combine drops down each pass and its pressed track pair
+ *  - and that stubble turns to fresh earth wherever the plough mask says it has been turned,
+ *    each furrow slice leaning over the last and catching the low sun on its crest
  */
 function groundMaterial() {
   const maps = fieldMaps();
@@ -51,6 +56,7 @@ function groundMaterial() {
     uDetail: { value: world.size / DETAIL },
     uTime: wind.uniforms.uTime,
     uHarvest: harvestUniform,
+    uPlough: ploughUniform,
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -63,6 +69,7 @@ function groundMaterial() {
         uniform vec4 uNearRect;
         ${windGLSL}
         ${harvestGLSL}
+        ${ploughGLSL}
         ${farGroundGLSL}
         const vec2 SUN_XZ = vec2(${sunXZ.x.toFixed(4)}, ${sunXZ.y.toFixed(4)});
         // a soft line of width w (metres) every 'period' metres along coordinate x. Below a pixel it thins to the share of
@@ -115,6 +122,10 @@ function groundMaterial() {
         float hWindrow = 1.0 - smoothstep(0.5, 0.75 + hAA, abs(hAcross) - speck * 0.15);
         float hTrack = 1.0 - smoothstep(0.34, 0.42 + hAA, abs(abs(hPath.x) - 1.6));
         vec2 hFw = fwidth(wxz);
+        // the plough's lines, not quite ruler straight: the open furrow between its strips; and how far a slice leans at this pixel, for the light
+        float plZ = wxz.y + sin(wxz.x * 0.045) * 0.2 + sin(wxz.x * 0.19) * 0.05;
+        float plDead = lines(plZ, PL_W, 0.0, 0.22);
+        float plTilt = 0.0;
 
         // --- each pixel computes only its own surface (types are large, coherent patches) ---
         vec3 col;
@@ -156,6 +167,19 @@ function groundMaterial() {
             // the standing crop's edge throws a long shadow over the fresh stubble in this low sun
             if (baled < 0.5) stub *= 1.0 - 0.36 * harvestShade(wxz, SUN_XZ);
             col = mix(col, stub, hCut);
+            // turned by the plough: dark fresh earth in furrow slices 0.4 m across (fading out before a slice drops below a pixel)
+            float pl = ploughedCut(wxz, hFw);
+            if (pl > 0.001) {
+              float slice = fract(plZ / 0.4);
+              float sharp = clamp(1.0 - hFw.y / 0.13, 0.0, 1.0);
+              float crest = slice < 0.7 ? slice / 0.7 : (1.0 - slice) / 0.3;
+              float clods = DTEX(uSoil, 2.7).r;
+              vec3 earth = mix(soilC * vec3(1.05, 0.92, 0.8), vec3(dot(soilC, vec3(0.33))), 0.3) * 1.3 * (0.86 + 0.3 * macro) * (0.8 + 0.4 * clods);
+              earth *= mix(1.0, (0.7 + 0.45 * crest) * (0.78 + 0.44 * DTEX(uSoil, 1.1).g), sharp);
+              earth *= 1.0 - plDead * 0.3;
+              col = mix(col, earth, pl);
+              plTilt = (slice < 0.7 ? 0.09 : -0.21) * sharp * pl;
+            }
           }
         } else if (type < 5.5 && type > 4.5) {
           // stubble: pale chopped-straw windrows over short stubble and bare soil
@@ -190,10 +214,13 @@ function groundMaterial() {
           else if (type < 6.5) col = mix(soilC * vec3(1.08, 0.98, 0.84), vec3(0.66, 0.58, 0.46), 0.35) * (0.85 + 0.3 * speck) * (0.9 + 0.2 * macro); // yard
           else col = mix(soilC, vec3(0.62, 0.55, 0.45), 0.3) * 0.82; // rut
         }
+        ${REAL ? realGroundGLSL : ""}
         ${farMarksGLSL}
         col *= (type > 0.5 && type < 6.5) ? lightVar : 1.0;
         diffuseColor.rgb *= col;`,
-      );
+      )
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        if (plTilt != 0.0) normal = normalize(normal + (viewMatrix * vec4(0.0, 0.0, plTilt, 0.0)).xyz);`);
   };
   return receiveMovingShadow(m);
 }

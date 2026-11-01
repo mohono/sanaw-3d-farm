@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { weathered } from "./weather";
 import { receiveMovingShadow } from "./movingShadow";
+import { REAL } from "../real/flag";
+import { withOcclusion } from "../real/occ";
 
 // The farm's own fleet colours: warm ivory bodywork, graphite chassis and running gear, a deep
 // teal stripe, white cab roofs. Chosen to match no real manufacturer, and nothing carries a
@@ -84,5 +86,6 @@ export function fleetMaterials() {
   for (const m of Object.values(cache)) receiveMovingShadow(m);
   // and they have been working all day: grime low down, dust on every flat
   for (const k of ["paint", "accent", "chassis", "steel", "roof", "rim", "black", "orange", "decal"] as const) weathered(cache[k], "machine");
+  if (REAL) for (const m of Object.values(cache)) withOcclusion(m);
   return cache;
 }

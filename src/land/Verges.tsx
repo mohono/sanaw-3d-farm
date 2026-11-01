@@ -1,3 +1,4 @@
+import { REAL } from "../real/flag";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { distToLine, distToTrack, offsetLine, road, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth } from "./layout";
@@ -89,6 +90,8 @@ export function Verges() {
 
   const material = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({ map: grassTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
+    // from the air, straw-dry tufts and not dark flakes
+    if (REAL) m.color.setRGB(1.9, 1.62, 1.05);
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = wind.uniforms.uTime;
       sh.vertexShader = sh.vertexShader

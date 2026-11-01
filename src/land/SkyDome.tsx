@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { sky } from "./config";
+import { REAL } from "../real/flag";
 
 const loader = new THREE.TextureLoader();
 const load = (url: string) => {
@@ -20,9 +21,41 @@ export function sunDirection() {
   const az = (sky.sunU - 0.5 - uOffset) * Math.PI * 2;
   // the dome squeezes the photo vertically; the light follows where the sun now appears,
   // but never lower than a few degrees so the land still gets long, low shadows
-  const e = THREE.MathUtils.degToRad(Math.max(6, sky.sunElevation / sky.squeeze));
+  // (the realistic version's sun stands a little higher: still a July evening, but the flat land gets real light and long shadows)
+  const e = THREE.MathUtils.degToRad(REAL ? sky.sunElevation : Math.max(6, sky.sunElevation / sky.squeeze));
   return new THREE.Vector3(Math.cos(az) * Math.cos(e), Math.sin(e), Math.sin(az) * Math.cos(e)).normalize();
 }
+
+/** The realistic version's dome: the whole horizon band is sharp, with no vertical squeeze, and below it the sky's own low colour takes over. */
+const realDome = /* glsl */ `
+  uniform sampler2D uPano, uCrop;
+  uniform float uOffset;
+  uniform vec4 uCrop0;
+  uniform vec3 uSun;
+  varying vec3 vDir;
+  void main() {
+    vec3 d = normalize(vDir);
+    float u = fract(atan(d.z, d.x) / 6.2831853 + 0.5 + uOffset);
+    float e = degrees(asin(clamp(d.y, -1.0, 1.0)));
+    // the photo's hills stood close to its camera. Pressed down, they stand as a far range on the plain's horizon;
+    // above them the sky runs back to its true scale
+    float pe = e < 0.0 ? e : (e < 5.0 ? e * 2.3 : e + 6.5);
+    // fixed mip levels: the azimuth's wrap would otherwise show as a seam
+    vec3 col = textureLod(uPano, vec2(u, pe / 180.0 + 0.5), 1.0).rgb;
+    float v = (pe - uCrop0.z) / (uCrop0.w - uCrop0.z);
+    if (v > 0.0 && v < 1.0) col = mix(col, textureLod(uCrop, vec2(u, v), 0.0).rgb, clamp(min(v, 1.0 - v) * 12.0, 0.0, 1.0));
+    // the air's colour here: the same sum the land's haze uses
+    vec3 haze = textureLod(uPano, vec2(u, 8.0 / 180.0 + 0.5), 4.0).rgb;
+    float mu = dot(d, uSun);
+    float hg = 0.4816 / pow(1.5184 - 1.44 * mu, 1.5);
+    haze += vec3(1.0, 0.72, 0.46) * 0.018 * hg;
+    // tens of kilometres of evening air stand between us and that range
+    float dark = 1.0 - smoothstep(0.25, 0.75, dot(col, vec3(0.3, 0.6, 0.1)));
+    col = mix(col, haze * vec3(0.86, 0.9, 0.98), (1.0 - smoothstep(0.0, 5.5, e)) * mix(0.25, 0.72, dark));
+    col = mix(haze, col, smoothstep(-1.0, 0.2, e));
+    gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+  }`;
 
 /**
  * The real photographed sky and horizon on a huge inverted sphere.
@@ -38,12 +71,13 @@ export function SkyDome() {
       depthWrite: false,
       fog: false,
       uniforms: {
-        uPano: { value: load("/sky/pano.jpg") },
-        uCrop: { value: load("/sky/horizon.jpg") },
+        uPano: { value: load(REAL ? "/sky/real_pano.jpg" : "/sky/pano.jpg") },
+        uCrop: { value: load(REAL ? "/sky/real_band.jpg" : "/sky/horizon.jpg") },
         uOffset: { value: uOffset },
         uCrop0: { value: new THREE.Vector4(c.u0, c.u1, c.e0, c.e1) },
         uHaze: { value: new THREE.Color(sky.haze) },
         uSqueeze: { value: sky.squeeze },
+        uSun: { value: sunDirection() },
       },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
@@ -52,7 +86,7 @@ export function SkyDome() {
           gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
           gl_Position.z = gl_Position.w; // always on the far plane
         }`,
-      fragmentShader: /* glsl */ `
+      fragmentShader: REAL ? realDome : /* glsl */ `
         uniform sampler2D uPano, uCrop;
         uniform float uOffset;
         uniform vec4 uCrop0;

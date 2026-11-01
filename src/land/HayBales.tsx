@@ -6,7 +6,7 @@ import { groundAt } from "./terrain";
 import { tex } from "./textures";
 import { rng } from "./Wheat";
 import { ground } from "./config";
-import { fieldA, passWidth, passX0, yardPlan } from "../farm/layout";
+import { yardPlan } from "../farm/layout";
 
 /** End face of a round bale: the rolled straw spiral, drawn on a canvas. */
 function endTexture() {
@@ -66,13 +66,8 @@ export function HayBales() {
     scatter(stubble[2].pts, 110, -1180, -620, -110, 290, 24);
     scatter(stubble[0].pts, 22, -470, -292, -150, -40, 26);
     scatter(stubble[1].pts, 14, 270, 530, 345, 462, 26);
-    // the front of Field A, harvested last week: bales where the baler dropped them along each windrow
-    // (none on the lanes the combine and the grain cart use across it)
     // (their own random stream, so the bales above stay where they were)
     const rb = rng(43);
-    for (let x = passX0 - passWidth / 2; x < fieldA.x1 - 4; x += passWidth)
-      for (let z = fieldA.liveZ1 + 72 + rb() * 6; z < fieldA.z1 - 6; z += 22 + rb() * 18)
-        if (rb() < 0.3) out.push({ x: x + (rb() - 0.5) * 1.5, z, rot: (rb() - 0.5) * 0.4 }); // most already carted to the stack
     // the stack in the grain yard: rows of round bales end to end, each row bedded in the grooves of the one below
     const st = yardPlan.baleStack, D = 1.5;
     for (let row = 0; row < 3; row++)

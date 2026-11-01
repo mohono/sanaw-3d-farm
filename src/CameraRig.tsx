@@ -5,6 +5,7 @@ import type { MapControls as MapControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { camera as cam } from "./land/config";
 import { heightAt } from "./land/terrain";
+import { REAL } from "./real/flag";
 
 /** How far the view centre may travel across the land, in metres from the origin. */
 const BOUNDS = 1400;
@@ -44,7 +45,7 @@ export function CameraRig() {
     if (!c) return;
     // idle hover drift, only until the visitor takes over (scaled up: the opening view is far off)
     if (!touched.current) {
-      const t = s.clock.elapsedTime, k = 2.5;
+      const t = s.clock.elapsedTime, k = REAL ? 0.7 : 2.5;
       c.target.set(base.x + (Math.sin(t * 0.21) * 0.9 + Math.sin(t * 0.53) * 0.25) * k, base.y + Math.sin(t * 0.17 + 1) * 0.45 * k, base.z + Math.sin(t * 0.13) * 0.6 * k);
     }
     // keep the view centre on the land and on the ground

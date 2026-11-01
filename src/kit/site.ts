@@ -3,6 +3,8 @@ import { weathered } from "./weather";
 import { rng } from "../land/Wheat";
 import { receiveMovingShadow } from "./movingShadow";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { REAL } from "../real/flag";
+import { upgradeSite } from "../real/materials";
 
 // Finishes for the farm's structures: hot-dip galvanised corrugated steel (grain bins, the
 // leg), profiled cladding and roof sheet (sheds), concrete, glass, safety yellow, white
@@ -252,6 +254,7 @@ export function siteMaterials() {
     // the estate's own colour (the fleet's stripe, the signs' band): gate arch, flagpole, trims
     teal: std({ color: "#1d5b58", roughness: 0.45, metalness: 0.3 }),
   };
+  if (REAL) upgradeSite(cache);
   for (const m of Object.values(cache)) receiveMovingShadow(m);
   // weathered by a few seasons
   for (const k of ["binWall", "galv", "galvDark", "grate"] as const) weathered(cache[k], "galv");

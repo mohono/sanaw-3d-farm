@@ -24,7 +24,7 @@ import { noMovingShadow, shadowPatch } from "../kit/glow";
 // the tailgate swings up, the bale rolls out over the kicker onto the stubble and the gate
 // closes. The bales lie where they fell until the block grows back.
 
-const GLARE: GlareSpot[] = [
+export const TRACTOR_GLARE: GlareSpot[] = [
   ...[-1, 1].map((s): GlareSpot => ({ p: [rowTractor.wheelbase + 0.78, 1.62, s * 0.36], n: [1, 0, 0], size: 1.6 })),
   ...[-1, 1].map((s): GlareSpot => ({ p: [0.97, 2.97, s * 0.5], n: [1, -0.2, 0], size: 1.4 })),
 ];
@@ -154,7 +154,7 @@ export function Baler() {
           <cylinderGeometry args={[0.08, 0.09, 0.14, 12]} />
         </mesh>
         <MachineBeam at={[1.0, 2.97, 0]} pitch={0.28} len={12} r0={0.55} r1={4.4} />
-        <Glare spots={GLARE} />
+        <Glare spots={TRACTOR_GLARE} />
       </group>
       <group ref={bal}>
         <Merged parts={b.parts} />

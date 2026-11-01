@@ -1,3 +1,5 @@
+import { REAL } from "../real/flag";
+import { getPack } from "../real/realize";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -149,7 +151,7 @@ const stake = new THREE.Color("#8f9598"), tie = new THREE.Color("#2b2d2e"), pipe
 
 function Patch() {
   const camera = useThree((s) => s.camera);
-  const geos = useMemo(() => ({ wood: woodGeometry(), leaf: leafGeometry(), fruit: new THREE.IcosahedronGeometry(1, 1) }), []);
+  const geos = useMemo(() => ({ wood: woodGeometry(), leaf: leafGeometry(), fruit: (REAL && getPack("apple")?.get("self")) || new THREE.IcosahedronGeometry(1, 1) }), []);
   const mats = useMemo(
     () => ({
       wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),

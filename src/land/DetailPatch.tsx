@@ -7,6 +7,7 @@ import { groundAt, heightAt } from "./terrain";
 import { rng, tuftGeometry, wheatTexture } from "./Wheat";
 import { wind, windGLSL } from "./wind";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
+import { ploughGLSL, ploughUniform } from "../farm/plough";
 import { maizeGLSL, maizeTexture } from "../farm/Maize";
 import { receiveMovingShadow } from "../kit/movingShadow";
 import { weatherPlot } from "../farm/layout";
@@ -84,6 +85,7 @@ function Patch({ kind }: { kind: Kind }) {
       uRect: { value: new THREE.Vector4(nearRect.x0, nearRect.z0, nearRect.w, nearRect.d) },
       uTime: wind.uniforms.uTime,
       uHarvest: harvestUniform,
+      uPlough: ploughUniform,
     }),
     [spec.radius],
   );
@@ -128,6 +130,7 @@ function Patch({ kind }: { kind: Kind }) {
           varying float vStub;
           ${windGLSL}
           ${harvestGLSL}
+          ${ploughGLSL}
           ${maizeGLSL}
           float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
         )
@@ -158,7 +161,7 @@ function Patch({ kind }: { kind: Kind }) {
             kind === "wheat"
               ? "keep *= 1.0 - cut;"
               : kind === "grass"
-                ? "if (cut > 0.5) keep = inside * step(hash(cell + 3.0), fade * 1.6); stubble = max(stubble, cut);"
+                ? "if (cut > 0.5) keep = inside * step(hash(cell + 3.0), fade * 1.6); stubble = max(stubble, cut); keep *= 1.0 - ploughedAt(wp);"
                 : "keep *= step(0.6, rutDist(wp)) * step(5.5, length(wp - PV_C));"
           }
           float height = ${kind === "wheat" ? "0.9 + hash(cell + 5.0) * 0.25" : kind === "maize" ? "2.1 + hash(cell + 5.0) * 0.45" : "mix(0.28 + hash(cell + 5.0) * 0.4, 0.12 + hash(cell + 5.0) * 0.06, stubble)"};

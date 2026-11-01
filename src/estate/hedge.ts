@@ -1,3 +1,4 @@
+import { REAL } from "../real/flag";
 import * as THREE from "three";
 import { rng } from "../land/Wheat";
 import { groundAt } from "../land/terrain";
@@ -122,5 +123,5 @@ function leafTexture() {
 let mat: THREE.MeshStandardMaterial | null = null;
 /** The hedges' one material. */
 export function hedgeMaterial() {
-  return (mat ??= new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, roughness: 0.92, color: "#d8e0c4" }));
+  return (mat ??= new THREE.MeshStandardMaterial({ map: leafTexture(), vertexColors: true, roughness: 0.92, color: REAL ? new THREE.Color(1.55, 1.5, 1.05) : "#d8e0c4" }));
 }

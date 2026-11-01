@@ -15,7 +15,7 @@ export type Rect = { x0: number; z0: number; x1: number; z1: number };
 /**
  * Field A, the wheat: a rectangle with drill rows and tramlines running along z (back to front).
  * z0 is its back edge (by the yard), z1 its front (toward the camera). Its front part was
- * harvested days ago (stubble and round bales); the combine is working the back part, the
+ * harvested days ago and is being ploughed; the combine is working the back part, the
  * "live block", in passes along z that move east from the track: the first of them run right
  * through the hero shot. The live block's headlands were opened first and are already cut.
  */
@@ -36,6 +36,27 @@ export const passX0 = fieldA.x0 + fieldA.sideHeadland;
 export const passZ0 = fieldA.z0 + fieldA.backHeadland;
 export const passZ1 = fieldA.liveZ1;
 export const passWidth = (fieldA.x1 - fieldA.x0 - fieldA.sideHeadland * 2) / fieldA.passes;
+
+/**
+ * The part of the front stubble going under the plough, its bales all carted away. Passes run along
+ * x, working north from the front of the field. Headlands either end leave the tractors room to
+ * turn, and the stubble between it and the wheat stays unploughed: the combine, the grain cart and
+ * the baler turn there.
+ */
+export const ploughLand = {
+  x0: 136,
+  x1: 308,
+  z1: 134,
+  furrows: 4,
+  furrowW: 0.4,
+  /** passes of the pair of tractors (each pass turns two strips), and how many were done before the cycle opens */
+  passes: 14,
+  done: 6,
+};
+/** The strip one plough turns in a pass. */
+export const ploughStrip = ploughLand.furrows * ploughLand.furrowW;
+/** The land's north edge. */
+export const ploughZ0 = ploughLand.z1 - ploughLand.passes * 2 * ploughStrip;
 
 /** The grain yard on the back edge of the wheat (graded flat). */
 export const yard: Rect = { x0: 104, z0: -198, x1: 330, z1: -142 };
@@ -91,12 +112,13 @@ export const hydrants = { x: 108, z: [-118, -82, -46, -10, 26, 62, 98, 128] };
  * Harvest support, parked where it stays out of every machine's way (each point is the vehicle's
  * centre, h its heading in the ground plane): the manager's pickup and the field service truck on
  * the margin between the main road and Field A, nose to tail; and the fire-standby water tanker
- * (a tractor and tank trailer, the point its rear axle) on last week's stubble at the front.
+ * (a tractor and tank trailer, the point its rear axle) on the stubble along the field's east
+ * edge, clear of the combine's run home and the ploughs' headland.
  */
 export const support = {
   pickup: { x: 99.8, z: -108.6, h: -Math.PI / 2 },
   bowser: { x: 99.8, z: -117.4, h: -Math.PI / 2 },
-  tanker: { x: 318, z: 104, h: Math.PI },
+  tanker: { x: 322, z: 68, h: -Math.PI / 2 },
 };
 
 /** The weather station's fenced plot, on open grass in the HQ corner, clear of buildings and the reservoir. */
