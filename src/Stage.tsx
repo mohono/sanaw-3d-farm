@@ -110,11 +110,24 @@ function FrameCap({ fps }: { fps: number }) {
   return null;
 }
 
+/** The first seconds after load are shader compiles and arriving content, not the GPU's real pace (ms). */
+const SETTLE_MS = 15000;
+/**
+ * The light tier's frame rates for giving up pixels, and for taking them back (it is capped at 30 fps, so the
+ * usual 40 could never be met). The scene moves slowly, so sharpness wins down to a real slideshow: an Intel HD 530
+ * holds 10.8 fps at full 1080p against 15.2 at 75%. Full resolution costs about 30% of the frame rate, so 14 fps
+ * at 75% still clears the lower bound after stepping up, and the two can't chase each other.
+ */
+const LOW_BOUNDS: [number, number] = [9, 14];
+/** After this many drops in resolution it stays down, rather than pulsing between sharp and soft. */
+const MAX_DROPS = 2;
+
 /** The hero shot: real photographed sky and horizon, matched sun and haze, the land, and a camera-feed finish. */
 export function Stage() {
   const chroma = useMemo(() => new THREE.Vector2(0.0006, 0.0004), []);
   const [tier, setTier] = useState<Tier>(detectTier);
   const [dpr, setDpr] = useState(1);
+  const drops = useRef(0);
   const low = tier === "low";
   return (
     <Canvas
@@ -129,12 +142,21 @@ export function Stage() {
         if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __tier: tier });
       }}
     >
-      {/* scale the pixel count to what the GPU sustains; drop to the light tier if it struggles */}
+      {/* if the GPU struggles: first the light tier, at no more than full resolution, and only then fewer pixels */}
       <PerformanceMonitor
-        onIncline={() => setDpr((d) => Math.min(low ? 1 : 1.5, d + 0.25))}
+        bounds={(rate) => (low ? LOW_BOUNDS : rate > 100 ? [60, 100] : [40, 60])}
+        onIncline={() => {
+          if (drops.current < MAX_DROPS) setDpr((d) => Math.min(low ? 1 : 1.5, d + 0.25));
+        }}
         onDecline={() => {
-          setDpr((d) => Math.max(0.75, d - 0.25));
-          setTier("low");
+          if (performance.now() < SETTLE_MS) return;
+          if (!low) {
+            setTier("low");
+            setDpr((d) => Math.min(1, d));
+          } else if (dpr > 0.75) {
+            drops.current++;
+            setDpr(dpr - 0.25);
+          }
         }}
       />
       {low && <FrameCap fps={30} />}
