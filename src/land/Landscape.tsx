@@ -7,6 +7,7 @@ import { fieldMaps, nearRect, STEP } from "./fieldMap";
 import { tex } from "./textures";
 import { wind, windGLSL } from "./wind";
 import { cloudClock } from "./clouds";
+import { farGroundGLSL, farMarksGLSL } from "./farGround";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
 import { yardLane } from "../farm/layout";
 import { sunDirection } from "./SkyDome";
@@ -62,12 +63,15 @@ function groundMaterial() {
         uniform vec4 uNearRect;
         ${windGLSL}
         ${harvestGLSL}
+        ${farGroundGLSL}
         const vec2 SUN_XZ = vec2(${sunXZ.x.toFixed(4)}, ${sunXZ.y.toFixed(4)});
-        // a soft line of width w (metres) every 'period' metres along coordinate x, fading out below a pixel
+        // a soft line of width w (metres) every 'period' metres along coordinate x. Below a pixel it thins to the share of
+        // the pixel it covers, as in a photo, and goes only when its repeats come too close together to draw without shimmering
         float lines(float x, float period, float offset, float w) {
           float d = abs(fract(x / period + 0.5) * period - period * 0.5 - offset);
-          float aa = fwidth(x) * 1.5;
-          return (1.0 - smoothstep(w * 0.5, w * 0.5 + aa, d)) * clamp(1.0 - fwidth(x) / w * 0.6, 0.0, 1.0);
+          float f = fwidth(x);
+          float aa = f * 1.5;
+          return (1.0 - smoothstep(w * 0.5, w * 0.5 + aa, d)) * max(1.0 - f / w * 0.6, w / (w + aa)) * clamp(period / (f * 4.0) - 0.5, 0.0, 1.0);
         }`,
       )
       .replace(
@@ -95,7 +99,11 @@ function groundMaterial() {
         float along = dot(wxz, vec2(dir.y, -dir.x));
         float underRow = lines(rows, 3.5, 0.0, 1.3);
         float mowStripe = lines(wxz.x, 7.0, 1.75, 2.2);
-        #define DTEX(t, s) texture2D(t, duv * (s))
+        // the repeating textures fade to their average colour (the top of the mip chain) as a pixel comes to cover more ground
+        float weave = smoothstep(0.1, 0.4, pixelMetres(wxz));
+        float farS = farStreak(rows, along);
+        vec2 farP = farPatch(wxz);
+        #define DTEX(t, s) mix(texture2D(t, duv * (s)), textureLod(t, vec2(0.5), 12.0), weave)
         #define MTEX(t, s) texture2D(t, vMapUv * (s))
         float speck = DTEX(uStraw, 3.1).g;
         float macro = MTEX(uStraw, 7.0).r * 0.6 + MTEX(uGrass, 23.0).g * 0.4;
@@ -177,11 +185,12 @@ function groundMaterial() {
         } else {
           vec3 soilC = DTEX(uSoil, 0.6).rgb;
           if (type < 2.5) col = soilC * vec3(0.95, 0.85, 0.75) * (0.72 + 0.28 * furrow); // ploughed
-          else if (type < 3.5) col = mix(soilC * 0.8, DTEX(uGrass, 1.0).rgb * vec3(0.68, 1.04, 0.4), smoothstep(0.25, 0.6, drill)); // green crop
+          else if (type < 3.5) col = mix(soilC * 0.8, DTEX(uGrass, 1.0).rgb * vec3(0.68, 1.04, 0.4), mix(0.8, smoothstep(0.25, 0.6, 0.5 + 0.5 * sin(rows * 4.2)), fade)); // green crop: its rows fade out gradually, then the leaves close over the soil
           else if (type < 4.5) col = mix(soilC, vec3(0.7, 0.6, 0.46), 0.55) * (0.92 + 0.16 * speck); // track
           else if (type < 6.5) col = mix(soilC * vec3(1.08, 0.98, 0.84), vec3(0.66, 0.58, 0.46), 0.35) * (0.85 + 0.3 * speck) * (0.9 + 0.2 * macro); // yard
           else col = mix(soilC, vec3(0.62, 0.55, 0.45), 0.3) * 0.82; // rut
         }
+        ${farMarksGLSL}
         col *= (type > 0.5 && type < 6.5) ? lightVar : 1.0;
         diffuseColor.rgb *= col;`,
       );
