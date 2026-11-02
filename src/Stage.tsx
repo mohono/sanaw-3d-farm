@@ -118,6 +118,13 @@ function FrameCap({ fps }: { fps: number }) {
   return null;
 }
 
+/**
+ * The tour's drawn resolution, as a share of the screen's (chosen by the user on 2026-11-02): it saves about 11 ms a frame
+ * on a GTX 950M at 1080p, for a little softness in the finest repeated lines. The camera's frame blending gives back most of
+ * the sharpness. `?scale=` tries others.
+ */
+const TOUR_SCALE = Number(new URLSearchParams(location.search).get("scale")) || 0.83;
+
 /** The first seconds after load are shader compiles and arriving content, not the GPU's real pace (ms). */
 const SETTLE_MS = 15000;
 /**
@@ -140,7 +147,7 @@ export function Stage() {
   return (
     <Canvas
       shadows
-      dpr={MAX_QUALITY ? MAX_DPR : dpr}
+      dpr={MAX_QUALITY ? MAX_DPR : TOUR ? TOUR_SCALE : dpr}
       frameloop={low ? "demand" : "always"}
       gl={{ antialias: false, powerPreference: "high-performance" }}
       camera={{ position: camera.position, fov: camera.fov, near: 0.5, far: 12000 }}
