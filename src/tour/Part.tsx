@@ -16,7 +16,8 @@ const HIDE = new Set(import.meta.env.DEV ? (new URLSearchParams(location.search)
 export function Part({ name, children }: { name: string; children: ReactNode }) {
   const group = useRef<THREE.Group>(null);
   useFrame(() => {
-    if (TOUR && group.current) group.current.visible = !hiddenInChapter(name, tour.chapter);
+    // (a measuring tool may set __partsFrozen to switch parts itself)
+    if (TOUR && group.current && !(window as { __partsFrozen?: boolean }).__partsFrozen) group.current.visible = !hiddenInChapter(name, tour.chapter);
   }, -6);
   if (HIDE.has(name)) return null;
   return (

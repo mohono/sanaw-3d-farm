@@ -93,6 +93,8 @@ try {
       const top = parts.filter((p) => p.name.startsWith("part:") && p.name !== "part:farm").concat(parts.filter((p) => p.name.startsWith("farm:")));
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
       const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
+      // the tour switches parts on and off every frame: hold it while parts are switched here
+      window.__partsFrozen = true;
       const saved = new Map();
       scene.traverse((o) => saved.set(o, o.visible));
       const timeAlone = async () => {
@@ -131,6 +133,7 @@ try {
       scene.background = bg;
       each["background is"] = bg ? 1 : 0;
       for (const [o, v] of saved) o.visible = v;
+      window.__partsFrozen = false;
       rt.dispose();
       return { frame, each };
     });
