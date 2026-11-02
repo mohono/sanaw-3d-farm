@@ -49,3 +49,51 @@ body,
   color: var(--muted);
   font-size: 14px;
 }
+
+.tour-fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.tour-fade.on {
+  opacity: 1;
+}
+
+.tour-rail {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--panel);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px -12px rgba(15, 35, 30, 0.35);
+}
+
+.tour-rail button {
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tour-rail button:hover {
+  background: rgba(15, 35, 30, 0.08);
+}
+
+.tour-rail button.on {
+  background: var(--text);
+  color: #fff;
+}

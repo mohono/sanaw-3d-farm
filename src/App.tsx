@@ -1,4 +1,6 @@
 import { Stage } from "./Stage";
+import { TOUR } from "./tour/flag";
+import { TourRail } from "./tour/TourRail";
 
 export function App() {
   return (
@@ -11,6 +13,7 @@ export function App() {
         <span className="brand">SANAW</span>
         <span className="product">Virtual Farm</span>
       </header>
+      {TOUR && <TourRail />}
     </>
   );
 }
