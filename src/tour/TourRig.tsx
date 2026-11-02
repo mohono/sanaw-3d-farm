@@ -5,6 +5,8 @@ import { farmClock } from "../kit/clock";
 import { OPENING_T } from "../farm/logistics";
 import { farm } from "../farm/state";
 import { heightAt } from "../land/terrain";
+import { viewShift } from "../kit/viewShift";
+import { dock, settle } from "../story/clock";
 import { timeline } from "./chapters";
 import { tour } from "./state";
 
@@ -26,6 +28,13 @@ const tmp = v();
 
 const a = v(), b = v(), c = v(), d = v(), m0 = v(), m1 = v();
 
+/**
+ * The camera comes to rest at both ends of a platform moment: it settles before the recording, drifts
+ * while it plays and leaves from still. (Carried speed across a long hold between short flights bends
+ * the hold's path toward the next stop.)
+ */
+const rests = (i: number) => !!(timeline[i]?.moment || timeline[i + 1]?.moment);
+
 /** The path at time t: a smooth curve through the keys that keeps its speed across each one. */
 function sample(t: number, what: "p" | "l", out: THREE.Vector3) {
   let i = 0;
@@ -38,8 +47,8 @@ function sample(t: number, what: "p" | "l", out: THREE.Vector3) {
   resolve(i + 2, what, d);
   const dt = k2.t - k1.t;
   const s = THREE.MathUtils.clamp((t - k1.t) / dt, 0, 1), s2 = s * s, s3 = s2 * s;
-  m0.subVectors(c, a).multiplyScalar(dt / Math.max(k2.t - k0.t, 1e-3));
-  m1.subVectors(d, b).multiplyScalar(dt / Math.max(k3.t - k1.t, 1e-3));
+  m0.subVectors(c, a).multiplyScalar(rests(i) ? 0 : dt / Math.max(k2.t - k0.t, 1e-3));
+  m1.subVectors(d, b).multiplyScalar(rests(i + 1) ? 0 : dt / Math.max(k3.t - k1.t, 1e-3));
   return out
     .copy(b).multiplyScalar(2 * s3 - 3 * s2 + 1)
     .addScaledVector(m0, s3 - 2 * s2 + s)
@@ -83,9 +92,21 @@ export function TourRig() {
     };
   }, [set, controls]);
 
+  // while the platform screen is docked on the right, frame the subject in the part still open
+  // (before the TAA pass's jitter at −5, which adds the same shift to its own)
+  const size = useThree((s) => s.size);
+  useFrame((_, delta) => {
+    const want = dock.open ? dock.cover / 2 : 0;
+    viewShift.x += (want - viewShift.x) * (1 - Math.exp(-delta * 4));
+    if (Math.abs(viewShift.x - want) < 1e-4) viewShift.x = want;
+    if (viewShift.x) camera.setViewOffset(size.width, size.height, viewShift.x * size.width, 0, size.width, size.height);
+    else if (camera.view?.enabled) camera.clearViewOffset();
+  }, -6);
+
   // before the farm works out where everything is (it runs at −3)
   useFrame((_, delta) => {
     tour.advance(delta);
+    settle(tour.time, tour.playing && !tour.fading);
     farmClock.t = OPENING_T + tour.time;
   }, -4);
 

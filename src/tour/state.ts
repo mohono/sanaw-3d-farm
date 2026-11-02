@@ -1,3 +1,4 @@
+import { follow } from "../story/clock";
 import { chapters, chapterStart, DURATION } from "./chapters";
 
 // Where the tour is. The rig advances it; the rail reads and jumps it.
@@ -43,11 +44,11 @@ export const tour = {
       emit();
     }, FADE_MS);
   },
-  /** The frame's clock tick: plays through to the end, then starts again through the fade. */
+  /** The frame's clock tick: plays through to the end, then starts again through the fade. Inside a platform moment the recording sets the time. */
   advance(delta: number) {
     if (!this.playing || this.fading) return;
     const before = this.chapter;
-    this.time += Math.min(delta, 0.1);
+    this.time = follow(this.time, delta);
     if (this.time >= DURATION) this.jump(0);
     else if (this.chapter !== before) emit();
   },

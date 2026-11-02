@@ -1,5 +1,6 @@
 import { Pass } from "postprocessing";
 import * as THREE from "three";
+import { viewShift } from "../kit/viewShift";
 
 // Temporal anti-aliasing. The camera is nudged by a fraction of a pixel each frame, and every pixel
 // blends with where it was last frame, clamped to its neighbours' colours so moving machines leave
@@ -123,7 +124,7 @@ export class TAAPass extends Pass {
   /** Call once a frame before the scene is drawn: shifts the camera by a fraction of a pixel. */
   jitter(width: number, height: number) {
     const [x, y] = JITTER[this.frame++ % JITTER.length];
-    this.cam.setViewOffset(width, height, x, y, width, height);
+    this.cam.setViewOffset(width, height, x + viewShift.x * width, y, width, height);
   }
 
   render(renderer: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget, output: THREE.WebGLRenderTarget | null) {

@@ -1,4 +1,5 @@
 import { Stage } from "./Stage";
+import { Dock } from "./story/Dock";
 import { TOUR } from "./tour/flag";
 import { TourRail } from "./tour/TourRail";
 
@@ -13,6 +14,7 @@ export function App() {
         <span className="brand">SANAW</span>
         <span className="product">Virtual Farm</span>
       </header>
+      {TOUR && <Dock />}
       {TOUR && <TourRail />}
     </>
   );

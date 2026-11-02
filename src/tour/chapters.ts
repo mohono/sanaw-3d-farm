@@ -1,6 +1,9 @@
 // The guided tour's route. Metres; +x right, +z toward the opening view, the back of the farm is −z.
 // A chapter is a flight in and a slow move at its subject; `d` is the seconds from the key before.
 // Keys with `on` are relative to something that moves, so the camera can travel with it.
+// A key with a `moment` is a slow hold while that platform recording plays in the dock.
+
+import { momentLength, type MomentId } from "../story/moments";
 
 type V3 = [number, number, number];
 
@@ -15,6 +18,8 @@ export type Key = {
   fov?: number;
   /** p and l are offsets from this moving thing */
   on?: "combine";
+  /** the platform moment that plays during this move; its `d` is the recording's length */
+  moment?: MomentId;
 };
 
 export type Chapter = { id: string; title: string; keys: Key[] };
@@ -86,6 +91,9 @@ export const chapters: Chapter[] = [
       { d: 5, p: [70, 24, 128], l: [130, 2, 165] },
       { d: 4, p: [112, 12, 130], l: [132, 2, 165] },
       { d: 8, p: [122, 9, 136], l: [132, 2, 165] },
+      // the well pump switched on from the platform: a slow pull-back while the recording plays, to
+      // the hub with the HQ behind it, where the gateway is
+      { d: momentLength("water"), moment: "water", p: [116, 10.5, 124], l: [129, 2.5, 164] },
     ],
   },
   {
@@ -106,11 +114,15 @@ export type TimedKey = Key & { t: number; fov: number };
 export const timeline: TimedKey[] = [];
 /** When each chapter's flight begins. */
 export const chapterStart: number[] = [];
+/** When each platform moment's recording starts and ends on the tour. */
+export type MomentSpan = { id: MomentId; chapter: number; t0: number; t1: number };
+export const momentSpans: MomentSpan[] = [];
 {
   let t = 0, fov = 46;
-  for (const c of chapters) {
+  for (const [ci, c] of chapters.entries()) {
     chapterStart.push(t);
     for (const k of c.keys) {
+      if (k.moment) momentSpans.push({ id: k.moment, chapter: ci, t0: t, t1: t + k.d });
       t += k.d;
       fov = k.fov ?? fov;
       timeline.push({ ...k, t, fov });
