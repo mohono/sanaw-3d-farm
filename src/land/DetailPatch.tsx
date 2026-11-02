@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { ground } from "./config";
 import { fieldMaps, nearRect, STEP } from "./fieldMap";
 import { groundAt, heightAt } from "./terrain";
-import { rng, tuftGeometry, wheatTexture } from "./Wheat";
+import { CARD_CELLS, CARD_TALL, CARD_WIDE, cardAlpha, cardCell, rng, tuftGeometry, wheatTexture } from "./Wheat";
 import { wind, windGLSL } from "./wind";
 import { harvestGLSL, harvestUniform } from "../farm/harvest";
 import { ploughGLSL, ploughUniform } from "../farm/plough";
@@ -109,7 +109,7 @@ function Patch({ kind }: { kind: Kind }) {
 
   const material = useMemo(() => {
     const map = kind === "wheat" ? wheatTexture() : kind === "maize" ? maizeTexture() : clumpTexture();
-    const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1 });
+    const m = new THREE.MeshStandardMaterial({ map, alphaTest: kind === "wheat" && CARD_CELLS > 1 ? 0.01 : 0.35, side: THREE.DoubleSide, roughness: 1 });
     const ids = kind === "wheat" ? [ground.wheat] : kind === "maize" ? [ground.maize] : [ground.meadow, ground.orchard, ground.stubble];
     // the shader differs per kind; three.js would otherwise share one compiled program between them
     m.customProgramCacheKey = () => `detail-${kind}`;
@@ -164,11 +164,12 @@ function Patch({ kind }: { kind: Kind }) {
                 ? "if (cut > 0.5) keep = inside * step(hash(cell + 3.0), fade * 1.6); stubble = max(stubble, cut); keep *= 1.0 - ploughedAt(wp);"
                 : "keep *= step(0.6, rutDist(wp)) * step(5.5, length(wp - PV_C));"
           }
-          float height = ${kind === "wheat" ? "0.9 + hash(cell + 5.0) * 0.25" : kind === "maize" ? "2.1 + hash(cell + 5.0) * 0.45" : "mix(0.28 + hash(cell + 5.0) * 0.4, 0.12 + hash(cell + 5.0) * 0.06, stubble)"};
+          ${kind === "wheat" ? cardCell("cell") : ""}
+          float height = ${kind === "wheat" ? `(0.9 + hash(cell + 5.0) * 0.25) * ${CARD_TALL.toFixed(2)}` : kind === "maize" ? "2.1 + hash(cell + 5.0) * 0.45" : "mix(0.28 + hash(cell + 5.0) * 0.4, 0.12 + hash(cell + 5.0) * 0.06, stubble)"};
           ${kind === "grass" ? "height *= 1.0 - orchardRow * 0.55;" : ""}
           // the weather station's plot is kept mown short
           if (abs(wp.x - ${weatherPlot.x.toFixed(1)}) < ${(weatherPlot.size / 2 + 0.5).toFixed(1)} && abs(wp.y - ${weatherPlot.z.toFixed(1)}) < ${(weatherPlot.size / 2 + 0.5).toFixed(1)}) height *= 0.22;
-          float wide = ${kind === "maize" ? "1.3" : "1.0"};
+          float wide = ${kind === "maize" ? "1.3" : kind === "wheat" ? CARD_WIDE.toFixed(2) : "1.0"};
           vStub = ${kind === "grass" ? "cut" : "0.0"};
           vTint = ${kind === "grass" ? "mix(vec3(1.15, 1.2, 0.95), vec3(1.5, 1.25, 0.78), stubble)" : "vec3(1.0)"};
           float ang = hash(cell + 9.0) * 6.2831853;
@@ -183,9 +184,10 @@ function Patch({ kind }: { kind: Kind }) {
           vec3 transformed = vec3(wp.x, texture2D(uHeight, huv).r - 0.04, wp.y) + local;`,
         );
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vH;\nvarying vec3 vTint;\nvarying float vStub;")
+        .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying float vH;\nvarying vec3 vTint;\nvarying float vStub;")
         // freshly cut wheat stubble is straw, not grass: the blades lose their green
         .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.55, 1.3, 0.82), vStub);\ndiffuseColor.rgb *= vTint * mix(0.9, 1.15, smoothstep(0.1, 0.9, vH));")
+        .replace("#include <alphatest_fragment>", `${kind === "wheat" ? cardAlpha : ""}#include <alphatest_fragment>`)
         // both faces of a blade keep the upward normal (three.js would flip it on the back face)
         .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);");
     };

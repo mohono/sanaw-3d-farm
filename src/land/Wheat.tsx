@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { REAL } from "../real/flag";
 import { ground } from "./config";
 import { distToEdge, distToTrack, inPolygon, plots, trackWidth, vergeWidth } from "./layout";
 import { groundAt } from "./terrain";
@@ -18,8 +19,46 @@ export function rng(seed: number) {
   };
 }
 
+/** Dev only: `?oldears` keeps the drawn wheat, for before/after views. */
+const OLD_EARS = import.meta.env.DEV && new URLSearchParams(location.search).has("oldears");
+/** The realistic version's cards are real plants from Blender (tools/crop/cards.py): an atlas of this many bunches, side by side. */
+export const CARD_CELLS = REAL && !OLD_EARS ? 4 : 1;
+/** How much taller the realistic version's cards stand: the crop's relief sheet is its top, and the ears should break over it. */
+export const CARD_TALL = CARD_CELLS > 1 ? 1.14 : 1;
+/** How much wider its cards are drawn, so the plants keep their true shape. */
+export const CARD_WIDE = CARD_CELLS > 1 ? 1.5 : 1;
+
+/** Vertex shader: picks one bunch of the atlas for this card, from a hash of where it stands. */
+export const cardCell = (at: string) =>
+  CARD_CELLS > 1 ? `vMapUv.x = (vMapUv.x + floor(fract(sin(dot(${at}, vec2(12.9898, 78.233))) * 43758.5453) * ${CARD_CELLS.toFixed(1)})) / ${CARD_CELLS.toFixed(1)};` : "";
+/**
+ * Fragment shader: far off, the GPU's shrunken copies of the card hold a share of coverage rather than stems and gaps, and any
+ * one cut-off would make the card a solid panel or nothing. So the cut-off is a different noise value at each pixel and frame: the
+ * card shows the right share of its pixels, its top stays ragged, and the camera's frame blending smooths the grain away.
+ */
+export const cardAlpha =
+  CARD_CELLS > 1
+    ? `{
+        vec2 cardPx = vMapUv * vec2(3072.0, 736.0);
+        float cardLod = log2(max(max(length(dFdx(cardPx)), length(dFdy(cardPx))), 1e-3));
+        float cardNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 37.0 * fract(uTime * 13.0), vec2(0.06711056, 0.00583715))));
+        if (diffuseColor.a < mix(0.3, 0.2 + 0.42 * cardNoise, smoothstep(0.5, 2.5, cardLod))) discard;
+      }
+      `
+    : "";
+
+let realCards: THREE.Texture | null = null;
+
 /** A tuft of ripe wheat drawn on a canvas: stalks, plump ears and fine awns, on transparency. */
 export function wheatTexture() {
+  if (CARD_CELLS > 1) {
+    if (!realCards) {
+      realCards = new THREE.TextureLoader().load("/real/crop/wheat/cards.png");
+      realCards.colorSpace = THREE.SRGBColorSpace;
+      realCards.anisotropy = 8;
+    }
+    return realCards;
+  }
   const W = 256, H = 512;
   const c = document.createElement("canvas");
   c.width = W;
@@ -98,7 +137,7 @@ export function tuftGeometry() {
  * (shared by the field-edge band here and the cut-edge wall that follows the harvest).
  */
 export function wheatMaterial() {
-  const m = new THREE.MeshStandardMaterial({ map: wheatTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75 });
+  const m = new THREE.MeshStandardMaterial({ map: wheatTexture(), alphaTest: CARD_CELLS > 1 ? 0.01 : 0.4, side: THREE.DoubleSide, roughness: 0.75 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = wind.uniforms.uTime;
     sh.uniforms.uHarvest = harvestUniform;
@@ -110,6 +149,7 @@ export function wheatMaterial() {
         `#include <begin_vertex>
         vH = uv.y;
         vec3 ip = instanceMatrix[3].xyz;
+        ${cardCell("ip.xz")}
         float gust = gustAt(ip.xz, uTime);
         float bend = vH * vH;
         transformed.x += (gust * 0.16 + 0.05) * bend;
@@ -119,9 +159,10 @@ export function wheatMaterial() {
         transformed *= 1.0 - harvestCutAt(ip.xz);`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vH;")
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying float vH;")
       // stalks are shaded deeper down in the crop
-      .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= mix(0.6, 1.02, smoothstep(0.1, 0.9, vH));")
+      .replace("#include <map_fragment>", `#include <map_fragment>\ndiffuseColor.rgb *= mix(${CARD_CELLS > 1 ? "0.36" : "0.6"}, 1.02, smoothstep(0.1, 0.9, vH));`)
+      .replace("#include <alphatest_fragment>", `${cardAlpha}#include <alphatest_fragment>`)
       // both faces keep the near-upward normal (three.js would flip it on the back face, and a
       // crop seen against this low sun would turn black)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);");
@@ -160,7 +201,7 @@ export function Wheat() {
         const h = 0.88 + r() * 0.22;
         e.set((r() - 0.5) * 0.12, r() * Math.PI, (r() - 0.5) * 0.12);
         q.setFromEuler(e);
-        mx.compose(v.set(px, groundAt(px, pz) - 0.05, pz), q, s.set(1.25 + r() * 0.5, h, 1.25 + r() * 0.5));
+        mx.compose(v.set(px, groundAt(px, pz) - 0.05, pz), q, s.set(1.25 + r() * 0.5, h * CARD_TALL, 1.25 + r() * 0.5));
         m.push(...mx.elements);
         col.setRGB(0.92 + r() * 0.16, 0.9 + r() * 0.14, 0.86 + r() * 0.14);
         c.push(col.r, col.g, col.b);

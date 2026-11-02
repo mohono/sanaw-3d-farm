@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { passWidth, passX0, passZ0, passZ1 } from "./layout";
 import { cutFront, harvest, passX1 } from "./harvest";
 import { groundAt } from "../land/terrain";
-import { tuftGeometry, wheatMaterial } from "../land/Wheat";
+import { CARD_TALL, tuftGeometry, wheatMaterial } from "../land/Wheat";
 
 // The wall of stalks where the combine stops and the standing wheat begins. Inside the field
 // the crop is a shaded surface; at the cut edge it has to stand up as a wall, or the harvest
@@ -40,7 +40,7 @@ function layBand(lines: Line[], out: Float32Array) {
         if (h1 < depth / (DEPTH * 1.6)) continue;
         const px = bx + l.nx * depth + l.ax * (h1 - 0.5) * SPACING, pz = bz + l.nz * depth + l.az * (h1 - 0.5) * SPACING;
         q.setFromAxisAngle(up, h0 * Math.PI);
-        mx.compose(v.set(px, groundAt(px, pz) - 0.05, pz), q, s.set(1.25 + h1 * 0.5, 0.88 + h0 * 0.22, 1.25 + h0 * 0.5));
+        mx.compose(v.set(px, groundAt(px, pz) - 0.05, pz), q, s.set(1.25 + h1 * 0.5, (0.88 + h0 * 0.22) * CARD_TALL, 1.25 + h0 * 0.5));
         mx.toArray(out, n * 16);
         n++;
       }
