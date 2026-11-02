@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { distToLine, distToTrack, offsetLine, road, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth } from "./layout";
 import { heightAt } from "./terrain";
-import { rng, tuftGeometry } from "./Wheat";
+import { GROUND_CARDS, groundAlpha, groundCardsTexture, rng, tuftGeometry } from "./Wheat";
 import { wind, windGLSL } from "./wind";
 
 /** A clump of rough verge grass on a canvas: blades, a few seed heads and the odd wildflower. */
@@ -89,9 +89,9 @@ export function Verges() {
   }, [matrices]);
 
   const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ map: grassTexture(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
+    const m = new THREE.MeshStandardMaterial({ map: GROUND_CARDS ? groundCardsTexture() : grassTexture(), alphaTest: GROUND_CARDS ? 0.01 : 0.4, side: THREE.DoubleSide, roughness: 0.8 });
     // from the air, straw-dry tufts and not dark flakes
-    if (REAL) m.color.setRGB(1.9, 1.62, 1.05);
+    if (REAL) m.color.setRGB(...((GROUND_CARDS ? [1.1, 1.0, 0.55] : [1.9, 1.62, 1.05]) as [number, number, number]));
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = wind.uniforms.uTime;
       sh.vertexShader = sh.vertexShader
@@ -101,9 +101,14 @@ export function Verges() {
           "#include <begin_vertex>",
           `#include <begin_vertex>
           vec3 ip = instanceMatrix[3].xyz;
+          ${GROUND_CARDS ? "vMapUv.x = (vMapUv.x + floor(fract(sin(dot(ip.xz, vec2(12.9898, 78.233))) * 43758.5453) * 4.0)) / 8.0;" : ""}
           float gust = gustAt(ip.xz, uTime);
           transformed.x += (gust * 0.2 + 0.04) * uv.y * uv.y;`,
         );
+      if (GROUND_CARDS)
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform float uTime;")
+          .replace("#include <alphatest_fragment>", `${groundAlpha}#include <alphatest_fragment>`);
     };
     return m;
   }, []);

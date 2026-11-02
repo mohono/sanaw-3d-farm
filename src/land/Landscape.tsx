@@ -1,5 +1,7 @@
 import { REAL } from "../real/flag";
 import { realGroundGLSL } from "../real/ground";
+import stubbleData from "../real/stubble.json";
+import { GROUND_CARDS } from "./Wheat";
 import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -41,6 +43,15 @@ function terrainGeometry() {
  *  - and that stubble turns to fresh earth wherever the plough mask says it has been turned,
  *    each furrow slice leaning over the last and catching the low sun on its crest
  */
+/** The cut field from real geometry (tools/crop/ground.py), a seamless tile, in the realistic version. */
+function stubbleTile() {
+  const t = new THREE.TextureLoader().load("/real/crop/ground/stubble.jpg");
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
 function groundMaterial() {
   const maps = fieldMaps();
   const sun = sunDirection();
@@ -57,6 +68,7 @@ function groundMaterial() {
     uTime: wind.uniforms.uTime,
     uHarvest: harvestUniform,
     uPlough: ploughUniform,
+    uStubTile: { value: GROUND_CARDS ? stubbleTile() : null },
   };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
@@ -67,6 +79,8 @@ function groundMaterial() {
         uniform sampler2D uGrass, uStraw, uSoil, uNear;
         uniform float uWorld, uDetail, uTime;
         uniform vec4 uNearRect;
+        uniform sampler2D uStubTile;
+        const vec3 STUB_MEAN = vec3(${stubbleData.mean.map((v) => v.toFixed(4)).join(", ")});
         ${windGLSL}
         ${harvestGLSL}
         ${ploughGLSL}
@@ -126,6 +140,20 @@ function groundMaterial() {
         float plZ = wxz.y + sin(wxz.x * 0.045) * 0.2 + sin(wxz.x * 0.19) * 0.05;
         float plDead = lines(plZ, PL_W, 0.0, 0.22);
         float plTilt = 0.0;
+        // the cut field's real detail: normalised to its mean, so the field's colours stay what they are below
+        // (two copies, shifted along the rows and blended by patches, so the tile never shows as a grid)
+        vec3 stubM = vec3(1.0);
+        float tread = 0.0;
+        ${GROUND_CARDS ? `{
+          vec2 stUv = vec2(rows, along) / ${stubbleData.tile.toFixed(4)};
+          vec3 stA = texture2D(uStubTile, stUv).rgb, stB = texture2D(uStubTile, stUv + vec2(0.37, 0.61)).rgb;
+          stubM = mix(vec3(1.0), mix(stA, stB, smoothstep(0.42, 0.58, MTEX(uStraw, 31.0).g)) / STUB_MEAN, 0.85);
+          // patches of thicker and thinner straw and paler soil, at scales far too large to repeat in view: normalised to about 1
+          stubM *= 0.68 + 0.32 * (MTEX(uStraw, 61.0).g / 0.304 * 0.55 + MTEX(uGrass, 113.0).g / 0.236 * 0.45);
+          // the lugs of the machines' tyres, pressed into their tracks
+          float tr = (along + abs(abs(hPath.x) - 1.6) * 1.4) * 9.0;
+          tread = (0.5 + 0.5 * sin(tr)) * clamp(1.0 - fwidth(tr) * 0.9, 0.0, 1.0);
+        }` : ""}
 
         // --- each pixel computes only its own surface (types are large, coherent patches) ---
         vec3 col;
@@ -159,9 +187,14 @@ function groundMaterial() {
             float baled = step(1.5, hPath.y);
             // in the live block, where the baler has been: the windrow gone, the stubble still fresh
             float picked = max(baled, harvestBaledAt(wxz) * step(hPath.y, 0.5));
-            vec3 stub = mix(soilC * vec3(1.1, 0.98, 0.8), strawC * vec3(1.55, 1.32, 0.88), 0.74 + 0.16 * drill) * (0.95 + 0.18 * speck) * (0.92 + 0.16 * macro);
+            // where the real stubble tile carries the detail, the old repeating textures give only their colour: their marks showed as a grid
+            ${GROUND_CARDS ? `vec3 stStraw = textureLod(uStraw, vec2(0.5), 12.0).rgb, stSoil = textureLod(uSoil, vec2(0.5), 12.0).rgb; float stSpeck = 0.5;` : `vec3 stStraw = strawC, stSoil = soilC; float stSpeck = speck;`}
+            vec3 stub = mix(stSoil * vec3(1.1, 0.98, 0.8), stStraw * vec3(1.55, 1.32, 0.88), 0.74 + 0.16 * drill) * (0.95 + 0.18 * stSpeck) * (0.92 + 0.16 * macro);
+            // pressed flat in the machines' tracks, the stubs and straw lose their relief
+            stub *= mix(stubM, vec3(1.0), hTrack * 0.75);
+            stub *= 1.0 - hTrack * tread * 0.22;
             stub = mix(stub, vec3(dot(stub, vec3(0.33))) * vec3(1.05, 1.0, 0.92), baled * 0.25);
-            stub = mix(stub, strawC * vec3(1.72, 1.46, 0.98) * (0.9 + 0.25 * speck), hWindrow * mix(0.85, 0.16, picked));
+            stub = mix(stub, stStraw * vec3(1.72, 1.46, 0.98) * stubM * (0.9 + 0.25 * stSpeck), hWindrow * mix(0.85, 0.16, picked));
             stub = mix(stub, stub * vec3(0.8, 0.76, 0.7), hTrack * mix(0.5, 0.28, baled));
             stub = mix(stub, soilC * vec3(0.8, 0.7, 0.58), tram * 0.4);
             // the standing crop's edge throws a long shadow over the fresh stubble in this low sun
@@ -186,8 +219,10 @@ function groundMaterial() {
           vec3 strawC = DTEX(uStraw, 0.7).rgb;
           vec3 soilC = DTEX(uSoil, 0.6).rgb;
           float wr = windrow * smoothstep(0.25, 0.6, texture2D(uStraw, vec2(along, rows) * 0.013).r);
-          col = mix(soilC * vec3(1.08, 0.95, 0.78), strawC * vec3(1.35, 1.14, 0.74), 0.55 + 0.25 * drill) * (0.92 + 0.2 * speck) * (0.9 + 0.2 * macro);
-          col = mix(col, strawC * vec3(1.4, 1.18, 0.8), wr * 0.35);
+          ${GROUND_CARDS ? `vec3 stStraw = textureLod(uStraw, vec2(0.5), 12.0).rgb, stSoil = textureLod(uSoil, vec2(0.5), 12.0).rgb; float stSpeck = 0.5;` : `vec3 stStraw = strawC, stSoil = soilC; float stSpeck = speck;`}
+          col = mix(stSoil * vec3(1.08, 0.95, 0.78), stStraw * vec3(1.35, 1.14, 0.74), 0.55 + 0.25 * drill) * (0.92 + 0.2 * stSpeck) * (0.9 + 0.2 * macro);
+          col = mix(col, stStraw * vec3(1.4, 1.18, 0.8), wr * 0.35);
+          col *= stubM;
           col = mix(col, soilC * vec3(0.7, 0.6, 0.5), tram * 0.6);
         } else if (type > 8.5) {
           vec3 soilC = DTEX(uSoil, 0.6).rgb;

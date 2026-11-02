@@ -32,20 +32,31 @@ export const CARD_WIDE = CARD_CELLS > 1 ? 1.5 : 1;
 export const cardCell = (at: string) =>
   CARD_CELLS > 1 ? `vMapUv.x = (vMapUv.x + floor(fract(sin(dot(${at}, vec2(12.9898, 78.233))) * 43758.5453) * ${CARD_CELLS.toFixed(1)})) / ${CARD_CELLS.toFixed(1)};` : "";
 /**
- * Fragment shader: far off, the GPU's shrunken copies of the card hold a share of coverage rather than stems and gaps, and any
+ * Fragment shader: far off, the GPU's shrunken copies of a card hold a share of coverage rather than stems and gaps, and any
  * one cut-off would make the card a solid panel or nothing. So the cut-off is a different noise value at each pixel and frame: the
  * card shows the right share of its pixels, its top stays ragged, and the camera's frame blending smooths the grain away.
  */
-export const cardAlpha =
-  CARD_CELLS > 1
-    ? `{
-        vec2 cardPx = vMapUv * vec2(3072.0, 736.0);
+export const noiseCut = (w: number, h: number) => `{
+        vec2 cardPx = vMapUv * vec2(${w.toFixed(1)}, ${h.toFixed(1)});
         float cardLod = log2(max(max(length(dFdx(cardPx)), length(dFdy(cardPx))), 1e-3));
         float cardNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 37.0 * fract(uTime * 13.0), vec2(0.06711056, 0.00583715))));
         if (diffuseColor.a < mix(0.3, 0.2 + 0.42 * cardNoise, smoothstep(0.5, 2.5, cardLod))) discard;
       }
-      `
-    : "";
+      `;
+export const cardAlpha = CARD_CELLS > 1 ? noiseCut(3072, 736) : "";
+
+/** The realistic version's low plants, from Blender (tools/crop/ground.py): an atlas of 8 cells, 4 of grass then 4 of stubs with straw at their feet. */
+export const GROUND_CARDS = CARD_CELLS > 1;
+export const groundAlpha = GROUND_CARDS ? noiseCut(4096, 448) : "";
+let groundCards: THREE.Texture | null = null;
+export function groundCardsTexture() {
+  if (!groundCards) {
+    groundCards = new THREE.TextureLoader().load("/real/crop/ground/cards.png");
+    groundCards.colorSpace = THREE.SRGBColorSpace;
+    groundCards.anisotropy = 8;
+  }
+  return groundCards;
+}
 
 let realCards: THREE.Texture | null = null;
 
