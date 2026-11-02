@@ -1,0 +1,59 @@
+{
+  "arrival": [
+    "traffic2",
+    "water"
+  ],
+  "weather": [
+    "birds",
+    "railway",
+    "road",
+    "traffic2",
+    "trees",
+    "water"
+  ],
+  "grain": [
+    "birds",
+    "cows",
+    "fences",
+    "greenhouse",
+    "orchard",
+    "railway",
+    "road2",
+    "settlements",
+    "traffic2",
+    "trees",
+    "water"
+  ],
+  "greenhouse": [
+    "birds",
+    "cows",
+    "road2",
+    "settlements",
+    "traffic2",
+    "water"
+  ],
+  "orchard": [
+    "cows",
+    "traffic2",
+    "water"
+  ],
+  "pivot": [
+    "traffic"
+  ],
+  "water": [
+    "birds",
+    "forests",
+    "greenhouse",
+    "orchard",
+    "power",
+    "road",
+    "traffic",
+    "trees",
+    "turbines"
+  ],
+  "office": [
+    "cows",
+    "traffic2",
+    "water"
+  ]
+}

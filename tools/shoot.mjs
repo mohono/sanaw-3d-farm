@@ -22,6 +22,8 @@ const times = arg("times", "0").split(",").map(Number);
 const gpu = arg("gpu", "nvidia");
 const [width, height] = arg("size", "1280x720").split("x").map(Number);
 const settle = Number(arg("settle", "3"));
+/** Seconds to let the first view compile its shaders before anything is timed. */
+const warm = Number(arg("warm", "0"));
 fs.mkdirSync(out, { recursive: true });
 
 // Headless Chrome only gets a real GPU through ANGLE on EGL, with the vendor chosen by its file.
@@ -60,12 +62,26 @@ try {
   console.log(`GPU ${info.gpu} | tier ${info.tier} | ${width}x${height}`);
   await page.evaluate(() => window.__tour?.setPlaying(false));
 
+  if (warm) {
+    await page.evaluate((x) => window.__tour?.seek(x), times[0]);
+    await sleep(warm);
+  }
   for (const t of times) {
     await page.evaluate((x) => window.__tour?.seek(x), t);
-    const f0 = await page.evaluate(() => window.__frames);
-    const t0 = Date.now();
-    await sleep(settle);
-    const fps = ((await page.evaluate(() => window.__frames)) - f0) * 1000 / (Date.now() - t0);
+    // shader compiles and late content make the first seconds meaningless: read until two windows in a row agree
+    const window_ = async () => {
+      const f0 = await page.evaluate(() => window.__frames);
+      const t0 = Date.now();
+      await sleep(settle);
+      return (((await page.evaluate(() => window.__frames)) - f0) * 1000) / (Date.now() - t0);
+    };
+    let fps = await window_();
+    for (let i = 0; i < 12; i++) {
+      const next = await window_();
+      const agree = Math.abs(next - fps) / Math.max(next, 0.1) < 0.12;
+      fps = next;
+      if (agree) break;
+    }
     // the whole frame's cost: three's counters normally reset at every pass, so count over a few frames by hand
     const stats = await page.evaluate(
       () =>

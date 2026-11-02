@@ -51,7 +51,7 @@ function Ticker() {
 function MovingShadows({ tier }: { tier: Tier }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const pass = useMemo(() => new MovingShadowPass(sunDirection(), tier === "low" ? 1024 : REAL ? 4096 : 2048), [tier]);
+  const pass = useMemo(() => new MovingShadowPass(sunDirection(), Number(new URLSearchParams(location.search).get("movmap")) || (tier === "low" ? 1024 : REAL ? 4096 : 2048)), [tier]);
   useEffect(() => () => pass.target.dispose(), [pass]);
   useFrame(() => pass.render(gl, scene), -1);
   return null;
@@ -85,7 +85,7 @@ export function Farm({ tier }: { tier: Tier }) {
   return (
     <group>
       <Ticker />
-      {parts.map(([k, el]) => !OFF.has(k) && <group key={k}>{el}</group>)}
+      {parts.map(([k, el]) => !OFF.has(k) && <group key={k} name={`farm:${k}`}>{el}</group>)}
       <MovingShadows tier={tier} />
     </group>
   );

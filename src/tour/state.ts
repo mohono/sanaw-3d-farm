@@ -1,4 +1,4 @@
-import { chapterStart, DURATION } from "./chapters";
+import { chapters, chapterStart, DURATION } from "./chapters";
 
 // Where the tour is. The rig advances it; the rail reads and jumps it.
 
@@ -9,6 +9,8 @@ const emit = () => listeners.forEach((l) => l());
 
 export const tour = {
   time: 0,
+  duration: DURATION,
+  chapterNames: chapters.map((c) => c.id),
   playing: true,
   fading: false,
   subscribe(l: () => void) {

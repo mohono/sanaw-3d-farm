@@ -9,6 +9,9 @@ import { MAX_QUALITY } from "./flag";
 import { LookEffect } from "./LookEffect";
 import { TAAPass } from "./TAAPass";
 
+/** Dev only: leave effects out by name, for timing them one by one, e.g. `?nofx=ao,taa`. */
+const NOFX = new Set(import.meta.env.DEV ? (new URLSearchParams(location.search).get("nofx")?.split(",") ?? []) : []);
+
 // The realistic version's image chain, in the order light actually meets the sensor: contact
 // shadows, the air, the camera's own blending of frames, then its colour and its lens.
 
@@ -44,15 +47,15 @@ export function RealPost() {
       scene.fog.far = 2e8;
     }
     // a fraction of a drawn pixel, whatever the resolution
-    taa.jitter(size.width * dpr, size.height * dpr);
+    if (!NOFX.has("taa")) taa.jitter(size.width * dpr, size.height * dpr);
   }, -5);
 
   return (
     <EffectComposer multisampling={0}>
-      <N8AO halfRes quality={MAX_QUALITY ? "high" : "performance"} aoRadius={3.5} intensity={1.6} distanceFalloff={1} />
-      <primitive object={aerial} />
-      <primitive object={taa} />
-      <Bloom luminanceThreshold={1.0} intensity={0.18} mipmapBlur />
+      {NOFX.has("ao") ? <></> : <N8AO halfRes quality={MAX_QUALITY ? "high" : "performance"} aoRadius={3.5} intensity={1.6} distanceFalloff={1} />}
+      {NOFX.has("aerial") ? <></> : <primitive object={aerial} />}
+      {NOFX.has("taa") ? <></> : <primitive object={taa} />}
+      {NOFX.has("bloom") ? <></> : <Bloom luminanceThreshold={1.0} intensity={0.18} mipmapBlur />}
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />
       <primitive object={look} />
       <ChromaticAberration offset={chroma} radialModulation modulationOffset={0.4} />
