@@ -20,11 +20,13 @@ const NORTH = -Math.PI / 2, SOUTH = Math.PI / 2, EAST = 0, WEST = Math.PI;
 /** Unload on the go between these fractions of a northbound pass. */
 const P0 = 0.18, P1 = 0.72;
 /**
- * Where the cart waits for the combine, south of the live block; where it leaves the lane at
- * the north end; how far south it runs back (clear of the combine's turns at the block's edge),
- * and on the last trip of the cycle further still (clear of the combine driving home).
+ * Where the cart takes up its lane to meet the combine: at the live block's south edge, on the strip
+ * the combine has just cut, facing up the field, so the combine turns and comes up alongside it (as a
+ * cart driver does). Where it leaves the lane at the north end. Where it waits in between: back on
+ * ground cut earlier, well west of the combine's next passes, just inside the block. And on the last
+ * trip of the cycle, south of the block, which grows back for the next cycle while the cart waits.
  */
-const ZQ = 75, ZN = passZ0 + 10, ZS = 62, ZS_LAST = 80;
+const ZQ = passZ1 - 9, ZN = passZ0 + 10, ZS = passZ1 - 18, ZS_LAST = 80;
 const UNLOADS = fieldA.passes / 2;
 /** The combine's spout, unloading, in its own frame (behind the front axle, out to the left). */
 const spoutLocal = (() => {
@@ -63,7 +65,7 @@ const cartPath = new Path({ x: unloads[0].lane, z: ZQ, h: NORTH });
 const marks = unloads.map((u, i) => {
   const sQ = cartPath.length;
   cartPath.line(u.lane, ZN);
-  let ret = Math.max(u.lane - 12, 102);
+  let ret = Math.max(u.lane - 12, fieldA.x0 + 3.5);
   let sT = -1;
   if (i % 2 === 0) cartPath.to(ret, ZN, SOUTH, Math.min(6, (u.lane - ret) / 2));
   else {
@@ -77,9 +79,13 @@ const marks = unloads.map((u, i) => {
     cartPath.line(ret - 6, at.z).to(ret, at.z + 6, SOUTH, 6);
   }
   cartPath.line(ret, i === UNLOADS - 1 ? ZS_LAST : ZS);
+  // where it waits for the combine to finish its pass and turn
+  const sR = cartPath.length;
   const next = unloads[(i + 1) % UNLOADS];
-  cartPath.to(next.lane, ZQ, NORTH, 7);
-  return { sQ, sT };
+  if (i < UNLOADS - 1) cartPath.to(next.lane, ZQ, NORTH, 7);
+  // round to the first pass of the next cycle: along the south edge and up the side headland, clear of where the combine starts
+  else cartPath.to(next.lane + 9, ZS_LAST + 8, WEST, 7).to(next.lane, ZS_LAST, NORTH, 8).line(next.lane, ZQ);
+  return { sQ, sT, sR };
 });
 
 const V_CART = 5.5, V_LOADED = 4.2, V_MEET = 3.5, V_CUT = 1.8;
@@ -92,21 +98,29 @@ const cartSched = new Schedule(cartStart, 0);
 /** The cart's trips to the truck: arrival time, auger out, grain running, auger home, away. */
 const cartToTruck: { at: number; flow0: number; flow1: number; away: number }[] = [];
 const late: string[] = [];
+/** Leave the waiting spot (after unload j) in time to reach the lane at `t` and take it without a stop. */
+const fromWait = (j: number, sLane: number, t: number) => {
+  const tGo = t - Schedule.driveTime(sLane - marks[j].sR, 0, V_CART, 0);
+  if (tGo < cartSched.t - 1e-6) late.push(`cart late off its wait after unload ${j} by ${(cartSched.t - tGo).toFixed(1)} s`);
+  cartSched.waitUntil(tGo).drive(sLane, 0, V_CART, 0);
+};
 for (let i = 0; i < UNLOADS; i++) {
   const y = sync(i);
   const depart = y.tA - Schedule.driveTime(y.sA - marks[i].sQ, 0, V_MEET, V_CUT);
+  if (i > 0) fromWait(i - 1, marks[i].sQ, depart);
   if (depart < cartSched.t - 1e-6) late.push(`cart late for unload ${i} by ${(cartSched.t - depart).toFixed(1)} s`);
   cartSched.waitUntil(depart).drive(y.sA, 0, V_MEET, V_CUT).ramp(y.sB, V_CUT, V_CUT);
-  const sNext = i + 1 < UNLOADS ? marks[i + 1].sQ : cartPath.length;
-  if (i % 2 === 0) cartSched.drive(sNext, V_CUT, V_CART, 0);
+  if (i % 2 === 0) cartSched.drive(marks[i].sR, V_CUT, V_CART, 0);
   else {
     cartSched.drive(marks[i].sT, V_CUT, V_LOADED, 0);
     const at = cartSched.t;
     cartToTruck.push({ at, flow0: at + 6, flow1: at + 31, away: at + 36 });
-    cartSched.waitUntil(at + 36).drive(sNext, 0, V_CART, 0);
+    cartSched.waitUntil(at + 36).drive(marks[i].sR, 0, V_CART, 0);
   }
 }
-if (cartSched.t > cartStart + CYCLE) late.push(`cart round overruns the cycle by ${(cartSched.t - cartStart - CYCLE).toFixed(1)} s`);
+// round the loop to the first unload of the next cycle
+fromWait(UNLOADS - 1, cartPath.length, cartStart + CYCLE);
+if (cartSched.t > cartStart + CYCLE + 1e-6) late.push(`cart round overruns the cycle by ${(cartSched.t - cartStart - CYCLE).toFixed(1)} s`);
 
 // ── the truck's round: spot → main road → yard (weighbridge, pit) → farm road → back headland → the other spot ──
 const [spotA, spotB] = truckSpots;
