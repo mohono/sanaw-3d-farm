@@ -16,6 +16,11 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(__file__))
 import lib
 from lib import Model, lug_tyre
+from kit import Combo, xsection, side, plate, zbox, cyl_z, rail, hose as _hose, export as _export
+
+
+def hose(m, pts, r=0.016):
+    _hose(m, pts, r)
 
 out = lib.argv_after_dashes()[0]
 lib.reset()
@@ -31,95 +36,6 @@ DISC_R = 0.42
 SCREEN_X, SCREEN_Y, SCREEN_R = -4.05, 3.86, 0.72
 TK_X0, TK_X1, TK_Z, TK_FLOOR, TK_TOP = -2.75, -0.15, 1.42, 3.05, 3.78
 BEACONS = [(0.2, 4.02, -0.95), (0.2, 4.02, 0.95)]
-
-
-class Combo:
-    """Three bevel classes per leaf: hard (small round on every edge), round (big pressed-panel radius), soft (none)."""
-
-    def __init__(self, name):
-        self.hard = Model(name)
-        self.round = Model(name + "_r")
-
-    def __getattr__(self, k):
-        return getattr(self.hard, k)
-
-    def finish(self):
-        a = self.round.finish(bevel_width=0.035, bevel_segments=3)
-        for o in a:
-            o.name = o.name + "_round"
-        b = self.hard.finish(bevel_width=0.009, bevel_segments=1)
-        by = {o.name: o for o in b}
-        outl = list(b)
-        for o in a:
-            leaf = o.name[: -len("_round")]
-            if leaf in by:
-                bpy.ops.object.select_all(action="DESELECT")
-                o.select_set(True)
-                by[leaf].select_set(True)
-                bpy.context.view_layer.objects.active = by[leaf]
-                bpy.ops.object.join()
-            else:
-                o.name = leaf
-                o.data.name = leaf
-                outl.append(o)
-        return outl
-
-
-def xsection(m, leaf, sec, x0, x1, model=None):
-    """A cross-section (z, y) extruded along x from x0 to x1."""
-    tgt = model or m
-    bm = tgt.bm(leaf)
-    a = [bm.verts.new((x0, y, z)) for z, y in sec]
-    b = [bm.verts.new((x1, y, z)) for z, y in sec]
-    n = len(sec)
-    for i in range(n):
-        bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
-    bm.faces.new(a[::-1])
-    bm.faces.new(b)
-
-
-def side(m, leaf, prof, z0, z1, model=None):
-    """A side profile (x, y) extruded across from z0 to z1."""
-    (model or m).extrude_profile(leaf, prof, min(z0, z1), max(z0, z1))
-
-
-def plate(m, leaf, corners, t, soft=False):
-    """A plate of thickness t over four corners (in order round its edge)."""
-    c = [Vector(p) for p in corners]
-    n = (c[1] - c[0]).cross(c[3] - c[0]).normalized() * (t / 2)
-    bm = m.bm(leaf, soft=soft)
-    lo = [bm.verts.new(p - n) for p in c]
-    hi = [bm.verts.new(p + n) for p in c]
-    bm.faces.new(lo[::-1])
-    bm.faces.new(hi)
-    for i in range(4):
-        bm.faces.new((lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]))
-
-
-def zbox(m, leaf, x0, x1, y0, y1, z0, z1, model=None):
-    (model or m).box(leaf, x0, x1, y0, y1, min(z0, z1), max(z0, z1))
-
-
-def cyl_z(m, leaf, x, y, z0, z1, r, sides=20):
-    m.tube(leaf, (x, y, z0), (x, y, z1), r, sides)
-
-
-def rail(m, leaf, pts, h, post=0.8, r=0.022):
-    """A handrail at height h over a polyline, a knee rail under it, posts every ~0.8 m, rounded corners."""
-    top = [(p[0], p[1] + h, p[2]) for p in pts]
-    knee = [(p[0], p[1] + h * 0.55, p[2]) for p in pts]
-    m.path(leaf, top, r, 8, soft=True)
-    m.path(leaf, knee, r * 0.75, 8, soft=True)
-    for i in range(len(pts) - 1):
-        a, b = Vector(pts[i]), Vector(pts[i + 1])
-        n = max(1, round((b - a).length / post))
-        for k in range(n + (1 if i == len(pts) - 2 else 0)):
-            q = a.lerp(b, k / n)
-            m.tube(leaf, q, (q.x, q.y + h, q.z), r * 0.9, 8)
-
-
-def hose(m, pts, r=0.016):
-    m.path(P + "black", pts, r, 6, soft=True)
 
 
 C = Combo("combine")
@@ -596,19 +512,7 @@ for s in (-1, 1):
 
 
 def export(name, obs):
-    # the pack replaces the code-built model's leaves entirely (see src/real/realize.ts)
-    bpy.context.scene["whole"] = 1
-    bpy.ops.object.select_all(action="DESELECT")
-    for ob in obs:
-        ob.select_set(True)
-    path = os.path.join(out, name + ".glb")
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=False, export_apply=False, export_materials="NONE",
-                              export_normals=True, export_texcoords=False, export_animations=False, export_skins=False, export_morph=False,
-                              export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True,
-                              export_extras=True)
-    print(f"[combine] {name}: {lib.tris(obs)} tris: " + ", ".join(f"{o.name}={lib.tris([o])}" for o in obs), flush=True)
-    for ob in obs:
-        bpy.data.objects.remove(ob, do_unlink=True)
+    _export(out, name, obs, "combine")
 
 
 body = C.finish()

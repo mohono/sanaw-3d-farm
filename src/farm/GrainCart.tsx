@@ -121,7 +121,7 @@ export function GrainCart() {
 
   return (
     <group ref={root} name="grain-cart">
-      <group ref={front}>
+      <group ref={front} name="cart-tractor">
         <Merged parts={t.front} />
         <MachineBeam at={[1.82, 3.65, 0]} pitch={0.3} len={12} r0={0.6} r1={4.6} />
         <Glare spots={GLARE} />
@@ -134,7 +134,7 @@ export function GrainCart() {
         <Merged parts={t.rear} />
         <instancedMesh ref={lugR} args={[t.lug, mats.rubber, lr.count]} receiveShadow frustumCulled={false} />
       </group>
-      <group ref={body}>
+      <group ref={body} name="cart-body">
         <Merged parts={c.parts} />
         <instancedMesh ref={lugC} args={[c.lug, mats.rubber, lc.count]} receiveShadow frustumCulled={false} />
         <mesh ref={heap} geometry={c.fill[0]} material={mats.grain} receiveShadow />
