@@ -1,0 +1,1 @@
+{"duration":13.35,"cues":[{"t":4.85,"name":"cmd","to":"maize.pivot"},{"t":6.55,"name":"state","device":"maize.pivot","on":true},{"t":10.05,"name":"data","from":"maize.climate","v":"29.6 °C · 33 %"}]}

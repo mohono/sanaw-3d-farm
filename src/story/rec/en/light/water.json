@@ -1,0 +1,1 @@
+{"duration":35.12,"cues":[{"t":9.49,"name":"cmd","to":"pump"},{"t":10.99,"name":"state","device":"pump","on":true},{"t":22.17,"name":"cmd","to":"pump"},{"t":23.57,"name":"state","device":"pump","on":true,"timer":600},{"t":31.31,"name":"cmd","to":"valve"},{"t":32.61,"name":"state","device":"valve","on":true}]}
