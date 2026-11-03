@@ -291,7 +291,7 @@ body,
   position: absolute;
   left: 0;
   top: calc(-1 * var(--lift));
-  transform: translate(-50%, -100%);
+  transform: translate(calc(-50% + var(--dx, 0px)), -100%);
   display: grid;
   grid-template-columns: auto auto auto;
   align-items: center;

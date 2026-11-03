@@ -13,7 +13,7 @@ import { story } from "./now";
 // one, with its name, the product it is, and its state or reading as the recording has it. Plain
 // DOM over the canvas, moved each frame after the camera has; its text is touched only on change.
 
-type Tag = { root: HTMLDivElement; value: HTMLSpanElement; text: string; tone: string; shown: boolean; pending: boolean };
+type Tag = { root: HTMLDivElement; box: HTMLDivElement; value: HTMLSpanElement; text: string; tone: string; shown: boolean; pending: boolean; width: number; dx: number };
 
 /** How high a tag's box stands above its device, px, so neighbours don't cover each other. */
 const LIFT: Record<DeviceId, number> = {
@@ -23,7 +23,7 @@ const LIFT: Record<DeviceId, number> = {
   "grain.fan": 24, "grain.climate": 62, "grain.station": 40,
   "orchard.pump": 26, "orchard.valve": 62, "orchard.valve4": 98, "orchard.flow": 40, "orchard.tank": 34, "orchard.station": 44,
   "maize.pivot": 26, "maize.climate": 62, "maize.station": 98,
-  "ghA.fan1": 26, "ghA.fan2": 72, "ghA.fan3": 118, "ghA.station": 40, "ghB.station": 76,
+  "ghA.fan1": 26, "ghA.fan2": 72, "ghA.fan3": 118, "ghA.station": 64, "ghB.station": 40,
 };
 
 function make(id: DeviceId, layer: HTMLElement): Tag {
@@ -47,7 +47,7 @@ function make(id: DeviceId, layer: HTMLElement): Tag {
   }
   root.append(box);
   layer.append(root);
-  return { root, value, text: "", tone: "", shown: false, pending: false };
+  return { root, box, value, text: "", tone: "", shown: false, pending: false, width: 0, dx: 0 };
 }
 
 function show(tag: Tag, on: boolean, delay = 0) {
@@ -95,12 +95,21 @@ export function Tags() {
       show(tag, inView, i * 90);
       if (!inView) return;
       tag.root.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      // near an edge the box slides in to stay whole, its stem still on the device
+      if (!tag.width) tag.width = tag.box.offsetWidth;
+      const right = (1 - dock.cover) * size.width - 12, half = tag.width / 2;
+      const dx = Math.round(Math.min(Math.max(x - half, 8), right - tag.width) - (x - half));
+      if (dx !== tag.dx) {
+        tag.dx = dx;
+        tag.box.style.setProperty("--dx", `${dx}px`);
+      }
 
       const dev = STORY_DEVICES[id];
       const badge = badgeFor(id, s, m.kind, !!dev?.isSwitch);
       const text = local(badge?.text ?? dev?.reading?.(farmClock.t, s) ?? "");
       const tone = badge?.tone ?? (text ? "value" : "none");
       if (text !== tag.text) {
+        tag.width = 0;
         tag.text = text;
         tag.value.textContent = text;
       }
