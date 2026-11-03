@@ -6,6 +6,7 @@ import { dock } from "./clock";
 import { badgeFor, type DeviceId } from "./cues";
 import { STORY_DEVICES } from "./devices";
 import { anchorOf } from "./network";
+import { local, RTL } from "./lang";
 import { story } from "./now";
 
 // The farm's devices labelled while a platform moment plays: a small tag on a thin stem above each
@@ -22,7 +23,7 @@ const LIFT: Record<DeviceId, number> = {
   "grain.fan": 24, "grain.climate": 62, "grain.station": 40,
   "orchard.pump": 26, "orchard.valve": 62, "orchard.valve4": 98, "orchard.flow": 40, "orchard.station": 44,
   "maize.pivot": 26, "maize.climate": 62, "maize.station": 98,
-  "ghA.fan1": 26, "ghA.fan2": 60, "ghA.fan3": 94, "ghA.station": 40, "ghB.station": 76,
+  "ghA.fan1": 26, "ghA.fan2": 72, "ghA.fan3": 118, "ghA.station": 40, "ghB.station": 76,
 };
 
 function make(id: DeviceId, layer: HTMLElement): Tag {
@@ -36,10 +37,12 @@ function make(id: DeviceId, layer: HTMLElement): Tag {
   name.textContent = dev?.name ?? id;
   const value = document.createElement("span");
   value.className = "story-tag-value";
+  // a reading lays out left to right, a word in the page's direction
+  value.dir = "auto";
   box.append(document.createElement("i"), name, value);
   if (dev?.product) {
     const product = document.createElement("small");
-    product.textContent = dev.product;
+    product.textContent = local(dev.product);
     box.append(product);
   }
   root.append(box);
@@ -60,7 +63,7 @@ export function Tags() {
   const layer = useMemo(() => {
     const d = document.createElement("div");
     d.className = "story-tags";
-    d.dir = "ltr";
+    d.dir = RTL ? "rtl" : "ltr";
     return d;
   }, []);
   const tags = useMemo(() => new Map<DeviceId, Tag>(), []);
@@ -95,7 +98,7 @@ export function Tags() {
 
       const dev = STORY_DEVICES[id];
       const badge = badgeFor(id, s, m.kind, !!dev?.isSwitch);
-      const text = badge?.text ?? dev?.reading?.(farmClock.t, s) ?? "";
+      const text = local(badge?.text ?? dev?.reading?.(farmClock.t, s) ?? "");
       const tone = badge?.tone ?? (text ? "value" : "none");
       if (text !== tag.text) {
         tag.text = text;

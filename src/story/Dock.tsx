@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { chapters } from "../tour/chapters";
 import { tour } from "../tour/state";
 import { dock, dockShows, media, momentNear } from "./clock";
+import { local, RTL } from "./lang";
 import { MOMENTS, type MomentId } from "./moments";
 
 /**
@@ -40,7 +41,7 @@ export function Dock() {
   const m = id ? MOMENTS[id] : null;
   const chapter = id ? chapters.findIndex((c) => c.keys.some((k) => k.moment === id)) : -1;
   return (
-    <aside ref={box} className={`story-dock${open ? " on" : ""}`} aria-hidden={!open} dir="ltr">
+    <aside ref={box} className={`story-dock${open ? " on" : ""}`} aria-hidden={!open} dir={RTL ? "rtl" : "ltr"}>
       <div className="monitor">
         <div className="monitor-screen">
           <video ref={video} data-moment={id ?? ""} src={m?.video} poster={m?.poster} muted playsInline preload="auto" />
@@ -54,7 +55,7 @@ export function Dock() {
             <span ref={bar} />
           </div>
           <div className="story-eyebrow">
-            {String(chapter + 1).padStart(2, "0")} · {m.place} · In the platform
+            {local(String(chapter + 1).padStart(2, "0"))} · {m.place} · {RTL ? "در سکو" : "In the platform"}
           </div>
           <h2>{m.title}</h2>
           <p>{m.desc}</p>

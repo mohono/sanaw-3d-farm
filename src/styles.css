@@ -183,6 +183,15 @@ body,
   transform: scaleX(0);
 }
 
+[dir="rtl"] .story-progress span {
+  transform-origin: right;
+}
+
+[dir="rtl"] .story-text,
+[dir="rtl"].story-tags {
+  font-family: "Vazirmatn", "Inter", system-ui, sans-serif;
+}
+
 .story-eyebrow {
   margin-top: 12px;
   font-family: "Space Mono", ui-monospace, monospace;
@@ -216,7 +225,7 @@ body,
 
 .story-text li {
   position: relative;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   font-size: 13px;
   line-height: 1.45;
 }
@@ -224,7 +233,7 @@ body,
 .story-text li::before {
   content: "";
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 6px;
   width: 8px;
   height: 8px;
@@ -312,6 +321,7 @@ body,
 }
 
 .story-tag-value {
+  unicode-bidi: isolate;
   color: var(--tone);
   font-weight: 600;
   font-variant-numeric: tabular-nums;

@@ -1,8 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { momentNear } from "../story/clock";
+import { RTL } from "../story/lang";
 import { MOMENTS, type MomentId } from "../story/moments";
 import { chapters, chapterStart } from "./chapters";
 import { tour } from "./state";
+
+/** The chapters' names in Persian. */
+const FA: Record<string, string> = { arrival: "ورود", weather: "هوای مزرعه", grain: "انبار غله", greenhouse: "گلخانه", orchard: "باغ", pivot: "آبیاری پیوت", water: "آب", office: "دفتر مزرعه" };
 
 const snapshot = () => `${tour.chapter}|${tour.playing}|${tour.fading}`;
 
@@ -22,7 +26,7 @@ export function TourRail() {
   return (
     <>
       <div className={`tour-fade${tour.fading ? " on" : ""}`} />
-      <nav className="tour-rail" dir="ltr">
+      <nav className="tour-rail" dir={RTL ? "rtl" : "ltr"}>
         <button className="tour-play" aria-label={tour.playing ? "Pause" : "Play"} onClick={() => tour.setPlaying(!tour.playing)}>
           {tour.playing ? "❚❚" : "▶"}
         </button>
@@ -31,7 +35,7 @@ export function TourRail() {
           const shown = i === now && current && ms.includes(current) ? current : ms[0];
           return (
             <button key={c.id} className={i === now ? "on" : ""} onClick={() => tour.jump(chapterStart[i])}>
-              {c.title}
+              {RTL ? FA[c.id] ?? c.title : c.title}
               {shown && <small>{MOMENTS[shown].title}</small>}
             </button>
           );

@@ -3,6 +3,8 @@
 // is the main site's `farmAt` and `badgeFor` (src/components/site/network/story.ts), so one recording
 // tells the same story on its 2D diagram and on this farm.
 
+import { LANG } from "./lang";
+
 /** A device on the farm, by zone: "water.pump", "ghA.fan1" and so on; plus "gateway" and "cloud". */
 export type DeviceId = string;
 
@@ -110,8 +112,9 @@ export function stateAt(cues: Cue[], t: number): StoryState {
 export type Tone = "ok" | "bad" | "info" | "pending" | "idle";
 export type Badge = { text: string; tone: Tone };
 
-/** The main site's words (messages/en.json: Story, PlatformUi, PlatformDemo). */
-export const LABELS = {
+/** The main site's words (messages/en.json and fa.json: Story, PlatformUi, PlatformDemo). */
+const WORDS = {
+  en: {
   found: "Found",
   registered: "Registered",
   searching: "Searching the field…",
@@ -128,7 +131,27 @@ export const LABELS = {
   synced: "Synced with the cloud",
   smsSent: "SMS sent to the manager",
   smsReceived: "SMS: connection lost",
+  },
+  fa: {
+    found: "پیدا شد",
+    registered: "ثبت‌شده",
+    searching: "در حال جست‌وجوی مزرعه…",
+    on: "روشن",
+    off: "خاموش",
+    offIn: "خاموش تا {time}",
+    runsOffline: "قابل اجرا به‌صورت آفلاین",
+    chainRun: "اجرا آغاز شد",
+    connectionLost: "قطع ارتباط",
+    connectionBack: "ارتباط برقرار شد",
+    offline: "اتصال اینترنت برقرار نیست",
+    onSite: "کنسول محلی گیت‌وی",
+    cloudRecovering: "در حال بازیابی ابری",
+    synced: "با ابر همگام شد",
+    smsSent: "پیامک برای مدیر ارسال شد",
+    smsReceived: "پیامک: قطع ارتباط",
+  },
 };
+export const LABELS = WORDS[LANG];
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
