@@ -7,6 +7,8 @@
 // does both. Everything else (irrigation shifts, the well, the boiler) runs on its own clock.
 // The machines read these numbers as shader uniforms, so nothing is rebuilt per frame.
 
+import { storyOn } from "../story/now";
+
 export const PERIOD = 180;
 /** Irrigation: one valve zone after another, then a rest. */
 const ZONES = 8, SHIFT = 12, REST = 24;
@@ -60,7 +62,11 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
   const block = Math.floor(gh.t / PERIOD);
   const tau = gh.t - block * PERIOD;
   for (let c = 0; c < 2; c++) {
-    const cooling = (block + c) % 2 === 0;
+    // the tour's platform story may drive the west compartment's fan stages (Greenhouse A's recording);
+    // then the compartment stays in its cooling mode, as it must for its fans to run
+    const story = c === 0 ? [1, 2, 3].map((k) => storyOn(`ghA.fan${k}`)) : [];
+    const driven = story.some((x) => x !== undefined);
+    const cooling = driven || (block + c) % 2 === 0;
     gh.mode[c] = cooling ? 0 : 1;
     // vents first: shut before the fans start, open only after they have stopped
     gh.vent[c] = approach(gh.vent[c], cooling ? 0 : tau > 10 ? 0.86 + 0.14 * Math.sin(tau * 0.09) : gh.vent[c], dt * 0.05);
@@ -72,7 +78,7 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
     gh.screen[c] = approach(gh.screen[c], cooling ? 0.62 : 0, dt / 45);
     for (let k = 0; k < 3; k++) {
       const g = c * 3 + k;
-      const on = cooling && tau > 18 + k * 10;
+      const on = driven ? !!story[k] : cooling && tau > 18 + k * 10;
       gh.fanSpeed[g] = approach(gh.fanSpeed[g], on ? FAN_TOP : 0, dt * (on ? 7 : 3.5));
       gh.fanAngle[g] = (gh.fanAngle[g] + gh.fanSpeed[g] * dt) % 6283.185;
       gh.shutter[g] = approach(gh.shutter[g], gh.fanSpeed[g] > 2 ? -1.2 : 0, dt * 1.6);

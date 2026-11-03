@@ -21,6 +21,19 @@ export function pivotAt(time: number): PivotState {
   };
 }
 
+let held = 0, lastT = NaN;
+/**
+ * The pivot's own clock: farm time less the time it has stood still. It stands still only while the
+ * tour's platform story holds it off, before its recording switches it on; everywhere else it is
+ * farm time itself. (A jump of the farm clock isn't counted as standing time.)
+ */
+export function pivotClock(farmT: number, running: boolean) {
+  const d = farmT - lastT;
+  if (!running && d > 0 && d < 0.5) held += d;
+  lastT = farmT;
+  return farmT - held;
+}
+
 /** Whether the end gun is throwing: only in the corners of the square round the pivot, where the field reaches beyond the end of the arm. */
 export function gunOn(theta: number) {
   const r = pivotRadius + pivot.gunReach * 0.7, half = (fieldB.z1 - fieldB.z0) / 2 - 4;

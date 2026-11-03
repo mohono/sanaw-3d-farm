@@ -15,7 +15,15 @@ import { story } from "./now";
 type Tag = { root: HTMLDivElement; value: HTMLSpanElement; text: string; tone: string; shown: boolean; pending: boolean };
 
 /** How high a tag's box stands above its device, px, so neighbours don't cover each other. */
-const LIFT: Record<DeviceId, number> = { "water.flow": 64, "water.booster": 30, "water.pump": 40, "water.tank": 46, "water.station": 44, gateway: 36 };
+const LIFT: Record<DeviceId, number> = {
+  "water.flow": 64, "water.booster": 30, "water.valve": 96, "water.pump": 40, "water.tank": 46, "water.station": 44, gateway: 36,
+  // boxes that share a rack or a frame stand one above another
+  "wheat.climate": 30, "wheat.solar": 44, "wheat.station": 118,
+  "grain.fan": 24, "grain.climate": 62, "grain.station": 40,
+  "orchard.pump": 26, "orchard.valve": 62, "orchard.valve4": 98, "orchard.flow": 40, "orchard.station": 44,
+  "maize.pivot": 26, "maize.climate": 62, "maize.station": 98,
+  "ghA.fan1": 26, "ghA.fan2": 60, "ghA.fan3": 94, "ghA.station": 40, "ghB.station": 76,
+};
 
 function make(id: DeviceId, layer: HTMLElement): Tag {
   const dev = STORY_DEVICES[id];
@@ -70,9 +78,10 @@ export function Tags() {
     const s = story.state;
     if (!m || !s) return;
     const cloud = v.set(...m.cloud).clone();
+    const phone = m.phone ? v.set(...m.phone).clone() : undefined;
 
     m.tags.forEach((id, i) => {
-      const at = anchorOf(id, cloud);
+      const at = anchorOf(id, cloud, phone);
       if (!at) return;
       v.copy(at);
       const tag = tags.get(id) ?? tags.set(id, make(id, layer)).get(id)!;

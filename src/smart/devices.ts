@@ -106,13 +106,15 @@ export class DeviceSet {
   }
 
   /** The Climate Probe, hung by its top at (x, y, z): a little stack of vented plates under a teal cap. */
-  climateProbe(x: number, y: number, z: number) {
+  climateProbe(x: number, y: number, z: number, id?: string) {
+    if (id) this.anchors.set(id, V(x, y - 0.15, z));
     for (let k = 0; k < 5; k++) this.p.add("white", new THREE.CylinderGeometry(0.045, 0.052, 0.012, 14).translate(x, y - 0.03 - k * 0.024, z));
     this.p.add("teal", vcyl(x, z, y - 0.022, y, 0.05, 14));
   }
 
   /** The Light Probe, sitting at (x, y, z): a white dome on a teal base, looking up. */
-  lightProbe(x: number, y: number, z: number) {
+  lightProbe(x: number, y: number, z: number, id?: string) {
+    if (id) this.anchors.set(id, V(x, y + 0.06, z));
     this.p.add("teal", vcyl(x, z, y, y + 0.03, 0.035, 14));
     this.p.add("white", new THREE.SphereGeometry(0.028, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, y + 0.03, z));
   }

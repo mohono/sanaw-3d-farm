@@ -7,7 +7,7 @@
 export type DeviceId = string;
 
 export type Cue = { t: number } & (
-  | { name: "data"; from: DeviceId; to?: DeviceId }
+  | { name: "data"; from: DeviceId; to?: DeviceId; /** the reading it carries, as the platform shows it (virtual farm scenes) */ v?: string }
   | { name: "cmd"; to: DeviceId; from?: DeviceId }
   | { name: "state"; device: DeviceId; on?: boolean; timer?: number; registered?: boolean }
   | { name: "found"; device: DeviceId }
@@ -45,11 +45,13 @@ export type StoryState = {
   syncedAgo?: number;
   /** the gateway is searching the field: seconds since it asked */
   searchingAgo?: number;
+  /** each device's last reading that a cue carried */
+  value: Record<DeviceId, string>;
 };
 
 /** The farm's state at video time t. A pure function of the cues, so seeking and pausing just work. */
 export function stateAt(cues: Cue[], t: number): StoryState {
-  const s: StoryState = { pending: new Set(), foundAgo: {}, registeredAgo: {}, on: {}, onAgo: {}, timer: {}, alarm: new Set(), restoredAgo: {}, linkDown: false, sync: "none" };
+  const s: StoryState = { pending: new Set(), foundAgo: {}, registeredAgo: {}, on: {}, onAgo: {}, timer: {}, alarm: new Set(), restoredAgo: {}, linkDown: false, sync: "none", value: {} };
   for (const c of cues) if (c.name === "pending") s.pending.add(c.device);
   for (const c of cues) {
     const ago = t - c.t;
@@ -95,6 +97,10 @@ export function stateAt(cues: Cue[], t: number): StoryState {
       case "cmd":
         if (c.from === "gateway" && c.to.endsWith("station")) s.searchingAgo = ago;
         break;
+      case "data":
+        // the reading lands on screen a moment after its cue
+        if (c.v && ago > 0.8) s.value[c.from] = c.v;
+        break;
     }
   }
   if (s.searchingAgo !== undefined && s.searchingAgo > 3) s.searchingAgo = undefined;
@@ -121,6 +127,7 @@ export const LABELS = {
   cloudRecovering: "Cloud is recovering",
   synced: "Synced with the cloud",
   smsSent: "SMS sent to the manager",
+  smsReceived: "SMS: connection lost",
 };
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -132,6 +139,7 @@ export function badgeFor(d: DeviceId, s: StoryState, kind: MomentKind, isSwitch:
   if ((s.restoredAgo[d] ?? Infinity) < 4) return { text: L.connectionBack, tone: "ok" };
   if (d === "cloud" && s.linkDown) return { text: L.offline, tone: "bad" };
   if (d === "cloud" && s.smsAgo !== undefined && s.smsAgo < 5) return { text: L.smsSent, tone: "info" };
+  if (d === "phone") return s.smsAgo !== undefined ? { text: L.smsReceived, tone: "bad" } : undefined;
   if (d === "gateway") {
     if (s.searchingAgo !== undefined) return { text: L.searching, tone: "info" };
     if (s.sync === "syncing") return { text: L.cloudRecovering, tone: "info" };

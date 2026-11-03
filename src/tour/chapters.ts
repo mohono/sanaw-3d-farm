@@ -29,8 +29,12 @@ export const chapters: Chapter[] = [
     id: "arrival",
     title: "Arrival",
     keys: [
-      { d: 0, p: [440, 150, 300], l: [215, 0, 40], fov: 46 },
-      { d: 7, p: [352, 62, 150], l: [190, 0, 10] },
+      // high over the south-east corner: the gateway searches the field and every station answers
+      { d: 0, p: [470, 210, 440], l: [40, 0, 40], fov: 46 },
+      { d: 3, moment: "arrival", p: [455, 222, 450], l: [40, 0, 45] },
+      { d: momentLength("arrival") - 3, moment: "arrival", p: [425, 212, 432], l: [45, 0, 50] },
+      // then down to the harvest
+      { d: 8, p: [352, 62, 150], l: [190, 0, 10] },
       { d: 8, on: "combine", p: [38, 20, -46], l: [-6, 1, 8], fov: 42 },
       { d: 9, on: "combine", p: [30, 15, -40], l: [-6, 1.5, 6] },
     ],
@@ -41,6 +45,8 @@ export const chapters: Chapter[] = [
     keys: [
       { d: 7, p: [90, 4, -18], l: [104, 1.6, -30], fov: 40 },
       { d: 8, p: [93.5, 2.6, -23], l: [104, 1.6, -30], fov: 34 },
+      // the station's rack: readings rise from its Climate Probe while the dashboard updates
+      { d: momentLength("weather"), moment: "weather", p: [91.5, 3.4, -20], l: [104, 1.8, -30], fov: 38 },
     ],
   },
   {
@@ -49,7 +55,9 @@ export const chapters: Chapter[] = [
     keys: [
       { d: 4, p: [100, 26, -80], l: [160, 4, -150], fov: 46 },
       { d: 5, p: [138, 16, -118], l: [178, 5, -172] },
-      { d: 9, p: [152, 13, -122], l: [180, 5, -172] },
+      // close on the first bin's post, where the store's air probe is about to go quiet
+      { d: 8, p: [141, 7.5, -150], l: [150, 2.5, -177] },
+      { d: momentLength("grain"), moment: "grain", p: [139, 7.2, -147], l: [152, 2.5, -177] },
     ],
   },
   {
@@ -62,7 +70,10 @@ export const chapters: Chapter[] = [
       { d: 5, p: [3.8, 5.2, -64], l: [3.8, 2.6, -110], fov: 50 },
       { d: 3, p: [3.8, 4.8, -77], l: [3.8, 2.4, -120] },
       { d: 3, p: [3.8, 3.1, -80.6], l: [3.8, 2.2, -135] },
-      { d: 4, p: [2.8, 2.9, -80.2], l: [3.8, 2.2, -135] },
+      // turn west along the fan wall: its stage relays just beyond the film, the climate probe down the aisle;
+      // the stages start as the air warms
+      { d: 4, moment: "greenhouse", p: [2.5, 3.1, -80.6], l: [-30, 2.0, -77.6] },
+      { d: momentLength("greenhouse") - 4, moment: "greenhouse", p: [1.5, 3.1, -80.7], l: [-31, 2.0, -77.8] },
     ],
   },
   {
@@ -72,7 +83,10 @@ export const chapters: Chapter[] = [
       { d: 6, p: [-40, 35, -70], l: [-140, 2, -90], fov: 46 },
       // over the wide alley between the blocks, just above the hedgerows
       { d: 5, p: [-182, 11, -44], l: [-182, 2, -120] },
-      { d: 9, p: [-182, 7, -56], l: [-182, 2.2, -130] },
+      { d: 6, p: [-182, 7, -56], l: [-182, 2.2, -130] },
+      // across the cross road to the well head: the night drip chain runs its block
+      { d: 6, moment: "orchard", p: [-123, 6, -24], l: [-105, 1.6, -41] },
+      { d: momentLength("orchard") - 6, moment: "orchard", p: [-121, 5.6, -25.5], l: [-105, 1.6, -41] },
     ],
   },
   {
@@ -81,7 +95,10 @@ export const chapters: Chapter[] = [
     keys: [
       { d: 5, p: [-140, 36, 110], l: [-88, 0, 224] },
       { d: 5, p: [-52, 13, 148], l: [-85, 2, 215] },
-      { d: 9, p: [-38, 10, 158], l: [-82, 2, 215] },
+      // up and round to the field's south-east corner: the Cellular Station's rack in front, the whole
+      // circle beyond with the stopped pivot, wherever its arm stands
+      { d: 8, p: [42, 46, 362], l: [-75, 0, 228] },
+      { d: momentLength("pivot"), moment: "pivot", p: [36, 44, 356], l: [-76, 0, 228] },
     ],
   },
   {
@@ -106,10 +123,17 @@ export const chapters: Chapter[] = [
     id: "office",
     title: "Farm office",
     keys: [
-      { d: 5, p: [120, 8, 290], l: [160, 3, 250] },
-      { d: 8, p: [128, 7, 296], l: [160, 3, 250] },
-      { d: 7, p: [150, 70, 370], l: [90, 0, 200] },
-      { d: 7, p: [140, 150, 430], l: [55, 0, 130] },
+      // to the office's west gable, inside the avenue, where the gateway hangs by the meter box: the internet drops
+      { d: 6, p: [104.5, 3.4, 270], l: [112, 2.6, 264.4], fov: 42 },
+      { d: momentLength("office"), moment: "office", p: [105.2, 3.5, 271.6], l: [112, 2.6, 264.4] },
+      // then the platform itself, over the whole farm it runs
+      { d: 8, moment: "office-map", p: [150, 120, 400], l: [50, 0, 80], fov: 46 },
+      { d: momentLength("office-map") - 8, moment: "office-map", p: [160, 165, 440], l: [45, 0, 60] },
+      { d: 7, moment: "office-farms", p: [70, 430, 330], l: [40, 0, 40] },
+      { d: momentLength("office-farms") - 7, moment: "office-farms", p: [60, 445, 310], l: [40, 0, 42] },
+      { d: 7, moment: "office-dashboards", p: [330, 140, 360], l: [40, 0, 40] },
+      { d: momentLength("office-dashboards") - 7, moment: "office-dashboards", p: [300, 130, 380], l: [30, 0, 50] },
+      { d: momentLength("office-reports"), moment: "office-reports", p: [200, 260, 520], l: [40, 0, 60] },
     ],
   },
 ];

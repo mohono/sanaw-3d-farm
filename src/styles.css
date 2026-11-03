@@ -352,3 +352,11 @@ body,
   top: 0;
   transform: translate(-50%, -50%);
 }
+
+/* each chapter's platform moment, under its name */
+.tour-rail button small {
+  display: block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  opacity: 0.65;
+}

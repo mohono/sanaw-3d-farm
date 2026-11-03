@@ -5,7 +5,8 @@ import { farmClock } from "../kit/clock";
 import { emitDust } from "./Dust";
 import { pivot, towerRadii } from "./layout";
 import { dropsAlong, gunGeometry, overhangGeometry, PIPE_Y, PLATE_Y, pivotPointGeometry, pivotTopGeometry, spanGeometry, towerWheel, WHEEL_R } from "./pivotModel";
-import { gunOn, pivotAt, pivotUniform } from "./pivotSim";
+import { gunOn, pivotAt, pivotClock, pivotUniform } from "./pivotSim";
+import { storyOn } from "../story/now";
 import { V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
 import { fleetMaterials } from "../kit/livery";
@@ -129,7 +130,9 @@ export function Pivot() {
   useEffect(() => refreshShadows(), []);
 
   useFrame((_, delta) => {
-    const st = pivotAt(farmClock.t);
+    // the platform story may hold the pivot stopped until its recording switches it on
+    const running = storyOn("maize.pivot") ?? true;
+    const st = pivotAt(pivotClock(farmClock.t, running));
     const pts = [V(pivot.x, gC + PIPE_Y, pivot.z)];
     towerRadii.forEach((r, i) => {
       const x = pivot.x + Math.cos(st.theta[i]) * r, z = pivot.z + Math.sin(st.theta[i]) * r;
@@ -170,7 +173,7 @@ export function Pivot() {
       overRef.current.quaternion.setFromRotationMatrix(over);
     }
     // the end gun swings to and fro across the arm's line, in the corners only
-    const on = gunOn(st.theta[N - 1]);
+    const on = running && gunOn(st.theta[N - 1]);
     const phase = (farmClock.t % GUN_PERIOD) / GUN_PERIOD;
     const swing = (Math.abs(phase * 2 - 1) * 2 - 1) * GUN_SWING;
     if (gunRef.current) gunRef.current.rotation.y = swing;
@@ -179,7 +182,8 @@ export function Pivot() {
 
     // the spray under every plate, turning slowly
     const im = sprays.current;
-    if (im) {
+    if (im) im.visible = running;
+    if (im && running) {
       plates.forEach((pl, i) => {
         tmp.v.set(pl.span < N ? (pl.d * lens[pl.span]) / SPAN : pl.d, PLATE_Y - PIPE_Y + 0.08, 0).applyMatrix4(pl.span < N ? basis[pl.span] : over);
         tmp.q.setFromAxisAngle(tmp.up, i * 1.7 + farmClock.t * 0.9);

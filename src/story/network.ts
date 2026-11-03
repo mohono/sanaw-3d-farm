@@ -5,6 +5,7 @@ import { polePlaces } from "../land/PowerLine";
 import { groundAt } from "../land/terrain";
 import { deviceAnchors } from "../smart/Network";
 import type { DeviceId } from "./cues";
+import { SECTIONS } from "./lands";
 
 // The SANAW network on the estate, as the platform story draws it: who reports to whom, and the way
 // each link really runs. A module talks to its station over the station's cable bus; a Field Station
@@ -15,17 +16,52 @@ import type { DeviceId } from "./cues";
 /** Each device's next hop toward the cloud. */
 export const PARENT: Record<DeviceId, DeviceId> = {
   gateway: "cloud",
+  // the Field Stations, wired to the gateway; the Cellular Station, straight to the cloud
   "water.station": "gateway",
-  "water.pump": "water.station",
-  "water.booster": "water.station",
-  "water.flow": "water.station",
-  "water.tank": "water.station",
+  "wheat.station": "gateway",
+  "ghA.station": "gateway",
+  "ghB.station": "gateway",
+  "orchard.station": "gateway",
+  "grain.station": "gateway",
+  "maize.station": "cloud",
+  // each station's modules
+  ...under("water.station", ["water.pump", "water.booster", "water.valve", "water.flow", "water.tank"]),
+  ...under("wheat.station", ["wheat.climate", "wheat.solar"]),
+  ...under("maize.station", ["maize.pivot", "maize.climate", "maize.solar"]),
+  ...under("ghA.station", ["ghA.climate", "ghA.light", "ghA.climate2", "ghA.light2", "ghA.fan1", "ghA.fan2", "ghA.fan3", "ghA.fan4", "ghA.fan5", "ghA.fan6"]),
+  ...under("ghB.station", ["ghB.climate", "ghB.light", "ghB.climate2", "ghB.light2", "ghB.fan1", "ghB.fan2", "ghB.fan3", "ghB.fan4", "ghB.fan5", "ghB.fan6"]),
+  ...under("orchard.station", ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow"]),
+  ...under("grain.station", ["grain.climate", "grain.fan"]),
 };
+function under(station: DeviceId, modules: DeviceId[]) {
+  return Object.fromEntries(modules.map((m) => [m, station]));
+}
 
 /** Points a link passes on the way, besides its two ends: a probe's cable runs through its Sensor Hub. */
 const VIA: Record<DeviceId, DeviceId> = {
   "water.flow": "water.flowHub",
   "water.tank": "water.tankHub",
+  "wheat.climate": "wheat.hub",
+  "maize.climate": "maize.hub",
+  "ghA.climate": "ghA.hub",
+  "ghA.light": "ghA.hub",
+  "ghA.climate2": "ghA.hub2",
+  "ghA.light2": "ghA.hub2",
+  "ghB.climate": "ghB.hub",
+  "ghB.light": "ghB.hub",
+  "ghB.climate2": "ghB.hub2",
+  "ghB.light2": "ghB.hub2",
+  "grain.climate": "grain.hub",
+};
+
+/** Which pole line each Field Station's cable takes back to the HQ: the last pole of a tap, or a pole of the main line. */
+const STATION_LINE: Record<DeviceId, { tap: number } | { main: true }> = {
+  "water.station": { tap: 2 },
+  "ghA.station": { tap: 3 },
+  "ghB.station": { tap: 4 },
+  "orchard.station": { tap: 5 },
+  "wheat.station": { main: true },
+  "grain.station": { main: true },
 };
 
 /** The hops a reading takes from a device up to `to` (the cloud unless said). */
@@ -73,13 +109,20 @@ const tapEnd = (i: number) => power.taps[i][power.taps[i].length - 1];
 
 /** From a station on the last pole of tap `i` to the gateway on the HQ office: back along its tap, up the main line, along the office's tap. */
 function stationOnTap(i: number, station: THREE.Vector3, gateway: THREE.Vector3) {
+  return [station.clone(), ...alongPoles(power.taps[i], tapEnd(i), tapStart(i)), ...mainToGateway(tapStart(i), gateway)];
+}
+
+/** From a station by the main line: across to its nearest pole, then up the main line to the HQ. */
+function stationOnMain(station: THREE.Vector3, gateway: THREE.Vector3) {
+  return [station.clone(), at(station.x, station.z, ON_POLES * 0.5), ...mainToGateway([station.x, station.z], gateway)];
+}
+
+/** Along the main line from its pole nearest `from` to the office's tap, along that, and down to the gateway on the gable. */
+function mainToGateway(from: Pt, gateway: THREE.Vector3) {
   const office = tapEnd(0);
   return [
-    station.clone(),
-    ...alongPoles(power.taps[i], tapEnd(i), tapStart(i)),
-    ...alongPoles(main, tapStart(i), tapStart(0)),
+    ...alongPoles(main, from, tapStart(0)),
     ...alongPoles(power.taps[0], tapStart(0), office),
-    // from the office's pole across to the gable, and down to the gateway
     V(gateway.x - 0.1, groundAt(office[0], office[1]) + ON_POLES - 1.5, gateway.z),
     gateway.clone(),
   ];
@@ -100,8 +143,9 @@ export function route(child: DeviceId, cloud: THREE.Vector3): THREE.Vector3[] | 
   const b = A.get(parent);
   if (!b) return null;
 
-  // a Field Station on the water hub's pole, wired to the gateway along the pole lines
-  if (child === "water.station") return stationOnTap(2, a, b);
+  // a Field Station, wired to the gateway along the pole lines
+  const line = STATION_LINE[child];
+  if (line) return "tap" in line ? stationOnTap(line.tap, a, b) : stationOnMain(a, b);
 
   // a module on the station's bus: down to the pad, across it (through its Sensor Hub), up the station's pole
   const via = VIA[child] ? A.get(VIA[child]) : undefined;
@@ -114,9 +158,16 @@ export function route(child: DeviceId, cloud: THREE.Vector3): THREE.Vector3[] | 
 let cache: Map<DeviceId, THREE.Vector3> | null = null;
 const anchors = () => (cache ??= deviceAnchors());
 
-/** Where a device is, for the cloud the moment's point. */
-export function anchorOf(id: DeviceId, cloud: THREE.Vector3) {
-  return id === "cloud" ? cloud : anchors().get(id) ?? null;
+/** Where a device is; the cloud and the manager's phone are where the moment puts them. */
+export function anchorOf(id: DeviceId, cloud: THREE.Vector3, phone?: THREE.Vector3) {
+  if (id === "cloud") return cloud;
+  if (id === "phone") return phone ?? null;
+  const land = SECTIONS.find((s) => s.id === id);
+  if (land) {
+    const x = (land.rect.x0 + land.rect.x1) / 2, z = (land.rect.z0 + land.rect.z1) / 2;
+    return V(x, groundAt(x, z) + 1, z);
+  }
+  return anchors().get(id) ?? null;
 }
 
 /** The gateway's office, for views that frame it. */

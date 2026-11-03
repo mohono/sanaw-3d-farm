@@ -1,3 +1,4 @@
+import { Lands } from "./Lands";
 import { Tags } from "./Tags";
 import { useStoryClock } from "./now";
 import { Wires } from "./Wires";
@@ -9,6 +10,7 @@ export function Story() {
     <>
       <Tags />
       <Wires />
+      <Lands />
     </>
   );
 }
