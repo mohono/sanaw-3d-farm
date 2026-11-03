@@ -187,7 +187,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
       { en: "The valve opens for exactly the computed time.", fa: "شیر دقیقاً به اندازهٔ زمان محاسبه‌شده باز می‌ماند." },
       { en: "The result is recorded for reports and the next run.", fa: "نتیجه برای گزارش‌ها و اجرای بعدی ثبت می‌شود." },
     ],
-    tags: ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow", "orchard.station", "cloud"],
+    tags: ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow", "orchard.tank", "orchard.station", "cloud"],
     cloud: [-130, 34, -10],
     drives: ["orchard.pump", "orchard.valve"],
   }),

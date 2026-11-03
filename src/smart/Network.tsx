@@ -163,6 +163,11 @@ function places(): Place[] {
   place("orchard", { x0: ox.x - 30, x1: ox.x, z0: lot.z0 + 100, z1: lot.z1 }, 90, (s) => {
     s.onPole("station", ox, 0, "orchard.station");
     headFrame(s, head.well.x + 3.2, head.z1 - 1.2);
+    // the fertigation tank's level, from a bracket on its roof, and its Sensor Hub low on the tank's side
+    const T = head.tank, g = groundAt(T.x, T.z), top = g + T.h;
+    s.p.add("galv", tube(V(T.x + T.r - 0.3, top + 0.02, T.z), V(T.x + T.r - 0.3, top + 0.32, T.z), 0.02, 6));
+    s.tankProbe(T.x + T.r - 0.3, top + 0.32, T.z, "orchard.tank");
+    s.mount("hub", T.x, g + 1.2, T.z + T.r + 0.02, 0, "orchard.tankHub");
   });
 
   // each greenhouse: its station, the fan wall's relays, probes in both compartments

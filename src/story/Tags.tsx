@@ -21,7 +21,7 @@ const LIFT: Record<DeviceId, number> = {
   // boxes that share a rack or a frame stand one above another
   "wheat.climate": 30, "wheat.solar": 44, "wheat.station": 118,
   "grain.fan": 24, "grain.climate": 62, "grain.station": 40,
-  "orchard.pump": 26, "orchard.valve": 62, "orchard.valve4": 98, "orchard.flow": 40, "orchard.station": 44,
+  "orchard.pump": 26, "orchard.valve": 62, "orchard.valve4": 98, "orchard.flow": 40, "orchard.tank": 34, "orchard.station": 44,
   "maize.pivot": 26, "maize.climate": 62, "maize.station": 98,
   "ghA.fan1": 26, "ghA.fan2": 72, "ghA.fan3": 118, "ghA.station": 40, "ghB.station": 76,
 };

@@ -88,6 +88,7 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "orchard.pump": relay({ en: "Orchard well pump", fa: "پمپ چاه باغ" }),
   "orchard.valve": relay({ en: "Drip valve · North orchard", fa: "شیر قطره‌ای · باغ شمالی" }),
   "orchard.valve4": relay({ en: "Drip valve · South orchard", fa: "شیر قطره‌ای · باغ جنوبی" }),
+  "orchard.tank": dev({ en: "Fertigation tank", fa: "مخزن کودآبیاری" }, P.tank, { reading: () => "48.3 % full" }),
   // the drip main: 1.4 m³/h (23 L/min) while a block is open
   "orchard.flow": dev({ en: "Drip main flow", fa: "دبی خط قطره‌ای" }, P.flow, { reading: (time, s) => `${(s.on["orchard.valve"] ? 1.4 + wander(time, 5) * 0.05 : 0).toFixed(1)} m³/h` }),
 

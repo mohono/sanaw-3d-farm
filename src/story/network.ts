@@ -30,7 +30,7 @@ export const PARENT: Record<DeviceId, DeviceId> = {
   ...under("maize.station", ["maize.pivot", "maize.climate", "maize.solar"]),
   ...under("ghA.station", ["ghA.climate", "ghA.light", "ghA.climate2", "ghA.light2", "ghA.fan1", "ghA.fan2", "ghA.fan3", "ghA.fan4", "ghA.fan5", "ghA.fan6"]),
   ...under("ghB.station", ["ghB.climate", "ghB.light", "ghB.climate2", "ghB.light2", "ghB.fan1", "ghB.fan2", "ghB.fan3", "ghB.fan4", "ghB.fan5", "ghB.fan6"]),
-  ...under("orchard.station", ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow"]),
+  ...under("orchard.station", ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow", "orchard.tank"]),
   ...under("grain.station", ["grain.climate", "grain.fan"]),
 };
 function under(station: DeviceId, modules: DeviceId[]) {
@@ -52,6 +52,7 @@ const VIA: Record<DeviceId, DeviceId> = {
   "ghB.climate2": "ghB.hub2",
   "ghB.light2": "ghB.hub2",
   "grain.climate": "grain.hub",
+  "orchard.tank": "orchard.tankHub",
 };
 
 /** Which pole line each Field Station's cable takes back to the HQ: the last pole of a tap, or a pole of the main line. */
