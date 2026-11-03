@@ -1,8 +1,9 @@
 // A platform recording's cue file: when, in video time, each thing happens on the farm. The names are
-// the main site's (tools/platform-capture in SANAW_Main_Website writes them), so one recording drives
-// its 2D diagram and this farm alike.
+// the main site's (tools/platform-capture in SANAW_Main_Website writes them), and the state they make
+// is the main site's `farmAt` and `badgeFor` (src/components/site/network/story.ts), so one recording
+// tells the same story on its 2D diagram and on this farm.
 
-/** A device on the farm, by zone: "water.pump", "ghA.fan1" and so on. The placeholder recording still says "pump". */
+/** A device on the farm, by zone: "water.pump", "ghA.fan1" and so on; plus "gateway" and "cloud". */
 export type DeviceId = string;
 
 export type Cue = { t: number } & (
@@ -19,3 +20,131 @@ export type Cue = { t: number } & (
 );
 
 export type Recording = { duration: number; cues: Cue[] };
+
+/** What the main site's six farm chapters are; a moment tells one of them. */
+export type MomentKind = "add" | "monitor" | "control" | "automate" | "alert" | "offline";
+
+/** The farm as the recording has it at one moment of the video. */
+export type StoryState = {
+  /** installed but not registered yet: shown dimmed until confirmed */
+  pending: Set<DeviceId>;
+  foundAgo: Record<DeviceId, number>;
+  registeredAgo: Record<DeviceId, number>;
+  on: Record<DeviceId, boolean>;
+  /** seconds since a device last switched on */
+  onAgo: Record<DeviceId, number>;
+  /** seconds left on a device's off-timer */
+  timer: Record<DeviceId, number>;
+  alarm: Set<DeviceId>;
+  restoredAgo: Record<DeviceId, number>;
+  /** the internet link between the gateway and the cloud is down */
+  linkDown: boolean;
+  runAgo?: { at: DeviceId; ago: number };
+  smsAgo?: number;
+  sync: "none" | "syncing" | "synced";
+  syncedAgo?: number;
+  /** the gateway is searching the field: seconds since it asked */
+  searchingAgo?: number;
+};
+
+/** The farm's state at video time t. A pure function of the cues, so seeking and pausing just work. */
+export function stateAt(cues: Cue[], t: number): StoryState {
+  const s: StoryState = { pending: new Set(), foundAgo: {}, registeredAgo: {}, on: {}, onAgo: {}, timer: {}, alarm: new Set(), restoredAgo: {}, linkDown: false, sync: "none" };
+  for (const c of cues) if (c.name === "pending") s.pending.add(c.device);
+  for (const c of cues) {
+    const ago = t - c.t;
+    if (ago < 0) continue;
+    switch (c.name) {
+      case "found":
+        s.foundAgo[c.device] = ago;
+        break;
+      case "state":
+        if (c.registered) {
+          s.registeredAgo[c.device] = ago;
+          s.pending.delete(c.device);
+        }
+        if (c.on !== undefined) {
+          if (c.on && !s.on[c.device]) s.onAgo[c.device] = ago;
+          s.on[c.device] = c.on;
+        }
+        if (c.timer) s.timer[c.device] = Math.max(0, c.timer - ago);
+        break;
+      case "alarm":
+        s.alarm.add(c.device);
+        break;
+      case "restore":
+        s.alarm.delete(c.device);
+        s.restoredAgo[c.device] = ago;
+        break;
+      case "link":
+        s.linkDown = c.down;
+        break;
+      case "sms":
+        s.smsAgo = ago;
+        break;
+      case "run":
+        s.runAgo = { at: c.at, ago };
+        break;
+      case "sync":
+        s.sync = "syncing";
+        break;
+      case "synced":
+        s.sync = "synced";
+        s.syncedAgo = ago;
+        break;
+      case "cmd":
+        if (c.from === "gateway" && c.to.endsWith("station")) s.searchingAgo = ago;
+        break;
+    }
+  }
+  if (s.searchingAgo !== undefined && s.searchingAgo > 3) s.searchingAgo = undefined;
+  return s;
+}
+
+export type Tone = "ok" | "bad" | "info" | "pending" | "idle";
+export type Badge = { text: string; tone: Tone };
+
+/** The main site's words (messages/en.json: Story, PlatformUi, PlatformDemo). */
+export const LABELS = {
+  found: "Found",
+  registered: "Registered",
+  searching: "Searching the field…",
+  on: "On",
+  off: "Off",
+  offIn: "Off in {time}",
+  runsOffline: "Runs offline",
+  chainRun: "Run started",
+  connectionLost: "Connection lost",
+  connectionBack: "Connection restored",
+  offline: "No internet connection",
+  onSite: "On-site gateway console",
+  cloudRecovering: "Cloud is recovering",
+  synced: "Synced with the cloud",
+  smsSent: "SMS sent to the manager",
+};
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** The status a device shows now, if any: the main site's rules, plus "Off" for a switch that isn't on. */
+export function badgeFor(d: DeviceId, s: StoryState, kind: MomentKind, isSwitch: boolean): Badge | undefined {
+  const L = LABELS;
+  if (s.alarm.has(d)) return { text: L.connectionLost, tone: "bad" };
+  if ((s.restoredAgo[d] ?? Infinity) < 4) return { text: L.connectionBack, tone: "ok" };
+  if (d === "cloud" && s.linkDown) return { text: L.offline, tone: "bad" };
+  if (d === "cloud" && s.smsAgo !== undefined && s.smsAgo < 5) return { text: L.smsSent, tone: "info" };
+  if (d === "gateway") {
+    if (s.searchingAgo !== undefined) return { text: L.searching, tone: "info" };
+    if (s.sync === "syncing") return { text: L.cloudRecovering, tone: "info" };
+    if (s.sync === "synced" && (s.syncedAgo ?? 0) < 6) return { text: L.synced, tone: "ok" };
+    if (s.runAgo?.at === "gateway" && s.runAgo.ago < 5) return { text: kind === "automate" ? L.runsOffline : L.chainRun, tone: "info" };
+    if (s.linkDown) return { text: L.onSite, tone: "info" };
+  }
+  const timer = s.timer[d];
+  if (timer) return { text: L.offIn.replace("{time}", mmss(timer)), tone: "pending" };
+  if (s.on[d]) return { text: L.on, tone: "ok" };
+  const reg = s.registeredAgo[d];
+  if (reg !== undefined && reg < 6) return { text: L.registered, tone: "ok" };
+  if (kind === "add" && s.foundAgo[d] !== undefined) return { text: L.found, tone: "info" };
+  if (isSwitch) return { text: L.off, tone: "idle" };
+  return undefined;
+}

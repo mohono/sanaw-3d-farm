@@ -1,4 +1,4 @@
-import type { Recording } from "./cues";
+import type { Cue, DeviceId, MomentKind, Recording } from "./cues";
 
 // The platform moments of the tour: at a stop, a real recording of the SANAW platform plays in the
 // dock while the farm answers it. Each is named after its chapter; its video is
@@ -11,14 +11,12 @@ const LOCALE = "en";
 const THEME = "dark";
 
 const files = import.meta.glob<Recording>("./rec/*/*/*.json", { eager: true, import: "default" });
-const rec = (id: MomentId) => {
-  const r = files[`./rec/${LOCALE}/${THEME}/${id}.json`];
-  if (!r) throw new Error(`no recording for the ${id} moment`);
-  return r;
-};
+
+type V3 = [number, number, number];
 
 export type Moment = {
   id: MomentId;
+  kind: MomentKind;
   rec: Recording;
   video: string;
   poster: string;
@@ -28,19 +26,53 @@ export type Moment = {
   desc: string;
   /** what happens in the field, in order */
   fields: string[];
+  /** the devices tagged on the farm while it plays */
+  tags: DeviceId[];
+  /** where the cloud's tag hangs in the sky for this stop's views */
+  cloud: V3;
 };
 
-const moment = (id: MomentId, text: Pick<Moment, "place" | "title" | "desc" | "fields">): Moment => ({
-  id,
-  rec: rec(id),
-  video: `/platform/rec/${LOCALE}/${THEME}/${id}.mp4`,
-  poster: `/platform/rec/${LOCALE}/${THEME}/${id}.webp`,
-  ...text,
-});
+type Spec = Omit<Moment, "id" | "rec" | "video" | "poster"> & {
+  /** the recording's device names → this farm's ids; null leaves that device's cues out at this stop */
+  alias?: Record<string, DeviceId | null>;
+};
+
+/** A recording's cues in this farm's ids. */
+function aliased(rec: Recording, alias: Record<string, DeviceId | null> = {}): Recording {
+  const map = (d: DeviceId) => (d in alias ? alias[d] : d);
+  const cues: Cue[] = [];
+  for (const c of rec.cues) {
+    const out = { ...c } as Record<string, unknown>;
+    let keep = true;
+    for (const k of ["device", "from", "to", "at"]) {
+      if (typeof out[k] !== "string") continue;
+      const id = map(out[k] as string);
+      if (id === null) keep = false;
+      else out[k] = id;
+    }
+    if (keep) cues.push(out as Cue);
+  }
+  return { duration: rec.duration, cues };
+}
+
+function moment(id: MomentId, { alias, ...spec }: Spec): Moment {
+  const rec = files[`./rec/${LOCALE}/${THEME}/${id}.json`];
+  if (!rec) throw new Error(`no recording for the ${id} moment`);
+  return {
+    id,
+    rec: aliased(rec, alias),
+    video: `/platform/rec/${LOCALE}/${THEME}/${id}.mp4`,
+    poster: `/platform/rec/${LOCALE}/${THEME}/${id}.webp`,
+    ...spec,
+  };
+}
 
 export const MOMENTS: Record<MomentId, Moment> = {
-  // placeholder: the main site's Control recording, until this farm's own is made
+  // placeholder: the main site's Control recording, until this farm's own is made; its block valve
+  // isn't at the water hub, so it is left out here
   water: moment("water", {
+    kind: "control",
+    alias: { pump: "water.pump", valve: null },
     place: "Water hub",
     title: "Control",
     desc: "Switch a pump from the dashboard. You get a few seconds to cancel, the switch waits for the device to confirm, and a schedule can turn it off for you later.",
@@ -49,6 +81,8 @@ export const MOMENTS: Record<MomentId, Moment> = {
       "The relay answers, and only then does the switch show On.",
       "The timer runs on the device itself, even through a power cut.",
     ],
+    tags: ["water.pump", "water.booster", "water.flow", "water.tank", "water.station", "gateway", "cloud"],
+    cloud: [126, 34, 262],
   }),
 };
 

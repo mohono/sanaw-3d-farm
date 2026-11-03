@@ -65,10 +65,13 @@ export class DeviceSet {
   p = new Parts<SiteFinish>();
   plates: THREE.BufferGeometry[] = [];
   lamps: Lamp[] = [];
+  /** Named devices (the platform story's ids) and the point their tag hangs from: the top of the box's face. */
+  anchors = new Map<string, THREE.Vector3>();
 
-  mount(kind: Kind, x: number, y: number, z: number, yaw = 0) {
+  mount(kind: Kind, x: number, y: number, z: number, yaw = 0, id?: string) {
     const [w, h, d] = SPEC[kind].size;
     const m = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(1, 1, 1));
+    if (id) this.anchors.set(id, V(0, h / 2, d).applyMatrix4(m));
     const band = h * 0.13;
     this.p.with(m, (q) => {
       q.add("white", box3(-w / 2, w / 2, -h / 2, h / 2 - band, 0, d));
@@ -89,10 +92,10 @@ export class DeviceSet {
   }
 
   /** A box strapped to a wooden pole at height y above its foot, with its conduit up to the service drop. */
-  onPole(kind: Kind, foot: THREE.Vector3, yaw = 0) {
+  onPole(kind: Kind, foot: THREE.Vector3, yaw = 0, id?: string) {
     const ox = Math.sin(yaw), oz = Math.cos(yaw), r = 0.15, y = foot.y + 1.4;
     const [, h, d] = SPEC[kind].size;
-    this.mount(kind, foot.x + ox * r, y, foot.z + oz * r, yaw);
+    this.mount(kind, foot.x + ox * r, y, foot.z + oz * r, yaw, id);
     for (const k of [-0.2, 0.2]) this.p.add("galvDark", hoop(foot.x, foot.z, y + k, r + 0.006, 0.025, 12));
     const cx = foot.x + ox * (r + d / 2), cz = foot.z + oz * (r + d / 2);
     this.p.add("dark", tube(V(cx, y + h / 2, cz), V(foot.x + ox * (r + 0.02), foot.y + 6.2, foot.z + oz * (r + 0.02)), 0.012, 5));
@@ -115,14 +118,16 @@ export class DeviceSet {
   }
 
   /** The Flow Probe, clamped round a pipe of radius r running along x, its head on top. */
-  flowProbe(x: number, y: number, z: number, r: number) {
+  flowProbe(x: number, y: number, z: number, r: number, id?: string) {
     this.p.add("teal", new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.2, 18).rotateZ(Math.PI / 2).translate(x, y, z));
     this.p.add("white", box3(x - 0.06, x + 0.06, y + r + 0.03, y + r + 0.11, z - 0.05, z + 0.05));
     this.lamp(V(x + 0.03, y + r + 0.07, z + 0.054));
+    if (id) this.anchors.set(id, V(x, y + r + 0.11, z));
   }
 
   /** The Tank Level Probe, looking straight down from (x, y, z). */
-  tankProbe(x: number, y: number, z: number) {
+  tankProbe(x: number, y: number, z: number, id?: string) {
+    if (id) this.anchors.set(id, V(x, y, z));
     this.p.add("teal", vcyl(x, z, y - 0.09, y, 0.05, 14));
     this.p.add("white", vcyl(x, z, y - 0.14, y - 0.09, 0.058, 14, 0.042));
   }

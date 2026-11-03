@@ -231,3 +231,124 @@ body,
   border-radius: 50%;
   background: var(--pkt-data);
 }
+
+/* Device tags over the farm during a moment (src/story/Tags.tsx): each hangs on a thin stem above
+   its device. Tones are the main site's badge tones. */
+.story-tags {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.story-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  will-change: transform;
+  --tone: #94a3b8;
+}
+
+.story-tag.on {
+  opacity: 1;
+}
+
+/* the stem, up from the device, and the point on the device */
+.story-tag::before {
+  content: "";
+  position: absolute;
+  left: -0.5px;
+  top: calc(-1 * var(--lift));
+  width: 1px;
+  height: var(--lift);
+  background: linear-gradient(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.3));
+}
+
+.story-tag::after {
+  content: "";
+  position: absolute;
+  left: -2.5px;
+  top: -2.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+}
+
+.story-tag-box {
+  position: absolute;
+  left: 0;
+  top: calc(-1 * var(--lift));
+  transform: translate(-50%, -100%);
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 5px 9px 5px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(8, 14, 18, 0.78);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.6);
+  color: #e8eef2;
+  font-size: 12px;
+  white-space: nowrap;
+  transition: filter 0.4s ease, opacity 0.4s ease;
+}
+
+.story-tag-box i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot, var(--tone));
+  box-shadow: 0 0 6px var(--dot, var(--tone));
+}
+
+.story-tag-box b {
+  font-weight: 600;
+}
+
+.story-tag-value {
+  color: var(--tone);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.story-tag-value:empty {
+  display: none;
+}
+
+.story-tag-box small {
+  grid-column: 2 / 4;
+  margin-top: 1px;
+  font-size: 10px;
+  color: #8fa1ab;
+}
+
+.story-tag.tone-ok { --tone: #0df2b9; }
+.story-tag.tone-bad { --tone: #f87171; }
+.story-tag.tone-info { --tone: #38bdf8; }
+.story-tag.tone-pending { --tone: #fbbf24; }
+.story-tag.tone-idle { --tone: #94a3b8; }
+.story-tag.tone-value { --tone: #e8eef2; --dot: #0df2b9; }
+.story-tag.tone-none { --tone: #e8eef2; --dot: #0df2b9; }
+
+/* installed, not registered yet */
+.story-tag.pending .story-tag-box {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+/* the cloud hangs in the sky, with no stem */
+.story-tag.cloud::before,
+.story-tag.cloud::after {
+  display: none;
+}
+
+.story-tag.cloud .story-tag-box {
+  top: 0;
+  transform: translate(-50%, -50%);
+}

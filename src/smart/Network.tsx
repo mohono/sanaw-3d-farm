@@ -106,24 +106,24 @@ function places(): Place[] {
 
   // the HQ: the Gateway, on the office's gable by its meter box
   const o = hq.office;
-  place("gateway", o, 90, (s) => s.mount("gateway", o.x0, groundAt(o.x0, o.z0) + 0.14 + 1.5, o.z0 + 2.4, -Math.PI / 2));
+  place("gateway", o, 90, (s) => s.mount("gateway", o.x0, groundAt(o.x0, o.z0) + 0.14 + 1.5, o.z0 + 2.4, -Math.PI / 2, "gateway"));
 
   // the water hub: its station on the pole, the pumps' controllers on their panels, the flow and the level
   const padY = groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2) + 0.15, skid = padY + 0.15;
   place("hub", { x0: pumpPad.x0, x1: pumpPad.x1, z0: pumpPad.z0, z1: pumpPad.z1 }, 90, (s) => {
-    s.onPole("station", tap(TAP.hub));
-    s.mount("relay", WELL_PANEL.x + 0.36, skid + 1.0, WELL_PANEL.z + 0.575);
+    s.onPole("station", tap(TAP.hub), 0, "water.station");
+    s.mount("relay", WELL_PANEL.x + 0.36, skid + 1.0, WELL_PANEL.z + 0.575, 0, "water.pump");
     const { x: bx, z: bz } = booster;
     const vx = bx + 3.6, vz = bz - 3 + 0.515;
-    s.mount("drive", vx + 0.42, skid + 1.5, vz);
-    s.mount("hub", vx + 0.42, skid + 1.0, vz);
-    s.flowProbe(bx + 3.6, skid + 1.7, bz + 1.2, 0.15);
+    s.mount("drive", vx + 0.42, skid + 1.5, vz, 0, "water.booster");
+    s.mount("hub", vx + 0.42, skid + 1.0, vz, 0, "water.flowHub");
+    s.flowProbe(bx + 3.6, skid + 1.7, bz + 1.2, 0.15, "water.flow");
     // the level, from a post on the south crest, on an arm out over the water
     const R = reservoir, crest = padY + R.crest, x = R.x0 + 11, z = R.z1 + 0.7;
     s.p.add("galv", vcyl(x, z, crest - 0.2, crest + 1.4, 0.035, 8));
     s.p.add("galv", tube(V(x, crest + 1.2, z), V(x, crest + 1.2, R.z1 - 1.3), 0.02, 6));
-    s.tankProbe(x, crest + 1.18, R.z1 - 1.3);
-    s.mount("hub", x, crest + 0.65, z + 0.03);
+    s.tankProbe(x, crest + 1.18, R.z1 - 1.3, "water.tank");
+    s.mount("hub", x, crest + 0.65, z + 0.03, 0, "water.tankHub");
     s.p.add("dark", tube(V(x, crest + 1.2, R.z1 - 1.25), V(x, crest + 0.8, z), 0.005, 3));
   });
 
@@ -176,8 +176,18 @@ function Body({ set }: { set: DeviceSet }) {
   );
 }
 
+let cached: Place[] | null = null;
+const placesOnce = () => (cached ??= places());
+
+/** Every named device on the estate and the point its tag hangs from (the platform story's ids). */
+export function deviceAnchors() {
+  const all = new Map<string, THREE.Vector3>();
+  for (const q of placesOnce()) for (const [id, at] of q.set.anchors) all.set(id, at);
+  return all;
+}
+
 export function Network() {
-  const list = useMemo(places, []);
+  const list = useMemo(placesOnce, []);
   return (
     <group name="smart-network">
       {list.map((q) => (

@@ -18,7 +18,7 @@ export type Key = {
   fov?: number;
   /** p and l are offsets from this moving thing */
   on?: "combine";
-  /** the platform moment that plays during this move; its `d` is the recording's length */
+  /** the platform moment that plays during this move; the `d`s of a moment's keys add up to the recording's length */
   moment?: MomentId;
 };
 
@@ -91,9 +91,11 @@ export const chapters: Chapter[] = [
       { d: 5, p: [70, 24, 128], l: [130, 2, 165] },
       { d: 4, p: [112, 12, 130], l: [132, 2, 165] },
       { d: 8, p: [122, 9, 136], l: [132, 2, 165] },
-      // the well pump switched on from the platform: a slow pull-back while the recording plays, to
-      // the hub with the HQ behind it, where the gateway is
-      { d: momentLength("water"), moment: "water", p: [116, 10.5, 124], l: [129, 2.5, 164] },
+      // the well pump switched on from the platform: a pull-back to the whole chain (the hub's station
+      // on its pole, the pump, the booster, the reservoir and the HQ behind, where the gateway is),
+      // settled before the first command, then a slow drift while the recording plays
+      { d: 9, moment: "water", p: [121, 12.5, 110], l: [123, 2, 168] },
+      { d: momentLength("water") - 9, moment: "water", p: [119, 13.5, 104], l: [122, 2, 168] },
     ],
   },
   {
@@ -122,7 +124,10 @@ export const momentSpans: MomentSpan[] = [];
   for (const [ci, c] of chapters.entries()) {
     chapterStart.push(t);
     for (const k of c.keys) {
-      if (k.moment) momentSpans.push({ id: k.moment, chapter: ci, t0: t, t1: t + k.d });
+      // a moment may run over several keys in a row
+      const last = momentSpans[momentSpans.length - 1];
+      if (k.moment && last?.id === k.moment && last.t1 === t) last.t1 += k.d;
+      else if (k.moment) momentSpans.push({ id: k.moment, chapter: ci, t0: t, t1: t + k.d });
       t += k.d;
       fov = k.fov ?? fov;
       timeline.push({ ...k, t, fov });
