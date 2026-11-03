@@ -2,12 +2,11 @@ import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { farmClock } from "../kit/clock";
-import { deviceAnchors } from "../smart/Network";
-import { tour } from "../tour/state";
-import { dock, momentNear } from "./clock";
-import { badgeFor, stateAt, type DeviceId } from "./cues";
+import { dock } from "./clock";
+import { badgeFor, type DeviceId } from "./cues";
 import { STORY_DEVICES } from "./devices";
-import { MOMENTS } from "./moments";
+import { anchorOf } from "./network";
+import { story } from "./now";
 
 // The farm's devices labelled while a platform moment plays: a small tag on a thin stem above each
 // one, with its name, the product it is, and its state or reading as the recording has it. Plain
@@ -50,7 +49,6 @@ function show(tag: Tag, on: boolean, delay = 0) {
 export function Tags() {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
-  const anchors = useMemo(deviceAnchors, []);
   const layer = useMemo(() => {
     const d = document.createElement("div");
     d.className = "story-tags";
@@ -67,15 +65,16 @@ export function Tags() {
 
   // after the tour's camera (−2) and the view's shift and jitter (−6, −5)
   useFrame(() => {
-    const span = momentNear(tour.time);
-    const m = span && dock.open ? MOMENTS[span.id] : null;
+    const m = story.open ? story.moment : null;
     for (const [id, tag] of tags) if (!m || !m.tags.includes(id)) show(tag, false);
-    if (!m || !span) return;
-    const s = stateAt(m.rec.cues, THREE.MathUtils.clamp(tour.time - span.t0, 0, m.rec.duration));
+    const s = story.state;
+    if (!m || !s) return;
+    const cloud = v.set(...m.cloud).clone();
 
     m.tags.forEach((id, i) => {
-      const at = id === "cloud" ? v.set(...m.cloud) : anchors.get(id) && v.copy(anchors.get(id)!);
+      const at = anchorOf(id, cloud);
       if (!at) return;
+      v.copy(at);
       const tag = tags.get(id) ?? tags.set(id, make(id, layer)).get(id)!;
       v.project(camera);
       const x = ((v.x + 1) / 2) * size.width, y = ((1 - v.y) / 2) * size.height;

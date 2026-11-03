@@ -30,6 +30,10 @@ export type Moment = {
   tags: DeviceId[];
   /** where the cloud's tag hangs in the sky for this stop's views */
   cloud: V3;
+  /** devices the farm switches as the recording says, while the tour is at this stop */
+  drives?: DeviceId[];
+  /** where the manager's phone is, when the recording sends a text */
+  phone?: V3;
 };
 
 type Spec = Omit<Moment, "id" | "rec" | "video" | "poster"> & {
@@ -83,6 +87,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     ],
     tags: ["water.pump", "water.booster", "water.flow", "water.tank", "water.station", "gateway", "cloud"],
     cloud: [126, 34, 262],
+    drives: ["water.pump"],
   }),
 };
 

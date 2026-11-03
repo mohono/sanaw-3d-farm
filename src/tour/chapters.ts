@@ -95,7 +95,11 @@ export const chapters: Chapter[] = [
       // on its pole, the pump, the booster, the reservoir and the HQ behind, where the gateway is),
       // settled before the first command, then a slow drift while the recording plays
       { d: 9, moment: "water", p: [121, 12.5, 110], l: [123, 2, 168] },
-      { d: momentLength("water") - 9, moment: "water", p: [119, 13.5, 104], l: [122, 2, 168] },
+      { d: 4, moment: "water", p: [120.5, 12.8, 108.5], l: [123, 2, 168] },
+      // the pump is on: in over the berm to the well's outfall as the water arrives, then back out
+      { d: 5, moment: "water", p: [129.5, 6.5, 151.5], l: [136.3, 2.6, 162] },
+      { d: 5, moment: "water", p: [129, 6.3, 152.5], l: [136.3, 2.6, 162] },
+      { d: momentLength("water") - 23, moment: "water", p: [119, 13.5, 104], l: [122, 2, 168] },
     ],
   },
   {

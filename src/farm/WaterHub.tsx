@@ -12,6 +12,7 @@ import { groundAt } from "../land/terrain";
 import { tex } from "../land/textures";
 import { rippleNormals } from "../land/Water";
 import { refreshShadows } from "../perf";
+import { storyOn, storyOnFor } from "../story/now";
 import type { Pt } from "./layout";
 
 // The estate's field water, on the main road between the two fields, the way irrigated farms in Kermanshah run it: the well fills an embanked
@@ -139,6 +140,33 @@ function build() {
   return { parts: p.build(), earth, liner };
 }
 
+/** Where the well's water lands: churned white water with rings spreading out, as strong as `uAmt`. */
+const churnMaterial = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { uTime: { value: 0 }, uAmt: { value: 1 } },
+  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform float uTime, uAmt;
+    varying vec2 vUv;
+    float hash(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main() {
+      vec2 p = vUv * 2.0 - 1.0;
+      float r = length(p), a = atan(p.y, p.x);
+      if (r > 1.0) discard;
+      float wob = 0.07 * sin(a * 5.0 + uTime * 3.1) + 0.05 * sin(a * 9.0 - uTime * 4.3);
+      // the boil where it lands, and rings running out across the surface
+      float core = 1.0 - smoothstep(0.12, 0.55 + wob, r);
+      float crest = pow(0.5 + 0.5 * sin(r * 22.0 - uTime * 7.0 + wob * 10.0), 6.0) * (1.0 - smoothstep(0.35, 1.0, r));
+      float fleck = step(0.55, hash(floor(p * 26.0 + vec2(uTime * 3.0, -uTime * 2.0))));
+      // broken water doesn't mirror the sky: darker and greener, with white foam on top
+      float foam = clamp(core * (0.25 + 0.75 * fleck) + crest, 0.0, 1.0);
+      vec3 col = mix(vec3(0.27, 0.33, 0.32), vec3(0.97), foam);
+      float alpha = clamp(core * 0.95 + crest * 0.7 + (1.0 - r) * 0.25, 0.0, 1.0) * (1.0 - smoothstep(0.82, 1.0, r)) * uAmt;
+      gl_FragColor = vec4(col, alpha);
+    }`,
+});
+
 export function WaterHub() {
   const { parts, earth, liner } = useMemo(build, []);
   const sm = siteMaterials();
@@ -177,6 +205,7 @@ export function WaterHub() {
     return { fence: { parts: p.build(), strips }, sign: s };
   }, [y]);
   const fallRef = useRef<THREE.Mesh>(null);
+  const top = y + R.crest + 0.18 - 0.55;
   useEffect(() => refreshShadows(), []);
 
   useFrame((_, delta) => {
@@ -184,12 +213,24 @@ export function WaterHub() {
     const n = mats.water.normalMap!;
     n.offset.x += dt * 0.004;
     n.offset.y += dt * 0.0025;
-    // the well's outfall: a column of water dropping into the reservoir, foaming where it lands
-    if (fallRef.current) fallRef.current.scale.x = fallRef.current.scale.z = 1 + Math.sin(performance.now() * 0.02) * 0.06;
-    if (Math.random() < dt * 9) emitDust(R.x0 + 1.25 + (Math.random() - 0.5) * 0.8, y + R.water + 0.15, well.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4, 1.6, 0.4, 1.4, 2);
+    // the well's outfall: a column of water dropping into the reservoir, foaming where it lands. The
+    // platform story may hold the well pump off; switched on, the water reaches the outfall after a
+    // couple of seconds and the column falls from the pipe's mouth.
+    const on = storyOn("water.pump");
+    const since = storyOnFor("water.pump");
+    const fill = on === undefined ? 1 : since === undefined ? 0 : THREE.MathUtils.smoothstep(since, 1.6, 3.2);
+    const f = fallRef.current;
+    if (f) {
+      f.visible = fill > 0.001;
+      f.scale.x = f.scale.z = 1 + Math.sin(performance.now() * 0.02) * 0.06;
+      f.scale.y = Math.max(fill, 0.001);
+      f.position.y = top - ((top - y - R.water) * fill) / 2;
+    }
+    churnMaterial.uniforms.uTime.value += dt;
+    churnMaterial.uniforms.uAmt.value = THREE.MathUtils.smoothstep(fill, 0.6, 1);
+    if (fill > 0.98 && Math.random() < dt * 9) emitDust(R.x0 + 1.25 + (Math.random() - 0.5) * 0.8, y + R.water + 0.15, well.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4, 1.6, 0.4, 1.4, 2);
   });
 
-  const top = y + R.crest + 0.18 - 0.55;
   return (
     <group name="water-hub">
       {[...parts].map(([k, g]) => (
@@ -209,6 +250,10 @@ export function WaterHub() {
       <mesh geometry={water} material={mats.water} receiveShadow />
       <mesh ref={fallRef} position={[R.x0 + 1.25, (top + y + R.water) / 2, well.z]} material={mats.fall}>
         <cylinderGeometry args={[0.12, 0.2, top - y - R.water, 10, 1, true]} />
+      </mesh>
+      {/* the water landing from the outfall */}
+      <mesh position={[R.x0 + 2.1, y + R.water + 0.02, well.z]} rotation-x={-Math.PI / 2} material={churnMaterial} renderOrder={2}>
+        <circleGeometry args={[2.6, 48]} />
       </mesh>
       <mesh geometry={sign.geo}>
         <meshStandardMaterial map={sign.tex} roughness={0.6} />

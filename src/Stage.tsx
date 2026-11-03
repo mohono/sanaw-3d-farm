@@ -36,7 +36,7 @@ import { MAX_DPR, MAX_QUALITY, REAL } from "./real/flag";
 import { TOUR } from "./tour/flag";
 import { TourRig } from "./tour/TourRig";
 import { Part } from "./tour/Part";
-import { Tags } from "./story/Tags";
+import { Story } from "./story/Story";
 
 // the realistic version's own parts load only when it is on: the normal page doesn't carry them
 const RealPost = lazy(() => import("./real/RealPost").then((m) => ({ default: m.RealPost })));
@@ -235,7 +235,7 @@ export function Stage() {
         )}
       </Suspense>
       {TOUR ? <TourRig /> : <CameraRig />}
-      {TOUR && <Tags />}
+      {TOUR && <Story />}
     </Canvas>
   );
 }

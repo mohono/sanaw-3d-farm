@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { building, hoop, rail, slabM, vcyl, type SP } from "../kit/build";
 import { farmClock } from "../kit/clock";
+import { storyOn } from "../story/now";
 import { hubShift as H, pumpPad, reservoir, well } from "./layout";
 import { box3, Parts, tube, V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
@@ -134,9 +135,13 @@ export function PumpStation() {
   const g = g0() + 0.15;
   useEffect(() => refreshShadows(), []);
 
+  const runLamp = useRef<THREE.MeshStandardMaterial>(null);
   useFrame(() => {
+    // the platform story may hold the well pump off until its recording switches it on
+    const on = storyOn("water.pump") ?? true;
+    if (runLamp.current) runLamp.current.emissiveIntensity = on ? 2.2 : 0.05;
     // update the display once a farm second: about 190 m³/h, the total counting up
-    const s = Math.floor(farmClock.t);
+    const s = Math.floor(farmClock.t) * 2 + (on ? 1 : 0);
     if (s === last.current) return;
     last.current = s;
     const ctx = canvas.getContext("2d")!;
@@ -144,11 +149,12 @@ export function PumpStation() {
     ctx.fillRect(0, 0, 256, 128);
     ctx.fillStyle = "#8ef0b8";
     ctx.font = "bold 44px monospace";
-    const flow = 188 + Math.sin(s * 0.13) * 1.6 + Math.sin(s * 0.71) * 0.6;
+    const f = Math.floor(farmClock.t);
+    const flow = on ? 188 + Math.sin(f * 0.13) * 1.6 + Math.sin(f * 0.71) * 0.6 : 0;
     ctx.fillText(`${flow.toFixed(1)}`, 14, 56);
     ctx.font = "22px monospace";
     ctx.fillText("m3/h", 186, 56);
-    ctx.fillText(`Σ ${(48213 + (s * 188) / 3600).toFixed(1)} m3`, 14, 104);
+    ctx.fillText(`Σ ${(48213 + (f * 188) / 3600).toFixed(1)} m3`, 14, 104);
     tex.needsUpdate = true;
   });
 
@@ -165,7 +171,7 @@ export function PumpStation() {
       {[["#3dff7a", 1], ["#ffb020", 1], ["#ff3030", 0]].map(([c, on], i) => (
         <mesh key={i} position={[PANEL.x + 0.15 + i * 0.16, g + 2.2, PANEL.z + 0.58]}>
           <sphereGeometry args={[0.035, 10, 8]} />
-          <meshStandardMaterial color={c as string} emissive={c as string} emissiveIntensity={on ? 2.2 : 0.05} />
+          <meshStandardMaterial ref={i === 0 ? runLamp : undefined} color={c as string} emissive={c as string} emissiveIntensity={on ? 2.2 : 0.05} />
         </mesh>
       ))}
     </group>
