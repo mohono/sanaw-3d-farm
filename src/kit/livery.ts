@@ -8,7 +8,7 @@ import { withOcclusion } from "../real/occ";
 // teal stripe, white cab roofs. Chosen to match no real manufacturer, and nothing carries a
 // logo. Every machine on the farm draws from these materials, so the fleet reads as one.
 
-export type Finish = "paint" | "accent" | "chassis" | "steel" | "rubber" | "glass" | "roof" | "rim" | "lamp" | "tail" | "amber" | "orange" | "black" | "grain" | "decal";
+export type Finish = "paint" | "accent" | "chassis" | "steel" | "rubber" | "glass" | "roof" | "rim" | "lamp" | "tail" | "amber" | "orange" | "black" | "grain" | "decal" | "window";
 
 export const livery: Record<Finish, string> = {
   paint: "#e2dac7",
@@ -26,6 +26,7 @@ export const livery: Record<Finish, string> = {
   black: "#101112",
   grain: "#c99d55",
   decal: "#f4f2ea",
+  window: "#1d2b31",
 };
 
 /** Loose grain seen close: a tileable speckle of kernels in golden tones (heaps in tanks, carts, trailers). */
@@ -81,11 +82,22 @@ export function fleetMaterials() {
     black: std(livery.black, 0.6, 0.3),
     grain: std("#ffffff", 0.95, 0, { map: grainTexture() }),
     decal: std(livery.decal, 0.4, 0.1),
+    // cab glass you can see into (the realistic models have a cab interior behind it)
+    window: new THREE.MeshPhysicalMaterial({ color: livery.window, roughness: 0.03, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, transparent: true, opacity: 0.55, depthWrite: false }),
   };
+  if (REAL) {
+    // factory paint is a dielectric under a clear coat: brighter body colour, a crisp second highlight
+    const coat = (color: string, roughness: number) => new THREE.MeshPhysicalMaterial({ color, roughness, metalness: 0, clearcoat: 0.55, clearcoatRoughness: 0.14 });
+    cache.paint = coat(livery.paint, 0.36);
+    cache.accent = coat(livery.accent, 0.34);
+    cache.roof = coat(livery.roof, 0.32);
+  }
   // the machines shade themselves and each other
   for (const m of Object.values(cache)) receiveMovingShadow(m);
   // and they have been working all day: grime low down, dust on every flat
-  for (const k of ["paint", "accent", "chassis", "steel", "roof", "rim", "black", "orange", "decal"] as const) weathered(cache[k], "machine");
+  // (the showcase machines are kept cleaner: grime dulls the clear coat and greys the ivory)
+  for (const k of ["paint", "accent", "chassis", "steel", "roof", "rim", "black", "orange", "decal"] as const)
+    weathered(cache[k], "machine", REAL && (k === "paint" || k === "accent" || k === "roof") ? 0.5 : 1);
   if (REAL) for (const m of Object.values(cache)) withOcclusion(m);
   return cache;
 }

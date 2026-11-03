@@ -38,7 +38,7 @@ async function loadPack(name: string, url: string) {
   gltf.scene.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) leaves.set(o.name, unpack(o as THREE.Mesh));
   });
-  addPack(name, leaves);
+  addPack(name, leaves, !!gltf.scene.userData?.whole);
 }
 
 /** Read the machines' files before the scene mounts. A missing file only means that machine stays code-built. */

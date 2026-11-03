@@ -6,16 +6,31 @@ import { REAL } from "./flag";
 // (parts.paint, rearWheel.tyre, ...). Everything the simulation reads, its dimensions and its
 // moving pieces, stays exactly as it was. Light on purpose: this file loads in the normal version too.
 
-const packs = new Map<string, Map<string, THREE.BufferGeometry>>();
+type Pack = { leaves: Map<string, THREE.BufferGeometry>; whole: boolean };
+const packs = new Map<string, Pack>();
 
-export const addPack = (name: string, leaves: Map<string, THREE.BufferGeometry>) => void packs.set(name, leaves);
-export const getPack = (name: string) => packs.get(name);
+/**
+ * A `whole` pack is a model built afresh (in Blender, to the same dimensions), not the code's own parts refined:
+ * each finish map it covers becomes exactly the pack's finishes, so a finish the new model adds is drawn and one
+ * it dropped is not left behind.
+ */
+export const addPack = (name: string, leaves: Map<string, THREE.BufferGeometry>, whole = false) => void packs.set(name, { leaves, whole });
+export const getPack = (name: string) => packs.get(name)?.leaves;
 
 const key = (at: string) => (at || "self").replace(/\./g, "__");
 
-function walk(v: unknown, at: string, p: Map<string, THREE.BufferGeometry>): unknown {
-  if (v instanceof THREE.BufferGeometry) return p.get(key(at)) ?? v;
+function walk(v: unknown, at: string, p: Pack): unknown {
+  if (v instanceof THREE.BufferGeometry) return p.leaves.get(key(at)) ?? v;
   if (v instanceof Map) {
+    if (p.whole && [...v.values()].every((x) => x instanceof THREE.BufferGeometry)) {
+      const pre = at ? key(at) + "__" : "";
+      const mine = [...p.leaves].filter(([k]) => k.startsWith(pre) && !k.slice(pre.length).includes("__"));
+      if (mine.length) {
+        v.clear();
+        for (const [k, g] of mine) v.set(k.slice(pre.length), g);
+        return v;
+      }
+    }
     for (const [k, x] of v) v.set(k, walk(x, at ? `${at}.${k}` : String(k), p));
     return v;
   }
