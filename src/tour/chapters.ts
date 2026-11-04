@@ -62,10 +62,13 @@ export const chapters: Chapter[] = [
     id: "digital",
     title: "Going digital",
     keys: [
-      // up and round to the south, the office at the crossroads in the middle of the view
-      fly([60, 300, 330], [40, 0, 45]),
-      { d: 4, moment: "switchon", p: [55, 300, 335], l: [40, 0, 45] },
-      { d: L("switchon") - 4, moment: "switchon", p: [45, 290, 322], l: [40, 0, 48] },
+      // down to the office at the crossroads, to the network cabinet on its gable: the on-site server, the
+      // switch, the SANAW Gateway and the 4G modem, its antenna on the apex
+      fly([96, 9, 160], [112, 2, 152.5]),
+      fly([108.2, 2.1, 154.0], [112, 1.75, 152.15], { fov: 50, rest: true }),
+      { d: 5.5, moment: "switchon", p: [108.6, 2.05, 153.8], l: [112, 1.75, 152.15] },
+      // then up and away as the gateway finds the stations and their cables draw out across the estate
+      { d: L("switchon") - 5.5, moment: "switchon", p: [45, 290, 322], l: [40, 0, 48], fov: 46 },
     ],
   },
   {
@@ -79,13 +82,13 @@ export const chapters: Chapter[] = [
       fly([3.8, 5.4, -64], [3.8, 2.6, -110], { fov: 50 }),
       fly([3.8, 4.6, -80], [-20, 3, -84], { rest: true }),
       // down the cross aisle to the west compartment's probes, hung from their truss with their Sensor Hub
-      fly([-44.6, 3.5, -79.5], [-41, 3.1, -82.8], { rest: true }),
-      { d: 12, moment: "ghMonitor", p: [-44.1, 3.45, -79.6], l: [-40.9, 3.05, -82.8] },
+      fly([-45.4, 3.2, -79.0], [-40.2, 3.9, -82.8], { rest: true }),
+      { d: 12, moment: "ghMonitor", p: [-45.0, 3.2, -79.1], l: [-40.1, 3.9, -82.8] },
       // then along the aisle with their cable, down the wall to the station's panel
       { d: L("ghMonitor") - 12, moment: "ghMonitor", p: [-15, 3.1, -81.3], l: [-6.8, 1.8, -78.3] },
-      // at the panel: the Field Station and the three fan stages' Relay Controllers, the fans beyond
-      { d: 4, moment: "ghAuto", p: [-3.5, 2.35, -81.4], l: [-7.5, 1.75, -78.3] },
-      { d: L("ghAuto") - 4, moment: "ghAuto", p: [-4.0, 2.3, -81.55], l: [-7.6, 1.75, -78.3] },
+      // along the fan wall: the station's panel, and every fan with its own Relay Controller on the post beside it
+      { d: 4, moment: "ghAuto", p: [-0.6, 2.7, -81.5], l: [-16, 1.5, -78.3] },
+      { d: L("ghAuto") - 4, moment: "ghAuto", p: [-1.4, 2.65, -81.55], l: [-17, 1.5, -78.3] },
       // up through the roof and back over the yard: the west compartment, whose probe goes quiet, and the grower below
       { d: 6, moment: "ghAlert", p: [22, 38, -22], l: [-28, 0, -95], fov: 46 },
       { d: L("ghAlert") - 6, moment: "ghAlert", p: [25, 40, -18], l: [-28, 0, -95] },

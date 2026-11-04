@@ -1,4 +1,5 @@
 import { LABELS, stateAt, type Cue, type DeviceId, type StoryState } from "./cues";
+import { formatField, numbersIn, STRUCTURES } from "./structures";
 import { STORY_DEVICES } from "./devices";
 import { local, t } from "./lang";
 import type { Moment } from "./moments";
@@ -34,20 +35,33 @@ function asked(cues: Cue[], i: number) {
 
 const cache = new Map<string, Labels>();
 
+/** A device's packet at video time `at` of a moment: what its cue carries, the rest as the device works it out. */
+export function rowOf(m: Moment, id: DeviceId, at: number, given?: number[]) {
+  const d = STORY_DEVICES[id];
+  return d?.row ? d.row(at * 3.7 + 11, stateAt(m.rec.cues, at), id, given) : undefined;
+}
+
+/** What a chip shows of a packet: its first field (the first two for the air), and how many more ride with it. */
+export function chipOf(id: DeviceId, row: number[] | undefined) {
+  const st = STORY_DEVICES[id]?.structure, S = st !== undefined ? STRUCTURES[st] : undefined;
+  if (!S || !row) return undefined;
+  const k = st === 96 ? 2 : st === 88 ? 0 : 1;
+  const shown = (k ? row.slice(0, k) : [row[6]]).map((v, i) => formatField(S.fields[k ? i : 6], v));
+  const rest = S.fields.length - Math.max(k, 1);
+  return rest > 0 ? `${shown.join(" · ")} · +${local(String(rest))}` : shown.join(" · ");
+}
+
 /** The labels for a moment's packets, worked out once. */
 export function labelsFor(m: Moment): Labels {
   const hit = cache.get(m.id);
   if (hit) return hit;
   const cues = m.rec.cues;
-  const data = cues.map((c) => {
-    if (c.name !== "data") return undefined;
-    if (c.v) return local(c.v);
-    const r = STORY_DEVICES[c.from]?.reading;
-    return r ? local(r(c.t * 3.7 + 11, stateAt(cues, c.t))) : say("reading");
-  });
+  const rows = cues.map((c) => (c.name === "data" ? rowOf(m, c.from, c.t, c.v ? numbersIn(c.v) : undefined) : undefined));
+  const data = cues.map((c, i) => (c.name !== "data" ? undefined : chipOf(c.from, rows[i]) ?? (c.v ? local(c.v) : say("reading"))));
   const cmd = cues.map((c, i) => (c.name === "cmd" ? asked(cues, i) : undefined));
   const l: Labels = {
     data: (i) => data[i],
+    row: (i) => rows[i],
     cmd: (i) => cmd[i],
     answer: (i) => (cmd[i] ? `✓ ${cmd[i]}` : undefined),
     alarm: `⚠ ${LABELS.connectionLost}`,
@@ -57,18 +71,15 @@ export function labelsFor(m: Moment): Labels {
   return l;
 }
 
-/** A device's reading at video time t when no data cue carries one: its own, taken at its last health check (else at the start). */
-const held = new Map<string, string>();
-export function heldReading(m: Moment, id: DeviceId, at: number) {
+/** A device's packet when no data cue carries one: the one its last health check took (relays and drives: as they are now). */
+const held = new Map<string, number[] | undefined>();
+export function heldRow(m: Moment, id: DeviceId, at: number) {
   const key = `${m.id}|${id}|${at.toFixed(1)}`;
-  let v = held.get(key);
-  if (v === undefined) {
-    const r = STORY_DEVICES[id]?.reading;
-    v = r ? local(r(at * 3.7 + 11, stateAt(m.rec.cues, at))) : "";
-    if (held.size > 400) held.clear();
-    held.set(key, v);
+  if (!held.has(key)) {
+    if (held.size > 600) held.clear();
+    held.set(key, rowOf(m, id, at));
   }
-  return v;
+  return held.get(key);
 }
 
 const children = new Map<DeviceId, number>();
@@ -92,7 +103,7 @@ export function metaFor(id: DeviceId, L: Ledger | null, s?: StoryState | null): 
   }
   const hc = L.health.get(id);
   const n = children.get(id);
-  const wired = n && id !== "gateway" ? say("devices", n) : "";
+  const wired = n && n > 1 && id !== "gateway" ? say("devices", n) : "";
   const checked = hc !== undefined ? say("checked", Math.max(1, Math.floor(hc))) : "";
   return [wired, checked].filter(Boolean).join(" · ");
 }

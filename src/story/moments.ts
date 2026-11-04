@@ -1,5 +1,7 @@
+import { fanGroups, fanId } from "../smart/ghFans";
 import type { Cue, DeviceId, MomentKind, Recording } from "./cues";
 import { LANG, t, THEME, type Tx } from "./lang";
+import { PARENT } from "./network";
 
 // The platform moments of the tour: at a stop, a real recording of the SANAW platform plays in the
 // dock while the farm answers it. The recordings are of this farm (SANAW_Main_Website
@@ -93,13 +95,63 @@ function aliased(rec: Recording, alias: Record<string, DeviceId | null> = {}): R
   return { duration: rec.duration, cues };
 }
 
+/** The office's tiers: the gateway searches the field, but the rule chains run on the on-site server, so their commands and the readings they wait for start and end there. */
+function tiers(rec: Recording): Recording {
+  const isStation = (d: DeviceId) => PARENT[d] === "gateway";
+  const cues = rec.cues.map((c) => {
+    if (c.name === "run" && c.at === "gateway") return { ...c, at: "server" };
+    if (c.name === "cmd" && c.from === "gateway" && !isStation(c.to)) return { ...c, from: "server" };
+    if (c.name === "data" && c.to === "gateway") return { ...c, to: "server" };
+    return c;
+  });
+  return { ...rec, cues };
+}
+
+/** The stages the recordings switch, as the hardware has them: each fan's own relay. */
+const GROUPS: Record<DeviceId, DeviceId[]> = { ...fanGroups("ghA"), ...fanGroups("ghB") };
+/** How far apart a stage's relays are told, s: the command runs out along the wall from relay to relay. */
+const FAN_OUT = 0.12;
+
+/** A stage's cues copied to each of its fans' relays (the stage's own stay, for the farm's machines). */
+function grouped(rec: Recording): Recording {
+  const cues: Cue[] = [];
+  for (const c of rec.cues) {
+    cues.push(c);
+    const target = c.name === "cmd" ? c.to : "device" in c ? c.device : undefined;
+    const members = target ? GROUPS[target] : undefined;
+    if (!members) continue;
+    members.forEach((m, i) => {
+      const dt = c.name === "cmd" || c.name === "state" ? i * FAN_OUT : 0;
+      cues.push(c.name === "cmd" ? { ...c, to: m, t: c.t + dt } : ({ ...c, device: m, t: c.t + dt } as Cue));
+    });
+  }
+  return { ...rec, cues: cues.sort((a, b) => a.t - b.t) };
+}
+
+/** A discovery recording made before the farm had all its stations and modules: every one it doesn't name is found with the others. */
+function completed(rec: Recording, kind: MomentKind): Recording {
+  if (kind !== "add") return rec;
+  const named = new Set<DeviceId>();
+  for (const c of rec.cues) for (const k of ["device", "to"] as const) {
+    const v = (c as unknown as Record<string, unknown>)[k];
+    if (typeof v === "string") named.add(v);
+  }
+  const like = (template: DeviceId, d: DeviceId) => rec.cues.filter((c) => ("device" in c && c.device === template) || (c.name === "cmd" && c.to === template)).map((c) => (c.name === "cmd" ? { ...c, to: d } : ({ ...c, device: d } as Cue)));
+  const cues = [...rec.cues];
+  for (const d of Object.keys(PARENT)) {
+    if (named.has(d) || ["gateway", "server", "modem", "cloud"].includes(d) || d.startsWith("maize.") || GROUPS[d]) continue;
+    cues.push(...like(PARENT[d] === "gateway" ? "water.station" : "water.pump", d));
+  }
+  return { ...rec, cues: cues.sort((a, b) => a.t - b.t) };
+}
+
 function moment(id: MomentId, { recording, alias, place, title, desc, fields, ...spec }: Spec): Moment {
   const found = pick(recording);
   // a moment never recorded keeps a short silent hold, rather than stopping the whole page
   if (!found) console.error(`no recording ${recording} for the ${id} moment`);
   return {
     id,
-    rec: found ? aliased(found.rec, alias) : { duration: 4, cues: [] },
+    rec: found ? completed(grouped(tiers(aliased(found.rec, alias))), spec.kind) : { duration: 4, cues: [] },
     video: found ? `${found.dir}.mp4` : "",
     poster: found ? `${found.dir}.webp` : "",
     place: t(place),
@@ -111,7 +163,7 @@ function moment(id: MomentId, { recording, alias, place, title, desc, fields, ..
 }
 
 /** Every station on the estate, for the views that take in all of it. */
-const STATIONS: DeviceId[] = ["water.station", "wheat.station", "ghA.station", "ghB.station", "orchard.station", "grain.station", "weather.station", "maize.station"];
+const STATIONS: DeviceId[] = ["water.station", "wheat.station", "ghA.station", "ghA.station2", "ghB.station", "ghB.station2", "orchard.station", "grain.station", "weather.station", "maize.station"];
 
 /** The main site's copy for its six farm chapters, and the platform's map, shared by several moments. */
 const COPY = {
@@ -174,7 +226,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     kind: "add",
     place: PLACE.whole,
     ...COPY.add,
-    tags: [...STATIONS, "gateway", "cloud"],
+    tags: ["gateway", "server", "modem", ...STATIONS, "cloud"],
     cloud: SKY_OFFICE,
   }),
 
@@ -186,7 +238,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     alias: { climate: "ghA.climate", tank: null, flow: null },
     place: PLACE.gh,
     ...COPY.monitor,
-    tags: ["ghA.climate", "ghA.light", "ghA.climate2", "ghA.light2", "cloud"],
+    tags: ["ghA.climate", "ghA.light", "ghA.co2", "ghA.hub", "cloud"],
     cloud: [-30, 30, -100],
   }),
   ghAuto: moment("ghAuto", {
@@ -200,7 +252,8 @@ export const MOMENTS: Record<MomentId, Moment> = {
       { en: "Each fan stage starts when the air passes its setpoint.", fa: "هر مرحلهٔ فن وقتی هوا از نقطهٔ تنظیمش بگذرد روشن می‌شود." },
       { en: "The readings show the air turning as the fans pull it through.", fa: "خوانش‌ها نشان می‌دهند هوا با کار فن‌ها برمی‌گردد." },
     ],
-    tags: ["ghA.climate", "ghA.light", "ghA.fan1", "ghA.fan2", "ghA.fan3", "ghA.station", "cloud"],
+    // the west compartment's first stage: the relays of the three fans nearest the station
+    tags: [fanId("ghA", 22), fanId("ghA", 19), "ghA.station", "cloud"],
     cloud: [10, 30, -40],
     drives: ["ghA.fan1", "ghA.fan2", "ghA.fan3"],
   }),
@@ -211,7 +264,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     alias: { "grain.climate": "ghA.climate" },
     place: PLACE.gh,
     ...COPY.alert,
-    tags: ["ghA.climate", "ghA.station", "cloud", "phone"],
+    tags: ["ghA.climate", "ghA.hub", "ghA.station", "cloud", "phone"],
     cloud: [-20, 45, -130],
     phone: [-12, 2.2, -60],
   }),
@@ -250,7 +303,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     alias: { pump: "orchard.pump", climate: null, tank: "orchard.tank" },
     place: PLACE.garden,
     ...COPY.offline,
-    tags: ["orchard.pump", "orchard.station", "gateway", "cloud"],
+    tags: ["orchard.pump", "orchard.station", "server", "modem", "cloud"],
     cloud: SKY_OFFICE,
     drives: ["orchard.pump"],
   }),

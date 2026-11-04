@@ -15,7 +15,15 @@ export type PacketKind = "data" | "cmd" | "health" | "alarm";
 export type Packet = { kind: PacketKind; path: DeviceId[]; p: number; w: number[]; dur: number; label?: string };
 
 /** What a packet carries, by cue: the reading a data cue lands, the state a command asks for. */
-export type Labels = { data: (i: number) => string | undefined; cmd: (i: number) => string | undefined; answer: (i: number) => string | undefined; alarm: string; sms: string };
+export type Labels = {
+  data: (i: number) => string | undefined;
+  /** the packet a data cue carries, field by field (its device's command structure) */
+  row: (i: number) => number[] | undefined;
+  cmd: (i: number) => string | undefined;
+  answer: (i: number) => string | undefined;
+  alarm: string;
+  sms: string;
+};
 
 /** Seconds a hop takes, from its two ends. */
 export type HopTime = (a: DeviceId, b: DeviceId) => number;
@@ -57,7 +65,7 @@ const beat = (k: number, child: DeviceId, hopTime: HopTime) => {
 /** What each device has sent and been asked, as of video time t: what its tag says and when. */
 export type Ledger = {
   /** its last reading: the value, and how long ago it left and (once there) landed in the cloud */
-  read: Map<DeviceId, { v?: string; sentAgo: number; landedAgo?: number }>;
+  read: Map<DeviceId, { v?: string; row?: number[]; sentAgo: number; landedAgo?: number }>;
   /** its last command: how long ago it was sent, and whether its answer is on the way back or done */
   cmd: Map<DeviceId, { label?: string; sentAgo: number; phase: "down" | "up" | "done"; doneAgo?: number }>;
   /** its last health check, how long ago it got through */
@@ -69,7 +77,7 @@ export function ledgerAt(cues: Cue[], t: number, links: DeviceId[], linkDown: bo
   for (const [i, c] of cues.entries()) {
     if (c.name === "data") {
       const total = timing(upPath(c.from, c.to), hopTime).total, left = c.t - total;
-      if (left <= t) L.read.set(c.from, { v: labels?.data(i), sentAgo: t - left, landedAgo: t >= c.t ? t - c.t : undefined });
+      if (left <= t) L.read.set(c.from, { v: labels?.data(i), row: labels?.row(i), sentAgo: t - left, landedAgo: t >= c.t ? t - c.t : undefined });
     } else if (c.name === "cmd" && c.t <= t) {
       const total = timing(downPath(c.to, c.from ?? "cloud"), hopTime).total, gap = cmdGap(cues, i, total);
       const ago = t - c.t;
@@ -117,7 +125,7 @@ export function packetsAt(cues: Cue[], t: number, links: DeviceId[], linkDown: b
         break;
       case "synced":
         // buffered readings stream up while the gateway catches up
-        if (syncStart >= 0) for (let k = 0; syncStart + k * 0.8 < c.t; k++) go("data", ["gateway", "cloud"], syncStart + k * 0.8);
+        if (syncStart >= 0) for (let k = 0; syncStart + k * 0.8 < c.t; k++) go("data", ["server", "modem", "cloud"], syncStart + k * 0.8);
         break;
       case "data": {
         const path = upPath(c.from, c.to);

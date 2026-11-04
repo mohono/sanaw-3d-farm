@@ -66,12 +66,46 @@ function along(r: Run, f: number, out: THREE.Vector3) {
   return out.lerpVectors(r.pts[i - 1], r.pts[i], seg > 0 ? (d - r.at[i - 1]) / seg : 0);
 }
 
-/** The moment's links: every hop between a tagged device and the cloud, by child id. */
-function linksOf(m: Moment): DeviceId[] {
+/** The moment's links, by child id: every hop between the cloud and a device it tags or its recording names. */
+function linksOf(m: Moment, withCues = true): DeviceId[] {
   const set = new Set<DeviceId>();
-  for (const d of m.tags) for (const x of upPath(d)) if (x !== "cloud" && PARENT[x]) set.add(x);
+  const add = (d: unknown) => {
+    if (typeof d === "string") for (const x of upPath(d)) if (x !== "cloud" && PARENT[x]) set.add(x);
+  };
+  m.tags.forEach(add);
+  if (withCues) for (const c of m.rec.cues) for (const k of ["device", "from", "to"]) add((c as unknown as Record<string, unknown>)[k]);
   return [...set];
 }
+
+/** Many lines as one set of segments (one draw call), each drawn out from its parent's end; `reveal` shows the first share of every line at once. */
+function merged(list: THREE.Vector3[][], material: LineMaterial) {
+  const segs: { o: number; a: THREE.Vector3; b: THREE.Vector3 }[] = [];
+  for (const pts of list) {
+    const r = run([...pts].reverse());
+    for (let i = 1; i < r.pts.length; i++) segs.push({ o: r.len > 0 ? r.at[i - 1] / r.len : 0, a: r.pts[i - 1], b: r.pts[i] });
+  }
+  segs.sort((x, y) => x.o - y.o);
+  const geo = new LineSegmentsGeometry().setPositions(segs.flatMap(({ a, b }) => [a.x, a.y, a.z, b.x, b.y, b.z]));
+  const mesh = new LineSegments2(geo, material);
+  mesh.computeLineDistances();
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 9;
+  const orders = segs.map((x) => x.o);
+  return {
+    mesh,
+    reveal(f: number) {
+      if (f >= 1) return void (geo.instanceCount = orders.length);
+      let lo = 0, hi = orders.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (orders[mid] < f) lo = mid + 1;
+        else hi = mid;
+      }
+      geo.instanceCount = lo;
+    },
+  };
+}
+type Merged = ReturnType<typeof merged>;
 
 /** A line along points, drawn from the parent's end (so a reveal grows out from the gateway). */
 function lineFrom(pts: THREE.Vector3[], material: LineMaterial) {
@@ -155,7 +189,7 @@ export function Wires() {
   const camera = useThree((s) => s.camera);
   const group = useRef<THREE.Group>(null);
   // one set of lines per moment, made when it first shows
-  const built = useMemo(() => new Map<string, { lines: Map<DeviceId, Drawn>; links: DeviceId[]; runs: Map<string, Run> }>(), []);
+  const built = useMemo(() => new Map<string, { lines: Map<DeviceId, Drawn>; nets: { stations: Merged; rest: Merged }; links: DeviceId[]; beats: DeviceId[]; runs: Map<string, Run> }>(), []);
   const material = useMemo(() => new LineMaterial({ color: LINE, linewidth: 1.3, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
   const downMaterial = useMemo(
     () => new LineMaterial({ color: LINE_DOWN, linewidth: 1.2, transparent: true, opacity: 0, depthWrite: false, dashed: true, dashSize: 1.2, gapSize: 1.2, toneMapped: false }),
@@ -218,7 +252,7 @@ export function Wires() {
   const tmp = useMemo(() => new THREE.Vector3(), []);
   const proj = useMemo(() => new THREE.Vector3(), []);
   // the whole estate's cables (not the internet's arcs: those belong to each moment's own sky)
-  const resting = useRef<{ child: DeviceId; drawn: Drawn; station: boolean }[] | null>(null);
+  const resting = useRef<{ stations: Merged; rest: Merged } | null>(null);
 
   useEffect(() => {
     for (const m of [material, downMaterial, restMaterial, streaks.material]) m.resolution.set(size.width, size.height);
@@ -230,18 +264,20 @@ export function Wires() {
     return () => chips.layer.remove();
   }, [chips]);
 
+  /** A station's cable back to the office, and the office's own links, draw out first. */
+  const first = (child: DeviceId) => PARENT[child] === "gateway" || child === "gateway" || child === "server";
+
   function restingLines() {
     if (resting.current) return resting.current;
-    const out: { child: DeviceId; drawn: Drawn; station: boolean }[] = [];
     const nowhere = new THREE.Vector3();
+    const stations: THREE.Vector3[][] = [], rest: THREE.Vector3[][] = [];
     for (const child of Object.keys(PARENT)) {
       if (PARENT[child] === "cloud") continue;
       const pts = route(child, nowhere);
-      if (!pts || pts.length < 2) continue;
-      const drawn = lineFrom(pts, restMaterial);
-      group.current?.add(drawn.line);
-      out.push({ child, drawn, station: PARENT[child] === "gateway" });
+      if (pts && pts.length > 1) (first(child) ? stations : rest).push(pts);
     }
+    const out = { stations: merged(stations, restMaterial), rest: merged(rest, restMaterial) };
+    group.current?.add(out.stations.mesh, out.rest.mesh);
     return (resting.current = out);
   }
 
@@ -252,19 +288,26 @@ export function Wires() {
     const lines = new Map<DeviceId, Drawn>();
     const runs = new Map<string, Run>();
     const links = linksOf(m);
+    const stations: THREE.Vector3[][] = [], rest: THREE.Vector3[][] = [];
     for (const child of links) {
       const pts = route(child, cloud);
       if (!pts || pts.length < 2) continue;
       runs.set(`${child}>${PARENT[child]}`, run(pts));
-      const drawn = lineFrom(pts, material);
-      lines.set(child, drawn);
-      group.current?.add(drawn.line);
+      // the internet's arcs on their own (the modem's goes dashed when the link is down); the cables merged
+      if (PARENT[child] === "cloud") {
+        const drawn = lineFrom(pts, material);
+        lines.set(child, drawn);
+        group.current?.add(drawn.line);
+      } else (first(child) ? stations : rest).push(pts);
     }
+    const nets = { stations: merged(stations, material), rest: merged(rest, material) };
+    group.current?.add(nets.stations.mesh, nets.rest.mesh);
     if (m.phone) {
       const phone = new THREE.Vector3(...m.phone);
       runs.set("cloud>phone", run(new THREE.QuadraticBezierCurve3(cloud, new THREE.Vector3(phone.x, cloud.y * 0.7, phone.z), phone).getPoints(24)));
     }
-    b = { lines, links, runs };
+    // health checks run on the links of what the moment tags (not on every relay its recording names)
+    b = { lines, nets, links, beats: linksOf(m, false), runs };
     built.set(m.id, b);
     return b;
   }
@@ -294,18 +337,25 @@ export function Wires() {
     // the estate's network: nothing before the switch-on, drawn out during it, faintly on after it
     restFade.current = THREE.MathUtils.damp(restFade.current, tour.ready && sw.on ? 1 : 0, 1.5, delta);
     restMaterial.opacity = RESTING * restFade.current;
-    if (restFade.current > 0.005) for (const r of restingLines()) {
-      r.drawn.line.visible = true;
-      reveal(r.drawn, r.station ? sw.stations : sw.modules);
-    }
-    else if (resting.current) for (const r of resting.current) r.drawn.line.visible = false;
+    if (restFade.current > 0.005) {
+      const r = restingLines();
+      r.stations.mesh.visible = r.rest.mesh.visible = true;
+      r.stations.reveal(sw.stations);
+      r.rest.reveal(sw.modules);
+    } else if (resting.current) resting.current.stations.mesh.visible = resting.current.rest.mesh.visible = false;
 
     // the moment's own links, brighter, fading in and out slowly
     fade.current = THREE.MathUtils.damp(fade.current, story.open ? 1 : 0, 1.6, delta);
-    for (const [id, b] of built) for (const [child, d] of b.lines) {
-      d.line.visible = !!m && id === m.id && fade.current > 0.01;
+    for (const [id, b] of built) {
+      const on = !!m && id === m.id && fade.current > 0.01;
+      for (const d of b.lines.values()) {
+        d.line.visible = on;
+        reveal(d, 1);
+      }
+      b.nets.stations.mesh.visible = b.nets.rest.mesh.visible = on;
       // during the switch-on they draw out with the estate's
-      reveal(d, m?.id === "switchon" ? (PARENT[child] === "gateway" ? sw.stations : PARENT[child] === "cloud" ? 1 : sw.modules) : 1);
+      b.nets.stations.reveal(m?.id === "switchon" ? sw.stations : 1);
+      b.nets.rest.reveal(m?.id === "switchon" ? sw.modules : 1);
     }
 
     const sPos = (streaks.geometry.getAttribute("instanceStart") as THREE.InterleavedBufferAttribute).data;
@@ -325,26 +375,35 @@ export function Wires() {
     };
 
     story.ledger = null;
+    story.hot.clear();
     if (m && story.state && fade.current > 0.01) {
       const b = get(m);
       const down = story.state.linkDown;
       material.opacity = 0.34 * fade.current;
       downMaterial.opacity = 0.45 * fade.current;
-      const gw = b.lines.get("gateway");
-      if (gw) gw.line.material = down ? downMaterial : material;
+      // the internet: the modem's link to the cloud, cut while it is down
+      const net = b.lines.get("modem");
+      if (net) net.line.material = down ? downMaterial : material;
 
       const hopTime = (a: DeviceId, c: DeviceId) => {
         const h = hop(b, a, c);
         return THREE.MathUtils.clamp((h ? h.r.len : 30) / SPEED, HOP_MIN, HOP_MAX);
       };
       const labels = labelsFor(m);
-      story.ledger = ledgerAt(m.rec.cues, story.t, b.links, down, hopTime, labels);
+      story.ledger = ledgerAt(m.rec.cues, story.t, b.beats, down, hopTime, labels);
       const cloud = new THREE.Vector3(...m.cloud), phone = m.phone ? new THREE.Vector3(...m.phone) : undefined;
       const right = (1 - dock.cover) * size.width - 12;
 
-      for (const pk of packetsAt(m.rec.cues, story.t, b.links, down, story.state.alarm, hopTime, labels)) {
+      for (const pk of packetsAt(m.rec.cues, story.t, b.beats, down, story.state.alarm, hopTime, labels)) {
         const c = COLOR[pk.kind], strength = STRENGTH[pk.kind] * fade.current;
         const health = pk.kind === "health";
+        // the hop it is on, for the architecture tree
+        if (pk.p <= 1 && !health) {
+          let i = 0, acc = 0;
+          while (i < pk.w.length - 1 && acc + pk.w[i] < pk.p) acc += pk.w[i++];
+          story.hot.add(pk.path[i]);
+          story.hot.add(pk.path[i + 1]);
+        }
         // the streak: the way covered over the last instant, brightest at the head
         const win = (health ? HEALTH_WINDOW : WINDOW) / pk.dur;
         const head = Math.min(pk.p, 1);

@@ -66,6 +66,8 @@ export function Dock() {
           </ul>
         </div>
       )}
+      {/* the farm's SANAW architecture, live (story/Tree.tsx puts itself here) */}
+      <div className="story-arch-slot" />
     </aside>
   );
 }

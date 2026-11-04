@@ -97,7 +97,7 @@ export function stateAt(cues: Cue[], t: number): StoryState {
         s.syncedAgo = ago;
         break;
       case "cmd":
-        if (c.from === "gateway" && c.to.endsWith("station")) s.searchingAgo = ago;
+        if (c.from === "gateway" && /station2?$/.test(c.to)) s.searchingAgo = ago;
         break;
       case "data":
         // the reading lands on screen a moment after its cue
@@ -163,13 +163,15 @@ export function badgeFor(d: DeviceId, s: StoryState, kind: MomentKind, isSwitch:
   if (d === "cloud" && s.linkDown) return { text: L.offline, tone: "bad" };
   if (d === "cloud" && s.smsAgo !== undefined && s.smsAgo < 5) return { text: L.smsSent, tone: "info" };
   if (d === "phone") return s.smsAgo !== undefined ? { text: L.smsReceived, tone: "bad" } : undefined;
-  if (d === "gateway") {
-    if (s.searchingAgo !== undefined) return { text: L.searching, tone: "info" };
+  // the gateway searches the field; the on-site server runs the chains and keeps the farm going offline; the modem is the internet
+  if (d === "gateway" && s.searchingAgo !== undefined) return { text: L.searching, tone: "info" };
+  if (d === "server") {
     if (s.sync === "syncing") return { text: L.cloudRecovering, tone: "info" };
     if (s.sync === "synced" && (s.syncedAgo ?? 0) < 6) return { text: L.synced, tone: "ok" };
-    if (s.runAgo?.at === "gateway" && s.runAgo.ago < 5) return { text: kind === "automate" ? L.runsOffline : L.chainRun, tone: "info" };
+    if (s.runAgo?.at === "server" && s.runAgo.ago < 5) return { text: kind === "automate" ? L.runsOffline : L.chainRun, tone: "info" };
     if (s.linkDown) return { text: L.onSite, tone: "info" };
   }
+  if (d === "modem" && s.linkDown) return { text: L.offline, tone: "bad" };
   const timer = s.timer[d];
   if (timer) return { text: L.offIn.replace("{time}", mmss(timer)), tone: "pending" };
   if (s.on[d]) return { text: L.on, tone: "ok" };

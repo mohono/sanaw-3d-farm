@@ -23,6 +23,8 @@ export const story = {
   state: null as StoryState | null,
   /** what each device has sent and been asked so far (the wires work it out, from the cables' lengths) */
   ledger: null as Ledger | null,
+  /** the devices a packet is passing through right now (the hops it is on), for the architecture tree */
+  hot: new Set<DeviceId>(),
 };
 
 /**

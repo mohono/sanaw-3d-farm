@@ -8,13 +8,14 @@ import { box3, tube, V, type Pt } from "../kit/geo";
 import { soilStation } from "../kit/furniture";
 import { Lamps, Near, type Rect } from "../kit/scene";
 import { gatherPaint, type SiteFinish } from "../kit/site";
-import { blocks, blockZ, house, spanX } from "../greenhouse/layout";
+import { blocks, blockZ, fanY, house, spanX } from "../greenhouse/layout";
 import { paintMaterial } from "../greenhouse/paint";
 import { head, lot } from "../orchard/layout";
 import { polePlaces } from "../land/PowerLine";
 import { groundAt } from "../land/terrain";
 import { refreshShadows } from "../perf";
-import { DeviceSet, plateTexture, type Kind } from "./devices";
+import { DeviceSet, plateTexture, type Kind, type Thing } from "./devices";
+import { fanId, fanRelays, ghStation, ghSuffix } from "./ghFans";
 import { cctv, maizeEdge, wheatMargin } from "./layout";
 
 // The SANAW network on the estate, wired the way the public line-up describes it. The Gateway at
@@ -64,75 +65,145 @@ const GH_BUS = house.y + 1.17;
 const ghPost = (s: number) => spanX(s);
 
 /**
- * One greenhouse's SANAW kit, all of it on the station's wired bus. On the inside of the fan wall,
- * where the crew passes along the cross aisle: the west compartment's panel (the Field Station and
- * its three fan stages' Relay Controllers) and the east one's (its three stages). In each compartment
- * a Climate and a Light Probe hang from a truss with their Sensor Hub; its cable runs up the hanger,
- * along the truss and the gutter to the fan wall, down a gutter post and along the wall to the panel.
- * The station's own cable leaves under the wall and runs buried to the yard's transformer pole, up
- * which it goes to the line back to the office.
+ * One greenhouse's SANAW kit, as the hardware is: a Field Station for each compartment (a station
+ * takes 30 modules; a compartment has 28), every exhaust fan with its own Relay Controller on the
+ * post beside it, and the compartment's other machines on the station's panel: the pad pump, the
+ * roof vents' drive, the screen and the circulation fans. All of it on one wired bus that runs along
+ * the fan wall's inner face, over the knee wall and under the fans. In each compartment a Sensor Hub
+ * hangs at the end of a crop row with its Climate, Light and CO2 Probes; its cable runs up the
+ * hanger, along the truss and the gutter to the fan wall, down a post and along the wall to the
+ * station. Each station's own cable leaves under the wall and runs buried to the yard's transformer
+ * pole, up which it goes to the line back to the office.
  */
 function greenhouseKit(s: DeviceSet, b: (typeof blocks)[number], zone: string, pole: THREE.Vector3) {
   const wall = blockZ(b, house.z1), inw = b.flip ? 1 : -1, yaw = b.flip ? 0 : Math.PI;
   const face = wall + inw * 0.16, bus = wall + inw * 0.13, Y = house.y;
   const P = (x: number, y: number, z = bus) => V(x, y, z);
   const backplate = (x0: number, x1: number, y0: number, y1: number) => s.p.add("galv", box3(x0, x1, y0, y1, Math.min(face, wall + inw * 0.14), Math.max(face, wall + inw * 0.14)));
+  const fans = fanRelays();
+  const out = wall - inw * 0.4, foot = groundAt(pole.x, pole.z);
 
-  // the west panel, on the post between the last two fans before the doors
-  const wx = ghPost(7);
-  backplate(wx - 0.7, wx + 0.7, Y + 1.05, Y + 2.45);
-  const st = V(wx - 0.36, Y + 1.75, face);
-  s.mount("station", st.x, st.y, st.z, yaw, `${zone}.station`);
-  [0, 1, 2].forEach((k) => s.mount("relay", wx + 0.08 + k * 0.25, Y + 1.85, face, yaw, `${zone}.fan${k + 1}`));
-  // the east panel, on the post between the east compartment's first two spans
-  const ex = ghPost(9);
-  backplate(ex - 0.45, ex + 0.45, Y + 1.45, Y + 2.25);
-  [0, 1, 2].forEach((k) => s.mount("relay", ex - 0.25 + k * 0.25, Y + 1.85, face, yaw, `${zone}.fan${k + 4}`));
+  ([0, 1] as const).forEach((comp) => {
+    const st = ghStation(zone, comp), n = ghSuffix(comp);
+    // the station's panel, on a post near the doors
+    const px = ghPost(comp ? 9 : 7);
+    backplate(px - 0.7, px + 0.7, Y + 1.05, Y + 2.45);
+    s.mount("station", px - 0.36, Y + 1.75, face, yaw, st);
+    const slot = (k: number) => [px + 0.08 + (k % 3) * 0.25, k < 3 ? Y + 2.05 : Y + 1.62] as const;
+    (["pad", "vents", "screen", "haf"] as const).forEach((m, k) => s.mount(m === "vents" ? "drive" : "relay", slot(k)[0], slot(k)[1], face, yaw, `${zone}.${m}${n}`));
+    // the outputs' conduit up from the panel to the gutter, where the machines' power runs
+    s.p.add("dark", tube(V(px + 0.33, Y + 2.45, bus), V(px + 0.33, Y + house.gutter - 0.2, bus), 0.022, 6));
+    const sg = s.glands.get(st)!;
+    const toStation = (x: number) => [P(x, GH_BUS), P(sg.x, GH_BUS), sg.clone()];
+    // the panel's own modules: down to a short run under the station
+    for (const m of ["pad", "vents", "screen", "haf"]) {
+      const g = s.glands.get(`${zone}.${m}${n}`)!;
+      s.wire(`${zone}.${m}${n}`, [g.clone(), P(g.x, g.y - 0.08, g.z), P(g.x, Y + 1.3, g.z), P(sg.x, Y + 1.3, g.z), sg.clone()], 0.004);
+    }
 
-  const sg = s.glands.get(`${zone}.station`)!;
-  /** Into the station's gland from below, off the wall's bus run at x. */
-  const toStation = (x: number) => [P(x, GH_BUS), P(sg.x, GH_BUS), sg.clone()];
-  // the west relays: a short run down the panel and across under the station
-  for (const k of [1, 2, 3]) {
-    const g = s.glands.get(`${zone}.fan${k}`)!;
-    s.wire(`${zone}.fan${k}`, [g.clone(), P(g.x, Y + 1.3, g.z), P(sg.x, Y + 1.3, g.z), sg.clone()], 0.005);
-  }
-  // the east relays: down to the bus and along the wall to the station
-  for (const k of [4, 5, 6]) {
-    const g = s.glands.get(`${zone}.fan${k}`)!;
-    s.wire(`${zone}.fan${k}`, [g.clone(), P(g.x, GH_BUS), ...toStation(g.x).slice(1)], 0.005);
-  }
+    // every fan's relay, on the post beside it (the one by the panel sits on the panel)
+    const mine = fans.filter((f) => f.comp === comp);
+    let x0 = px, x1 = px;
+    for (const f of mine) {
+      const id = fanId(zone, f.n), post = f.x + 1.6;
+      const onPanel = Math.abs(post - px) < 0.05;
+      const [rx, ry] = onPanel ? slot(4) : [post, Y + 1.55];
+      s.mount("relay", rx, ry, face, yaw, id);
+      const g = s.glands.get(id)!;
+      // its output to the fan's motor, across to the fan box
+      s.cable([V(rx - 0.11, ry + 0.05, face + inw * 0.05), V(f.x + 0.8, ry + 0.05, face + inw * 0.05), V(f.x + 0.8, fanY + Y + 0.2, wall + inw * 0.18)], 0.004);
+      if (onPanel) s.wire(id, [g.clone(), P(g.x, Y + 1.3, g.z), P(sg.x, Y + 1.3, g.z), sg.clone()], 0.004);
+      else {
+        s.cable([g.clone(), P(g.x, GH_BUS)], 0.005);
+        s.cables.set(id, [g.clone(), ...toStation(g.x)]);
+        x0 = Math.min(x0, g.x);
+        x1 = Math.max(x1, g.x);
+      }
+    }
 
-  // the probes: a hub each compartment, hung at the end of a crop row, between two rows, where the aisle sees them
-  const hang = blockZ(b, -82.8), top = Y + house.gutter - 0.3;
-  [3, 12].forEach((span, c) => {
-    const x = spanX(span) + house.span / 2, n = c ? "2" : "";
+    // the measuring point: the hub, its Climate, Light and CO2 Probes, at the end of a crop row
+    const span = comp ? 12 : 3, hang = blockZ(b, -82.8), top = Y + house.gutter - 0.3;
+    const x = spanX(span) + house.span / 2;
     s.p.add("galv", tube(V(x, Y + 2.72, hang), V(x, top, hang), 0.006, 4));
     s.climateProbe(x, Y + 2.72, hang, `${zone}.climate${n}`);
     s.mount("hub", x, Y + 3.3, hang + inw * -0.012, b.flip ? Math.PI : 0, `${zone}.hub${n}`);
     s.p.add("galv", tube(V(x, Y + 4.7, hang), V(x + 0.42, Y + 4.7, hang), 0.008, 4));
     s.lightProbe(x + 0.42, Y + 4.71, hang, `${zone}.light${n}`);
+    s.p.add("galv", tube(V(x, Y + 3.1, hang), V(x - 0.32, Y + 3.1, hang), 0.006, 4));
+    s.co2Probe(x - 0.32, Y + 3.1, hang, b.flip ? Math.PI : 0, `${zone}.co2${n}`);
     const hub = s.glands.get(`${zone}.hub${n}`)!;
-    // the hub's bus cable: up the hanger, along the truss to the gutter on the panel's side, along the gutter to the fan wall, down its post and along the wall
-    const gx = spanX(c ? span : span + 1);
-    const busRun = [P(hub.x + 0.03, hub.y + 0.32, hub.z), P(hub.x + 0.03, top, hub.z), P(gx, top, hub.z), P(gx, top), P(gx, GH_BUS), ...toStation(gx).slice(1)];
-    s.wire(`${zone}.hub${n}`, [hub.clone(), ...busRun]);
-    // each probe's own lead to the hub
-    const cTop = V(x, Y + 2.72, hang), lBase = V(x + 0.42, Y + 4.71, hang);
-    const cLead = [cTop, P(x + 0.03, Y + 2.9, hub.z), P(hub.x + 0.03, hub.y - 0.02, hub.z), hub.clone()];
-    const lLead = [lBase, P(x + 0.06, Y + 4.4, hub.z), P(hub.x + 0.06, hub.y + 0.35, hub.z), P(hub.x + 0.03, hub.y + 0.32, hub.z)];
-    s.cable(cLead, 0.004);
-    s.cable(lLead, 0.004);
-    s.cables.set(`${zone}.climate${n}`, [...cLead, ...busRun].map((q) => q.clone()));
-    s.cables.set(`${zone}.light${n}`, [...lLead, ...busRun.slice(1)].map((q) => q.clone()));
-  });
+    // the hub's bus cable: up the hanger, along the truss to the gutter on the station's side, along the gutter to the fan wall, down its post and along the wall
+    const gx = spanX(comp ? span : span + 1);
+    s.wire(`${zone}.hub${n}`, [hub.clone(), P(hub.x + 0.03, hub.y + 0.02, hub.z), P(hub.x + 0.03, top, hub.z), P(gx, top, hub.z), P(gx, top), P(gx, GH_BUS), ...toStation(gx).slice(1)]);
+    x0 = Math.min(x0, gx);
+    x1 = Math.max(x1, gx);
+    // each probe's own lead into the hub
+    const lead = (id: string, pts: THREE.Vector3[]) => {
+      s.cable(pts, 0.004);
+      s.cables.set(id, pts.map((q) => q.clone()));
+    };
+    lead(`${zone}.climate${n}`, [V(x, Y + 2.72, hang), P(x - 0.03, Y + 2.9, hub.z), P(hub.x - 0.03, hub.y - 0.03, hub.z), hub.clone()]);
+    lead(`${zone}.light${n}`, [V(x + 0.42, Y + 4.71, hang), P(x + 0.09, Y + 4.4, hub.z), P(hub.x + 0.09, hub.y - 0.03, hub.z), hub.clone()]);
+    lead(`${zone}.co2${n}`, [V(x - 0.32, Y + 2.92, hang), P(x - 0.06, Y + 2.85, hub.z), P(hub.x - 0.06, hub.y - 0.03, hub.z), hub.clone()]);
 
-  // the station's cable out to the line: down the panel, under the wall, buried to the pole, up it
-  const out = wall - inw * 0.4, foot = groundAt(pole.x, pole.z);
-  const lead = [sg.clone(), P(sg.x, Y + 0.05), V(sg.x, Y - 0.05, out), V(pole.x + 0.12, foot - 0.05, pole.z), V(pole.x + 0.12, foot + 0.3, pole.z), V(pole.x + 0.12, foot + 6, pole.z)];
-  s.cable(lead.slice(0, 2));
-  s.p.add("dark", tube(lead[4], V(lead[5].x, lead[5].y + 0.2, lead[5].z), 0.02, 6));
-  s.cables.set(`${zone}.station`, lead);
+    // the bus itself, the length of the wall it serves
+    s.cable([P(Math.min(x0, sg.x), GH_BUS), P(Math.max(x1, sg.x), GH_BUS)], 0.007);
+
+    // the station's cable out to the line: down the panel, under the wall, buried to the pole, up it
+    const lx = pole.x + (comp ? 0.16 : 0.08);
+    const leadOut = [sg.clone(), P(sg.x, Y + 0.05), V(sg.x, Y - 0.05, out), V(lx, foot - 0.05, pole.z), V(lx, foot + 0.3, pole.z), V(lx, foot + 6, pole.z)];
+    s.cable(leadOut.slice(0, 2));
+    s.p.add("dark", tube(leadOut[4], V(lx, foot + 6.2, pole.z), 0.02, 6));
+    s.cables.set(st, leadOut);
+  });
+}
+
+/**
+ * The office's network cabinet, an open wall rack on the west gable by the meter box, its kit side by
+ * side: the 4G modem, the on-site server (it runs the on-site console and the offline rule chains)
+ * with the switch every station's cable comes into under it, and the SANAW Gateway. The modem's
+ * antenna stands on the gable's apex; the stations' line comes down from the office's pole into the
+ * top of the rack, the weather station's up from under the grass.
+ */
+function officeKit(s: DeviceSet) {
+  const o = hq.office, g = groundAt(o.x0, o.z0) + 0.14, X = o.x0, z0 = 151.4, z1 = 152.9, d = 0.36;
+  const y0 = g + 1.15, y1 = g + 1.95, yaw = -Math.PI / 2;
+  // the rack: back, ends, top and bottom, and a hood over it
+  s.p.add("dark", box3(X - 0.02, X, y0, y1, z0, z1));
+  for (const z of [z0, z1 - 0.02]) s.p.add("dark", box3(X - d, X, y0, y1, z, z + 0.02));
+  for (const y of [y0, y1 - 0.02]) s.p.add("dark", box3(X - d, X, y, y + 0.02, z0, z1));
+  s.p.add("frame", box3(X - d - 0.06, X, y1, y1 + 0.03, z0 - 0.04, z1 + 0.04));
+  // a white LED strip under its top, so the kit shows in the shade of the gable
+  for (let k = 0; k < 7; k++) s.lamps.push({ at: [X - 0.3, y1 - 0.035, z0 + 0.15 + k * 0.2], color: "#f4f7ff", on: () => true, size: 0.014 });
+  // the kit, on the back plate, facing out
+  const back = X - 0.02;
+  s.mount("modem", back, g + 1.62, 151.6, yaw, "modem");
+  s.mount("server", back, g + 1.62, 152.0, yaw, "server");
+  s.mount("switch", back, g + 1.36, 152.0, yaw, "switch");
+  s.mount("gateway", back, g + 1.6, 152.6, yaw, "gateway");
+  const G = (id: string) => s.glands.get(id)!;
+  const c = X - 0.08;
+  s.wire("gateway", [G("gateway"), V(c, G("gateway").y - 0.05, G("gateway").z), V(c, G("gateway").y - 0.05, 152.27), V(c, G("server").y, 152.27), G("server")], 0.004);
+  s.wire("server", [G("server"), V(c, G("server").y, 151.78), V(c, G("modem").y, 151.78), G("modem")], 0.004);
+  // the modem's antenna: its cable out of the top, up the gable and along its rake to a short mast at the apex
+  const ridge = g + o.eave + o.rise, apexZ = (o.z0 + o.z1) / 2, mx = X - 0.12;
+  s.p.add("galv", tube(V(mx, ridge - 0.5, apexZ), V(mx, ridge + 1.5, apexZ), 0.025, 8));
+  s.p.add("galvDark", box3(mx, X, ridge - 0.45, ridge - 0.35, apexZ - 0.05, apexZ + 0.05), box3(mx, X, ridge + 0.1, ridge + 0.2, apexZ - 0.05, apexZ + 0.05));
+  s.p.add("dark", vcyl(mx, apexZ, ridge + 1.5, ridge + 2.25, 0.016, 8), vcyl(mx, apexZ, ridge + 2.25, ridge + 2.3, 0.024, 8));
+  const tip = V(mx, ridge + 2.28, apexZ);
+  s.wire("modem", [G("modem"), V(c, G("modem").y, 151.5), V(c, y1 + 0.06, 151.5), V(X - 0.05, g + o.eave - 0.2, 151.5), V(X - 0.05, ridge - 0.3, apexZ - 0.4), V(mx, ridge - 0.3, apexZ), tip]);
+  // the stations' line: down from the office's pole into the rack's top, to the switch and on to the gateway
+  const p0 = tap(0), pg = groundAt(p0.x, p0.z);
+  const entry = V(X - 0.2, y1 + 0.03, 152.45);
+  const intoSwitch = [entry, V(X - 0.2, G("switch").y, 152.45), V(X - 0.12, G("switch").y - 0.02, 152.2), G("switch"), V(c, G("switch").y - 0.04, 152.6), G("gateway")];
+  const drop = [V(p0.x, pg + 6, p0.z), V(p0.x + 1.2, pg + 5.2, p0.z + 0.3), V(X - 0.2, g + 3.4, 152.45)];
+  s.cable([...drop, entry], 0.009);
+  s.cable(intoSwitch.slice(0, 4), 0.005);
+  s.cables.set("@office.in", [...drop, ...intoSwitch]);
+  // and the weather station's cable, in from under the grass at the rack's foot
+  const foot = V(X - 0.25, g - 0.05, 152.75);
+  s.cables.set("@office.ground", [foot, V(X - 0.25, y0 + 0.03, 152.75), V(X - 0.12, G("switch").y - 0.02, 152.25), G("switch"), V(c, G("switch").y - 0.04, 152.6), G("gateway")]);
+  s.cable([V(X - 0.25, g, 152.75), V(X - 0.25, y0 + 0.03, 152.75)], 0.01);
 }
 
 /** The SANAW parts on the weather station's mast (farm/WeatherStation.tsx builds the mast and the instruments). */
@@ -218,9 +289,8 @@ function places(): Place[] {
   };
   const around = (x: number, z: number, h: number): Rect => ({ x0: x - h, x1: x + h, z0: z - h, z1: z + h });
 
-  // the HQ: the Gateway, on the office's gable by its meter box
-  const o = hq.office;
-  place("gateway", o, 90, (s) => s.mount("gateway", o.x0, groundAt(o.x0, o.z0) + 0.14 + 1.5, o.z0 + 2.4, -Math.PI / 2, "gateway"));
+  // the HQ: the network cabinet on the office's gable, by its meter box
+  place("office", hq.office, 110, (s) => officeKit(s));
 
   // the weather station beside the office: its Field Station on the mast, wired to the gateway next
   // door; Sensor Hubs reading the anemometer and the vane on their 4–20 mA inputs, and one bringing
@@ -295,7 +365,8 @@ function Body({ set }: { set: DeviceSet }) {
     const parts = set.p.build();
     return { paint: gatherPaint(parts, ALL), plates: set.platesGeometry() };
   }, [set]);
-  const plateMat = useMemo(() => new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.5 }), []);
+  // the plates' print a little self-lit, as a backlit label is, so the name reads in the shade
+  const plateMat = useMemo(() => new THREE.MeshStandardMaterial({ map: plateTexture(), emissive: "#ffffff", emissiveMap: plateTexture(), emissiveIntensity: 0.22, roughness: 0.5 }), []);
   useEffect(() => refreshShadows(), []);
   return (
     <>
@@ -320,6 +391,13 @@ export function deviceAnchors() {
 export function deviceCables() {
   const all = new Map<string, THREE.Vector3[]>();
   for (const q of placesOnce()) for (const [id, pts] of q.set.cables) all.set(id, pts);
+  return all;
+}
+
+/** What every named thing is: its box's kind, or its probe's. */
+export function deviceKinds() {
+  const all = new Map<string, Thing>();
+  for (const q of placesOnce()) for (const [id, k] of q.set.kinds) all.set(id, k);
   return all;
 }
 
