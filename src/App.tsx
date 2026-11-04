@@ -1,5 +1,7 @@
 import { Stage } from "./Stage";
+import { Caption } from "./story/Caption";
 import { Dock } from "./story/Dock";
+import { Loader } from "./tour/Loader";
 import { TOUR } from "./tour/flag";
 import { TourRail } from "./tour/TourRail";
 
@@ -15,7 +17,9 @@ export function App() {
         <span className="product">Virtual Farm</span>
       </header>
       {TOUR && <Dock />}
+      {TOUR && <Caption />}
       {TOUR && <TourRail />}
+      {TOUR && <Loader />}
     </>
   );
 }

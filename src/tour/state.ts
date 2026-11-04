@@ -14,6 +14,8 @@ export const tour = {
   chapterNames: chapters.map((c) => c.id),
   playing: true,
   fading: false,
+  /** false until the farm has wholly loaded and warmed up (LoadGate): the tour's clock stays at its start */
+  ready: false,
   subscribe(l: () => void) {
     listeners.add(l);
     return () => void listeners.delete(l);
@@ -44,9 +46,15 @@ export const tour = {
       emit();
     }, FADE_MS);
   },
+  /** The farm is ready: start from the beginning. */
+  start() {
+    this.ready = true;
+    this.time = 0;
+    emit();
+  },
   /** The frame's clock tick: plays through to the end, then starts again through the fade. Inside a platform moment the recording sets the time. */
   advance(delta: number) {
-    if (!this.playing || this.fading) return;
+    if (!this.ready || !this.playing || this.fading) return;
     const before = this.chapter;
     this.time = follow(this.time, delta);
     if (this.time >= DURATION) this.jump(0);

@@ -1,14 +1,26 @@
-// The guided tour's route. Metres; +x right, +z toward the opening view, the back of the farm is −z.
-// A chapter is a flight in and a slow move at its subject; `d` is the seconds from the key before.
-// Keys with `on` are relative to something that moves, so the camera can travel with it.
-// A key with a `moment` is a slow hold while that platform recording plays in the dock.
+// The guided tour's route: from the farm as it is run today to the same farm run on the SANAW
+// platform. Metres; +x right, +z toward the opening view, the back of the farm is −z.
+//
+//   today      a slow glide over the whole farm, nothing digital in sight: the old way, in words
+//   digital    up over the office at the crossroads: the gateway finds every station on the estate,
+//              and from then on the network stays on
+//   greenhouse the old way first, then the platform monitors it, runs its fans, and raises the alarm
+//   garden     the old way first, then the ET drip chain, its readings, and the night drip with no internet
+//   weather    the weather station by the office, the pivot through its Cellular Station, the well pump
+//   finale     the whole farm, as the platform's map draws it
+//
+// Places without devices (the wheat, the grain yard, the solar plant, the house) are only flown over.
+// A key's `d` is the seconds from the key before; `fly()` works it out from the distance, at a speed
+// that suits the height, so the camera never rushes. Keys with a `moment` are holds while that
+// platform recording plays in the dock; keys with a `caption` show the old way in words.
 
+import type { CaptionId } from "../story/captions";
 import { momentLength, type MomentId } from "../story/moments";
 
 type V3 = [number, number, number];
 
 export type Key = {
-  /** seconds since the previous key */
+  /** seconds since the previous key (NaN: worked out from the distance flown, see `fly`) */
   d: number;
   /** camera position */
   p: V3;
@@ -20,123 +32,123 @@ export type Key = {
   on?: "combine";
   /** the platform moment that plays during this move; the `d`s of a moment's keys add up to the recording's length */
   moment?: MomentId;
+  /** the words shown during this move */
+  caption?: CaptionId;
+  /** the camera comes to rest at this key (moments rest at both their ends anyway) */
+  rest?: boolean;
 };
 
 export type Chapter = { id: string; title: string; keys: Key[] };
 
+/** A flight to here from the key before, its time worked out from the distance (see `timeAlong`). */
+const fly = (p: V3, l: V3, more: Partial<Key> = {}): Key => ({ d: NaN, p, l, ...more });
+/** A moment's hold: the first part of its recording `d` seconds, the rest given by `rest`. */
+const L = momentLength;
+
 export const chapters: Chapter[] = [
   {
-    id: "arrival",
-    title: "Arrival",
+    id: "today",
+    title: "Today",
     keys: [
-      // high over the south-east corner: the gateway searches the field and every station answers
-      { d: 0, p: [470, 210, 440], l: [40, 0, 40], fov: 46 },
-      { d: 3, moment: "arrival", p: [455, 222, 450], l: [40, 0, 45] },
-      { d: momentLength("arrival") - 3, moment: "arrival", p: [425, 212, 432], l: [45, 0, 50] },
-      // then down to the harvest
-      { d: 8, p: [352, 62, 150], l: [190, 0, 10] },
-      { d: 8, on: "combine", p: [38, 20, -46], l: [-6, 1, 8], fov: 42 },
-      { d: 9, on: "combine", p: [30, 15, -40], l: [-6, 1.5, 6] },
+      // high over the south-east corner, along the farm's east side, over the wheat, the greenhouses and the garden
+      { d: 0, p: [430, 175, 520], l: [130, 0, 150], fov: 46 },
+      fly([300, 125, 250], [180, 0, -40], { caption: "today1" }),
+      fly([175, 110, -70], [40, 0, -140], { caption: "today1" }),
+      fly([20, 125, -120], [-150, 0, -80], { caption: "today2" }),
+      fly([-120, 150, 60], [-60, 0, 180], { caption: "today2" }),
     ],
   },
   {
-    id: "weather",
-    title: "Field weather",
+    id: "digital",
+    title: "Going digital",
     keys: [
-      { d: 7, p: [90, 4, -18], l: [104, 1.6, -30], fov: 40 },
-      { d: 8, p: [93.5, 2.6, -23], l: [104, 1.6, -30], fov: 34 },
-      // the station's rack: readings rise from its Climate Probe while the dashboard updates
-      { d: momentLength("weather"), moment: "weather", p: [91.5, 3.4, -20], l: [104, 1.8, -30], fov: 38 },
-    ],
-  },
-  {
-    id: "grain",
-    title: "Grain store",
-    keys: [
-      { d: 4, p: [100, 26, -80], l: [160, 4, -150], fov: 46 },
-      { d: 5, p: [138, 16, -118], l: [178, 5, -172] },
-      // close on the first bin's post, where the store's air probe is about to go quiet
-      { d: 8, p: [141, 7.5, -150], l: [150, 2.5, -177] },
-      { d: momentLength("grain"), moment: "grain", p: [139, 7.2, -147], l: [152, 2.5, -177] },
+      // up and round to the south, the office at the crossroads in the middle of the view
+      fly([60, 300, 330], [40, 0, 45]),
+      { d: 4, moment: "switchon", p: [55, 300, 335], l: [40, 0, 45] },
+      { d: L("switchon") - 4, moment: "switchon", p: [45, 290, 322], l: [40, 0, 48] },
     ],
   },
   {
     id: "greenhouse",
     title: "Greenhouse",
     keys: [
-      { d: 5, p: [92, 24, -66], l: [30, 4, -105] },
-      { d: 5, p: [40, 11, -58], l: [10, 3, -100] },
-      // in through the clear film above the fans and the closed roller doors, down into the cross aisle
-      { d: 5, p: [3.8, 5.2, -64], l: [3.8, 2.6, -110], fov: 50 },
-      { d: 3, p: [3.8, 4.8, -77], l: [3.8, 2.4, -120] },
-      { d: 3, p: [3.8, 3.1, -80.6], l: [3.8, 2.2, -135] },
-      // turn west along the fan wall: its stage relays just beyond the film, the climate probe down the aisle;
-      // the stages start as the air warms
-      { d: 4, moment: "greenhouse", p: [2.5, 3.1, -80.6], l: [-30, 2.0, -77.6] },
-      { d: momentLength("greenhouse") - 4, moment: "greenhouse", p: [1.5, 3.1, -80.7], l: [-31, 2.0, -77.8] },
+      // down to Greenhouse A's south face: the fan wall, the yard, the crew at work
+      fly([40, 26, -30], [-10, 3, -85]),
+      { d: 9, caption: "ghBefore", rest: true, p: [30, 15, -42], l: [-12, 3, -86] },
+      // in over the fans to the cross aisle
+      fly([3.8, 5.4, -64], [3.8, 2.6, -110], { fov: 50 }),
+      fly([3.8, 4.6, -80], [3.8, 2.4, -130], { rest: true }),
+      // its probes: down the west compartment, then round to the east
+      { d: 4, moment: "ghMonitor", p: [3.5, 4.6, -81.5], l: [-40, 2.6, -86] },
+      { d: 11, moment: "ghMonitor", p: [3.3, 4.6, -81.5], l: [-40, 2.6, -86] },
+      { d: L("ghMonitor") - 15, moment: "ghMonitor", p: [4.3, 4.6, -81.5], l: [44, 2.6, -86] },
+      // along the fan wall, its stage relays just beyond the film
+      { d: 4, moment: "ghAuto", p: [2.5, 3.1, -80.6], l: [-30, 2.0, -77.6] },
+      { d: L("ghAuto") - 4, moment: "ghAuto", p: [1.5, 3.1, -80.7], l: [-31, 2.0, -77.8] },
+      // up through the roof and back over the yard: the west compartment, whose probe goes quiet, and the grower below
+      { d: 6, moment: "ghAlert", p: [22, 38, -22], l: [-28, 0, -95], fov: 46 },
+      { d: L("ghAlert") - 6, moment: "ghAlert", p: [25, 40, -18], l: [-28, 0, -95] },
     ],
   },
   {
-    id: "orchard",
-    title: "Orchard",
+    id: "garden",
+    title: "Garden",
     keys: [
-      { d: 6, p: [-40, 35, -70], l: [-140, 2, -90], fov: 46 },
-      // over the wide alley between the blocks, just above the hedgerows
-      { d: 5, p: [-182, 11, -44], l: [-182, 2, -120] },
-      { d: 6, p: [-182, 7, -56], l: [-182, 2.2, -130] },
-      // across the cross road to the well head: the night drip chain runs its block
-      { d: 6, moment: "orchard", p: [-123, 6, -24], l: [-105, 1.6, -41] },
-      { d: momentLength("orchard") - 6, moment: "orchard", p: [-121, 5.6, -25.5], l: [-105, 1.6, -41] },
+      // across to the orchard, down over the wide alley between its blocks
+      fly([-150, 30, -40], [-182, 2, -120]),
+      fly([-182, 11, -44], [-182, 2, -120]),
+      { d: 9, caption: "orBefore", rest: true, p: [-182, 8, -56], l: [-182, 2.2, -130] },
+      // to the well head across the cross road
+      fly([-123, 6, -24], [-105, 1.6, -41]),
+      { d: 5, moment: "orAuto", p: [-122.5, 6, -24.5], l: [-105, 1.6, -41] },
+      { d: L("orAuto") - 5, moment: "orAuto", p: [-121, 5.6, -25.5], l: [-105, 1.6, -41] },
+      // in close: the drip main's flow and the fertigation tank
+      { d: 4, moment: "orMonitor", p: [-113, 4.2, -30], l: [-103, 1.4, -45] },
+      { d: L("orMonitor") - 4, moment: "orMonitor", p: [-114.5, 4.4, -29], l: [-103, 1.4, -45] },
+      // up and back: the garden and the office both in view as the internet drops
+      { d: 7, moment: "orOffline", p: [-170, 80, -120], l: [20, 0, 90] },
+      { d: L("orOffline") - 7, moment: "orOffline", p: [-160, 76, -112], l: [25, 0, 95] },
     ],
   },
   {
-    id: "pivot",
-    title: "Pivot irrigation",
+    id: "weather",
+    title: "Weather & water",
     keys: [
-      { d: 5, p: [-140, 36, 110], l: [-88, 0, 224] },
-      { d: 5, p: [-52, 13, 148], l: [-85, 2, 215] },
-      // up and round to the field's south-east corner: the Cellular Station's rack in front, the whole
-      // circle beyond with the stopped pivot, wherever its arm stands
-      { d: 8, p: [42, 46, 362], l: [-75, 0, 228] },
-      { d: momentLength("pivot"), moment: "pivot", p: [36, 44, 356], l: [-76, 0, 228] },
-    ],
-  },
-  {
-    id: "water",
-    title: "Water",
-    keys: [
-      { d: 5, p: [70, 24, 128], l: [130, 2, 165] },
-      { d: 4, p: [112, 12, 130], l: [132, 2, 165] },
-      { d: 8, p: [122, 9, 136], l: [132, 2, 165] },
-      // the well pump switched on from the platform: a pull-back to the whole chain (the hub's station
-      // on its pole, the pump, the booster, the reservoir and the HQ behind, where the gateway is),
-      // settled before the first command, then a slow drift while the recording plays
-      { d: 9, moment: "water", p: [121, 12.5, 110], l: [123, 2, 168] },
-      { d: 4, moment: "water", p: [120.5, 12.8, 108.5], l: [123, 2, 168] },
+      // down to the weather station beside the office
+      fly([150, 30, 215], [188, 3, 168]),
+      { d: 9, caption: "wxBefore", rest: true, p: [163, 8, 197], l: [190, 3, 165] },
+      { d: 4, moment: "wxMonitor", p: [168, 11.5, 193], l: [186, 5, 165] },
+      { d: L("wxMonitor") - 4, moment: "wxMonitor", p: [170, 12.5, 194.5], l: [186, 5.5, 164] },
+      // round to Field B's south-east corner: the Cellular Station's rack in front, the whole circle, the water hub
+      fly([42, 46, 362], [-75, 0, 228]),
+      { d: L("pivot"), moment: "pivot", p: [36, 44, 356], l: [-76, 0, 228] },
+      // to the water hub from the north
+      fly([40, 22, 150], [33, 2, 228]),
+      { d: 9, moment: "water", p: [31, 12.5, 170], l: [33, 2, 228] },
+      { d: 4, moment: "water", p: [30.5, 12.8, 168.5], l: [33, 2, 228] },
       // the pump is on: in over the berm to the well's outfall as the water arrives, then back out
-      { d: 5, moment: "water", p: [129.5, 6.5, 151.5], l: [136.3, 2.6, 162] },
-      { d: 5, moment: "water", p: [129, 6.3, 152.5], l: [136.3, 2.6, 162] },
-      { d: momentLength("water") - 23, moment: "water", p: [119, 13.5, 104], l: [122, 2, 168] },
+      { d: 5, moment: "water", p: [39.5, 6.5, 211.5], l: [46.3, 2.6, 222] },
+      { d: 5, moment: "water", p: [39, 6.3, 212.5], l: [46.3, 2.6, 222] },
+      { d: L("water") - 23, moment: "water", p: [29, 13.5, 164], l: [32, 2, 228] },
     ],
   },
   {
-    id: "office",
-    title: "Farm office",
+    id: "finale",
+    title: "The whole farm",
     keys: [
-      // to the office's west gable, inside the avenue, where the gateway hangs by the meter box: the internet drops
-      { d: 6, p: [104.5, 3.4, 270], l: [112, 2.6, 264.4], fov: 42 },
-      { d: momentLength("office"), moment: "office", p: [105.2, 3.5, 271.6], l: [112, 2.6, 264.4] },
-      // then the platform itself, over the whole farm it runs
-      { d: 8, moment: "office-map", p: [150, 120, 400], l: [50, 0, 80], fov: 46 },
-      { d: momentLength("office-map") - 8, moment: "office-map", p: [160, 165, 440], l: [45, 0, 60] },
-      { d: 7, moment: "office-farms", p: [70, 430, 330], l: [40, 0, 40] },
-      { d: momentLength("office-farms") - 7, moment: "office-farms", p: [60, 445, 310], l: [40, 0, 42] },
-      { d: 7, moment: "office-dashboards", p: [330, 140, 360], l: [40, 0, 40] },
-      { d: momentLength("office-dashboards") - 7, moment: "office-dashboards", p: [300, 130, 380], l: [30, 0, 50] },
-      { d: momentLength("office-reports"), moment: "office-reports", p: [200, 260, 520], l: [40, 0, 60] },
+      fly([120, 160, 360], [40, 0, 60]),
+      { d: 8, moment: "finale", p: [200, 280, 480], l: [40, 0, 60] },
+      { d: L("finale") - 8, moment: "finale", p: [180, 300, 470], l: [40, 0, 60] },
     ],
   },
 ];
+
+/** A flight's time: its length at a cruising speed that grows with height (about 12 m/s near the ground, 45 m/s high up), never longer than 12 s. */
+function timeAlong(a: V3, b: V3) {
+  const dist = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const speed = 10 + ((a[1] + b[1]) / 2) * 0.15;
+  return Math.min(Math.max(dist / speed, 3), 12);
+}
 
 export type TimedKey = Key & { t: number; fov: number };
 
@@ -147,18 +159,27 @@ export const chapterStart: number[] = [];
 /** When each platform moment's recording starts and ends on the tour. */
 export type MomentSpan = { id: MomentId; chapter: number; t0: number; t1: number };
 export const momentSpans: MomentSpan[] = [];
+/** When each caption is shown. */
+export type CaptionSpan = { id: CaptionId; t0: number; t1: number };
+export const captionSpans: CaptionSpan[] = [];
 {
   let t = 0, fov = 46;
+  let prev: V3 | null = null;
   for (const [ci, c] of chapters.entries()) {
     chapterStart.push(t);
-    for (const k of c.keys) {
-      // a moment may run over several keys in a row
-      const last = momentSpans[momentSpans.length - 1];
-      if (k.moment && last?.id === k.moment && last.t1 === t) last.t1 += k.d;
+    for (const key of c.keys) {
+      const k: Key = { ...key, d: Number.isNaN(key.d) ? (prev ? timeAlong(prev, key.p) : 0) : key.d };
+      // a moment or a caption may run over several keys in a row
+      const lastM = momentSpans[momentSpans.length - 1];
+      if (k.moment && lastM?.id === k.moment && lastM.t1 === t) lastM.t1 += k.d;
       else if (k.moment) momentSpans.push({ id: k.moment, chapter: ci, t0: t, t1: t + k.d });
+      const lastC = captionSpans[captionSpans.length - 1];
+      if (k.caption && lastC?.id === k.caption && lastC.t1 === t) lastC.t1 += k.d;
+      else if (k.caption) captionSpans.push({ id: k.caption, t0: t, t1: t + k.d });
       t += k.d;
       fov = k.fov ?? fov;
       timeline.push({ ...k, t, fov });
+      prev = k.p;
     }
   }
 }

@@ -3,31 +3,37 @@ import { LANG, t, THEME, type Tx } from "./lang";
 
 // The platform moments of the tour: at a stop, a real recording of the SANAW platform plays in the
 // dock while the farm answers it. The recordings are of this farm (SANAW_Main_Website
-// tools/platform-capture, scenes/farm.mjs on the virtual farm's fixtures), named after the stop; the
-// video is public/platform/rec/<locale>/<theme>/<id>.mp4, its cue file sits beside this file under
-// rec/. The copy is the main site's public wording, and nothing more.
+// tools/platform-capture, scenes/farm.mjs on the virtual farm's fixtures); the video is
+// public/platform/rec/<locale>/<theme>/<recording>.mp4, its cue file sits beside this file under rec/.
+// The copy is the main site's public wording, and nothing more.
+//
+// The tour was redesigned on 2026-11-03 (from traditional to IoT farming, the greenhouse and the
+// garden first). Until its own recordings are made (only when the user asks), each moment plays the
+// nearest existing recording, its devices mapped onto this stop's by `alias`.
 
 export type MomentId =
-  | "arrival"
-  | "weather"
-  | "grain"
-  | "greenhouse"
-  | "orchard"
+  | "switchon"
+  | "ghMonitor"
+  | "ghAuto"
+  | "ghAlert"
+  | "orAuto"
+  | "orMonitor"
+  | "orOffline"
+  | "wxMonitor"
   | "pivot"
   | "water"
-  | "office"
-  | "office-map"
-  | "office-farms"
-  | "office-dashboards"
-  | "office-reports";
+  | "finale";
+
+/** The recordings made so far (the first tour's stops). */
+type RecordingName = "arrival" | "weather" | "grain" | "greenhouse" | "orchard" | "pivot" | "water" | "office" | "office-map";
 
 const files = import.meta.glob<Recording>("./rec/*/*/*.json", { eager: true, import: "default" });
 
 /** The recording to play: the visitor's language and theme if it was made, else the nearest that was. */
-function pick(id: MomentId) {
+function pick(name: RecordingName) {
   for (const [l, th] of [[LANG, THEME], [LANG, "dark"], ["en", THEME], ["en", "dark"]]) {
-    const rec = files[`./rec/${l}/${th}/${id}.json`];
-    if (rec) return { rec, dir: `/platform/rec/${l}/${th}/${id}` };
+    const rec = files[`./rec/${l}/${th}/${name}.json`];
+    if (rec) return { rec, dir: `/platform/rec/${l}/${th}/${name}` };
   }
   return null;
 }
@@ -44,7 +50,7 @@ export type Moment = {
   place: string;
   title: string;
   desc: string;
-  /** what happens in the field, in order (the platform tour's chapters: what the part offers) */
+  /** what happens in the field, in order (a platform chapter: what the part offers) */
   fields: string[];
   /** the devices tagged on the farm while it plays */
   tags: DeviceId[];
@@ -52,13 +58,15 @@ export type Moment = {
   cloud: V3;
   /** devices the farm switches as the recording says, while the tour is at this stop */
   drives?: DeviceId[];
-  /** where the manager's phone is, when the recording sends a text */
+  /** where the person being texted is, when the recording sends a text */
   phone?: V3;
   /** the lands' outlines drawn on the ground, as the platform draws them on its map */
   lands?: boolean;
 };
 
 type Spec = Omit<Moment, "id" | "rec" | "video" | "poster" | "place" | "title" | "desc" | "fields"> & {
+  /** the recording this moment plays */
+  recording: RecordingName;
   place: Tx;
   title: Tx;
   desc: Tx;
@@ -85,10 +93,10 @@ function aliased(rec: Recording, alias: Record<string, DeviceId | null> = {}): R
   return { duration: rec.duration, cues };
 }
 
-function moment(id: MomentId, { alias, place, title, desc, fields, ...spec }: Spec): Moment {
-  const found = pick(id);
+function moment(id: MomentId, { recording, alias, place, title, desc, fields, ...spec }: Spec): Moment {
+  const found = pick(recording);
   // a moment never recorded keeps a short silent hold, rather than stopping the whole page
-  if (!found) console.error(`no recording for the ${id} moment`);
+  if (!found) console.error(`no recording ${recording} for the ${id} moment`);
   return {
     id,
     rec: found ? aliased(found.rec, alias) : { duration: 4, cues: [] },
@@ -102,22 +110,12 @@ function moment(id: MomentId, { alias, place, title, desc, fields, ...spec }: Sp
   };
 }
 
-/** Every Field Station on the estate, for the views that take in all of it. */
-const STATIONS: DeviceId[] = ["water.station", "wheat.station", "ghA.station", "ghB.station", "orchard.station", "grain.station", "maize.station"];
-/** Copy shared by more than one moment. */
-const WHOLE: Tx = { en: "The whole farm", fa: "کل مزرعه" };
-const AUTOMATE: Tx = { en: "Automate", fa: "خودکارسازی" };
-const CONTROL: Tx = { en: "Control", fa: "کنترل" };
-const OFFLINE_CHAINS: Tx = { en: "Chains marked “Runs offline” execute on the gateway itself.", fa: "زنجیره‌های «قابل اجرا به‌صورت آفلاین» روی خود گیت‌وی اجرا می‌شوند." };
-const RELAY_ANSWERS: Tx = { en: "The relay answers, and only then does the switch show On.", fa: "رله پاسخ می‌دهد و فقط آن‌وقت کلید «روشن» نشان داده می‌شود." };
+/** Every station on the estate, for the views that take in all of it. */
+const STATIONS: DeviceId[] = ["water.station", "wheat.station", "ghA.station", "ghB.station", "orchard.station", "grain.station", "weather.station", "maize.station"];
 
-/** The sky over the HQ, for the estate-wide views from the south-east. */
-const SKY_HQ: V3 = [120, 70, 262];
-
-export const MOMENTS: Record<MomentId, Moment> = {
-  arrival: moment("arrival", {
-    kind: "add",
-    place: WHOLE,
+/** The main site's copy for its six farm chapters, and the platform's map, shared by several moments. */
+const COPY = {
+  add: {
     title: { en: "Add & discover", fa: "افزودن و کشف" },
     desc: { en: "Scan a gateway's QR code, then let it search the field: stations and the modules behind them are found automatically and registered in one step.", fa: "کد QR گیت‌وی را اسکن کنید و بگذارید مزرعه را جست‌وجو کند: ایستگاه‌ها و ماژول‌های پشت آن‌ها خودکار پیدا و در یک گام ثبت می‌شوند." },
     fields: [
@@ -125,15 +123,8 @@ export const MOMENTS: Record<MomentId, Moment> = {
       { en: "Each station finds the modules on its bus and lists them.", fa: "هر ایستگاه ماژول‌های روی باس خود را پیدا و فهرست می‌کند." },
       { en: "Confirming registers the whole batch at once.", fa: "با تأیید، کل مجموعه یک‌جا ثبت می‌شود." },
     ],
-    tags: [...STATIONS, "gateway", "cloud"],
-    cloud: SKY_HQ,
-  }),
-
-  weather: moment("weather", {
-    kind: "monitor",
-    // the recording updates the whole dashboard; at Field A only its own probe's readings are drawn
-    alias: { climate: "wheat.climate", tank: null, flow: null },
-    place: { en: "Field A", fa: "مزرعهٔ الف" },
+  },
+  monitor: {
     title: { en: "Monitor", fa: "پایش" },
     desc: { en: "Widgets show every probe and module as it reports, with its connection state, so you see the farm as it is right now.", fa: "ویجت‌ها هر پروب و ماژول را همان لحظه که گزارش می‌دهد، همراه با وضعیت اتصالش نشان می‌دهند؛ مزرعه را همان‌طور که الان هست می‌بینید." },
     fields: [
@@ -141,13 +132,8 @@ export const MOMENTS: Record<MomentId, Moment> = {
       { en: "Every link is health-checked every few seconds.", fa: "سلامت هر ارتباط هر چند ثانیه بررسی می‌شود." },
       { en: "A widget turns red the moment a device goes quiet.", fa: "به‌محض ساکت‌شدن یک دستگاه، ویجتش قرمز می‌شود." },
     ],
-    tags: ["wheat.climate", "wheat.solar", "wheat.station", "cloud"],
-    cloud: [150, 34, -70],
-  }),
-
-  grain: moment("grain", {
-    kind: "alert",
-    place: { en: "Grain store", fa: "انبار غله" },
+  },
+  alert: {
     title: { en: "Alert", fa: "هشدار" },
     desc: { en: "When a device drops off, the platform logs it, shows it on screen and can text, call or message the right person through a rule chain.", fa: "وقتی دستگاهی قطع می‌شود، سکو آن را ثبت می‌کند، روی صفحه نشان می‌دهد و می‌تواند از طریق یک زنجیرهٔ قواعد به فرد مناسب پیامک، تماس یا پیام بفرستد." },
     fields: [
@@ -155,78 +141,8 @@ export const MOMENTS: Record<MomentId, Moment> = {
       { en: "The alarm travels up to the cloud.", fa: "هشدار تا ابر بالا می‌رود." },
       { en: "When the probe is back, the log says so too.", fa: "وقتی پروب برگردد، گزارش آن هم ثبت می‌شود." },
     ],
-    tags: ["grain.climate", "grain.fan", "grain.station", "cloud", "phone"],
-    cloud: [170, 40, -205],
-    // the manager, in the pickup on the margin of Field A
-    phone: [99.8, 2.2, -108.6],
-  }),
-
-  greenhouse: moment("greenhouse", {
-    kind: "automate",
-    place: { en: "Greenhouse A", fa: "گلخانهٔ الف" },
-    title: AUTOMATE,
-    desc: { en: "Build climate logic as a rule chain: as the air warms, a condition on the climate probe switches the exhaust fans on stage by stage.", fa: "منطق اقلیم را به‌صورت زنجیرهٔ قواعد بسازید: با گرم‌شدن هوا، یک شرط روی پروب اقلیم فن‌های تخلیه را مرحله به مرحله روشن می‌کند." },
-    fields: [
-      OFFLINE_CHAINS,
-      { en: "Each fan stage starts when the air passes its setpoint.", fa: "هر مرحلهٔ فن وقتی هوا از نقطهٔ تنظیمش بگذرد روشن می‌شود." },
-      { en: "The readings show the air turning as the fans pull it through.", fa: "خوانش‌ها نشان می‌دهند هوا با کار فن‌ها برمی‌گردد." },
-    ],
-    tags: ["ghA.climate", "ghA.light", "ghA.fan1", "ghA.fan2", "ghA.fan3", "ghA.station", "cloud"],
-    cloud: [10, 30, -40],
-    drives: ["ghA.fan1", "ghA.fan2", "ghA.fan3"],
-  }),
-
-  orchard: moment("orchard", {
-    kind: "automate",
-    alias: { pump: "orchard.pump", valve: "orchard.valve" },
-    place: { en: "Orchard", fa: "باغ" },
-    title: AUTOMATE,
-    desc: { en: "Build irrigation logic as a rule chain: a timer, an evapotranspiration scheduler and a condition decide when a valve opens and for how long.", fa: "منطق آبیاری را به‌صورت زنجیرهٔ قواعد بسازید: یک تایمر، زمان‌بند آبیاری بر پایهٔ تبخیر و تعرق و یک شرط تعیین می‌کنند شیر کی و چه مدت باز شود." },
-    fields: [
-      OFFLINE_CHAINS,
-      { en: "The valve opens for exactly the computed time.", fa: "شیر دقیقاً به اندازهٔ زمان محاسبه‌شده باز می‌ماند." },
-      { en: "The result is recorded for reports and the next run.", fa: "نتیجه برای گزارش‌ها و اجرای بعدی ثبت می‌شود." },
-    ],
-    tags: ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow", "orchard.tank", "orchard.station", "cloud"],
-    cloud: [-130, 34, -10],
-    drives: ["orchard.pump", "orchard.valve"],
-  }),
-
-  pivot: moment("pivot", {
-    kind: "control",
-    place: { en: "Field B", fa: "مزرعهٔ ب" },
-    title: CONTROL,
-    desc: { en: "Switch the pivot from the dashboard. Its Cellular Station takes the command straight from SANAW Cloud, with no gateway and no cable back to the office.", fa: "پیوت را از داشبورد روشن کنید. ایستگاه سلولی آن فرمان را مستقیم از ابر ساناو می‌گیرد؛ بدون گیت‌وی و بدون کابل تا دفتر." },
-    fields: [
-      { en: "The command travels straight down to the field's cellular station.", fa: "فرمان مستقیم تا ایستگاه سلولی مزرعه پایین می‌رود." },
-      RELAY_ANSWERS,
-      { en: "The field's own probes report in the same way.", fa: "پروب‌های خود مزرعه هم به همین شکل گزارش می‌دهند." },
-    ],
-    tags: ["maize.pivot", "maize.climate", "maize.station", "cloud"],
-    cloud: [-75, 45, 205],
-    drives: ["maize.pivot"],
-  }),
-
-  water: moment("water", {
-    kind: "control",
-    alias: { pump: "water.pump", valve: "water.valve" },
-    place: { en: "Water hub", fa: "تأسیسات آب" },
-    title: CONTROL,
-    desc: { en: "Switch a pump from the dashboard. You get a few seconds to cancel, the switch waits for the device to confirm, and a schedule can turn it off for you later.", fa: "پمپ را از داشبورد روشن کنید. چند ثانیه فرصت لغو دارید، کلید منتظر تأیید دستگاه می‌ماند و یک زمان‌بندی می‌تواند بعداً خاموشش کند." },
-    fields: [
-      { en: "The command travels down to the relay that drives the pump.", fa: "فرمان تا رله‌ای که پمپ را راه می‌اندازد پایین می‌رود." },
-      RELAY_ANSWERS,
-      { en: "The timer runs on the device itself, even through a power cut.", fa: "تایمر روی خود دستگاه اجرا می‌شود، حتی با قطع برق." },
-    ],
-    tags: ["water.pump", "water.valve", "water.booster", "water.flow", "water.tank", "water.station", "gateway", "cloud"],
-    cloud: [126, 34, 262],
-    drives: ["water.pump", "water.valve"],
-  }),
-
-  office: moment("office", {
-    kind: "offline",
-    alias: { pump: "water.pump", climate: "ghA.climate", tank: "water.tank" },
-    place: { en: "Farm office", fa: "دفتر مزرعه" },
+  },
+  offline: {
     title: { en: "Keep running offline", fa: "کار بدون اینترنت" },
     desc: { en: "If the internet goes down, the farm doesn't. Log in to the gateway's on-site console, and offline rule chains keep watering on schedule.", fa: "اگر اینترنت قطع شود، مزرعه از کار نمی‌افتد. وارد کنسول محلی گیت‌وی شوید؛ زنجیره‌های آفلاین طبق برنامه آبیاری را ادامه می‌دهند." },
     fields: [
@@ -234,66 +150,169 @@ export const MOMENTS: Record<MomentId, Moment> = {
       { en: "Commands start at the gateway instead of the cloud.", fa: "فرمان‌ها به‌جای ابر از گیت‌وی شروع می‌شوند." },
       { en: "When the link returns, the cloud catches up automatically.", fa: "با برگشت ارتباط، ابر خودکار همگام می‌شود." },
     ],
-    tags: ["gateway", "cloud", "water.station", "water.pump"],
-    cloud: [118, 30, 240],
-    drives: ["water.pump"],
+  },
+  offlineChains: { en: "Chains marked “Runs offline” execute on the gateway itself.", fa: "زنجیره‌های «قابل اجرا به‌صورت آفلاین» روی خود گیت‌وی اجرا می‌شوند." },
+  relayAnswers: { en: "The relay answers, and only then does the switch show On.", fa: "رله پاسخ می‌دهد و فقط آن‌وقت کلید «روشن» نشان داده می‌شود." },
+} satisfies Record<string, unknown>;
+
+const PLACE = {
+  whole: { en: "The whole farm", fa: "کل مزرعه" },
+  gh: { en: "Greenhouse A", fa: "گلخانهٔ الف" },
+  garden: { en: "The garden", fa: "باغ" },
+  weather: { en: "Weather station", fa: "ایستگاه هواشناسی" },
+  fieldB: { en: "Field B", fa: "مزرعهٔ ب" },
+  water: { en: "Water hub", fa: "تأسیسات آب" },
+};
+
+/** The sky over the office at the crossroads, for the estate-wide views from the south. */
+const SKY_OFFICE: V3 = [126, 90, 150];
+
+export const MOMENTS: Record<MomentId, Moment> = {
+  // ── going digital: the gateway at the central office finds every station on the estate ──
+  switchon: moment("switchon", {
+    recording: "arrival",
+    kind: "add",
+    place: PLACE.whole,
+    ...COPY.add,
+    tags: [...STATIONS, "gateway", "cloud"],
+    cloud: SKY_OFFICE,
   }),
 
-  "office-map": moment("office-map", {
+  // ── Greenhouse A ──
+  ghMonitor: moment("ghMonitor", {
+    recording: "weather",
     kind: "monitor",
-    place: WHOLE,
+    // (stand-in) its readings land on the west compartment's probe
+    alias: { climate: "ghA.climate", tank: null, flow: null },
+    place: PLACE.gh,
+    ...COPY.monitor,
+    tags: ["ghA.climate", "ghA.light", "ghA.climate2", "ghA.light2", "cloud"],
+    cloud: [3, 14, -125],
+  }),
+  ghAuto: moment("ghAuto", {
+    recording: "greenhouse",
+    kind: "automate",
+    place: PLACE.gh,
+    title: { en: "Automate", fa: "خودکارسازی" },
+    desc: { en: "Build climate logic as a rule chain: as the air warms, a condition on the climate probe switches the exhaust fans on stage by stage.", fa: "منطق اقلیم را به‌صورت زنجیرهٔ قواعد بسازید: با گرم‌شدن هوا، یک شرط روی پروب اقلیم فن‌های تخلیه را مرحله به مرحله روشن می‌کند." },
+    fields: [
+      COPY.offlineChains,
+      { en: "Each fan stage starts when the air passes its setpoint.", fa: "هر مرحلهٔ فن وقتی هوا از نقطهٔ تنظیمش بگذرد روشن می‌شود." },
+      { en: "The readings show the air turning as the fans pull it through.", fa: "خوانش‌ها نشان می‌دهند هوا با کار فن‌ها برمی‌گردد." },
+    ],
+    tags: ["ghA.climate", "ghA.light", "ghA.fan1", "ghA.fan2", "ghA.fan3", "ghA.station", "cloud"],
+    cloud: [10, 30, -40],
+    drives: ["ghA.fan1", "ghA.fan2", "ghA.fan3"],
+  }),
+  ghAlert: moment("ghAlert", {
+    recording: "grain",
+    kind: "alert",
+    // (stand-in) the probe that goes quiet is the west compartment's; the text goes to the grower in the yard
+    alias: { "grain.climate": "ghA.climate" },
+    place: PLACE.gh,
+    ...COPY.alert,
+    tags: ["ghA.climate", "ghA.station", "cloud", "phone"],
+    cloud: [-20, 45, -130],
+    phone: [-12, 2.2, -60],
+  }),
+
+  // ── the garden ──
+  orAuto: moment("orAuto", {
+    recording: "orchard",
+    kind: "automate",
+    alias: { pump: "orchard.pump", valve: "orchard.valve" },
+    place: PLACE.garden,
+    title: { en: "Automate", fa: "خودکارسازی" },
+    desc: { en: "Build irrigation logic as a rule chain: a timer, an evapotranspiration scheduler and a condition decide when a valve opens and for how long.", fa: "منطق آبیاری را به‌صورت زنجیرهٔ قواعد بسازید: یک تایمر، زمان‌بند آبیاری بر پایهٔ تبخیر و تعرق و یک شرط تعیین می‌کنند شیر کی و چه مدت باز شود." },
+    fields: [
+      COPY.offlineChains,
+      { en: "The valve opens for exactly the computed time.", fa: "شیر دقیقاً به اندازهٔ زمان محاسبه‌شده باز می‌ماند." },
+      { en: "The result is recorded for reports and the next run.", fa: "نتیجه برای گزارش‌ها و اجرای بعدی ثبت می‌شود." },
+    ],
+    tags: ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow", "orchard.tank", "orchard.station", "cloud"],
+    cloud: [-130, 34, -10],
+    drives: ["orchard.pump", "orchard.valve"],
+  }),
+  orMonitor: moment("orMonitor", {
+    recording: "weather",
+    kind: "monitor",
+    // (stand-in) its readings land on the drip main and the fertigation tank
+    alias: { climate: null, tank: "orchard.tank", flow: "orchard.flow" },
+    place: PLACE.garden,
+    ...COPY.monitor,
+    tags: ["orchard.flow", "orchard.tank", "orchard.pump", "orchard.valve", "orchard.station", "cloud"],
+    cloud: [-125, 28, -8],
+  }),
+  orOffline: moment("orOffline", {
+    recording: "office",
+    kind: "offline",
+    // (stand-in) the chain the gateway runs on its own starts the garden's well pump
+    alias: { pump: "orchard.pump", climate: null, tank: "orchard.tank" },
+    place: PLACE.garden,
+    ...COPY.offline,
+    tags: ["orchard.pump", "orchard.station", "gateway", "cloud"],
+    cloud: SKY_OFFICE,
+    drives: ["orchard.pump"],
+  }),
+
+  // ── the weather station, the pivot and the water ──
+  wxMonitor: moment("wxMonitor", {
+    recording: "weather",
+    kind: "monitor",
+    // (stand-in) its readings land on the station's air probe
+    alias: { climate: "weather.climate", tank: null, flow: null },
+    place: PLACE.weather,
+    ...COPY.monitor,
+    tags: ["weather.wind", "weather.windDir", "weather.climate", "weather.light", "weather.station", "weather.solar", "gateway", "cloud"],
+    cloud: [200, 30, 140],
+  }),
+  pivot: moment("pivot", {
+    recording: "pivot",
+    kind: "control",
+    place: PLACE.fieldB,
+    title: { en: "Control", fa: "کنترل" },
+    desc: { en: "Switch the pivot from the dashboard. Its Cellular Station takes the command straight from SANAW Cloud, with no gateway and no cable back to the office.", fa: "پیوت را از داشبورد روشن کنید. ایستگاه سلولی آن فرمان را مستقیم از ابر ساناو می‌گیرد؛ بدون گیت‌وی و بدون کابل تا دفتر." },
+    fields: [
+      { en: "The command travels straight down to the field's cellular station.", fa: "فرمان مستقیم تا ایستگاه سلولی مزرعه پایین می‌رود." },
+      COPY.relayAnswers,
+      { en: "The field's own probes report in the same way.", fa: "پروب‌های خود مزرعه هم به همین شکل گزارش می‌دهند." },
+    ],
+    tags: ["maize.pivot", "maize.climate", "maize.station", "cloud"],
+    cloud: [-75, 30, 200],
+    drives: ["maize.pivot"],
+  }),
+  water: moment("water", {
+    recording: "water",
+    kind: "control",
+    alias: { pump: "water.pump", valve: "water.valve" },
+    place: PLACE.water,
+    title: { en: "Control", fa: "کنترل" },
+    desc: { en: "Switch a pump from the dashboard. You get a few seconds to cancel, the switch waits for the device to confirm, and a schedule can turn it off for you later.", fa: "پمپ را از داشبورد روشن کنید. چند ثانیه فرصت لغو دارید، کلید منتظر تأیید دستگاه می‌ماند و یک زمان‌بندی می‌تواند بعداً خاموشش کند." },
+    fields: [
+      { en: "The command travels down to the relay that drives the pump.", fa: "فرمان تا رله‌ای که پمپ را راه می‌اندازد پایین می‌رود." },
+      COPY.relayAnswers,
+      { en: "The timer runs on the device itself, even through a power cut.", fa: "تایمر روی خود دستگاه اجرا می‌شود، حتی با قطع برق." },
+    ],
+    tags: ["water.pump", "water.valve", "water.booster", "water.flow", "water.tank", "water.station", "cloud"],
+    cloud: [30, 30, 290],
+    drives: ["water.pump", "water.valve"],
+  }),
+
+  // ── the finale: the platform's map, which is this farm ──
+  finale: moment("finale", {
+    recording: "office-map",
+    kind: "monitor",
+    place: PLACE.whole,
     title: { en: "Map & satellite", fa: "نقشه و ماهواره" },
     desc: { en: "See devices, irrigation and crop condition on one map.", fa: "دستگاه‌ها، آبیاری و وضعیت محصول را روی یک نقشه ببینید." },
     fields: [
       { en: "Every device on the map, filtered by status and type", fa: "همهٔ دستگاه‌ها روی نقشه با فیلتر وضعیت و نوع" },
       { en: "Irrigation overlay that colours sections from recent readings", fa: "لایهٔ آبیاری که بخش‌ها را بر اساس خوانش‌های اخیر رنگ می‌کند" },
-      { en: "Find places by name or coordinates", fa: "جست‌وجوی مکان با نام یا مختصات" },
-    ],
-    tags: [...STATIONS, "gateway", "cloud"],
-    cloud: SKY_HQ,
-  }),
-
-  "office-farms": moment("office-farms", {
-    kind: "monitor",
-    place: WHOLE,
-    title: { en: "Farms & agronomy", fa: "مزارع و زراعت" },
-    desc: { en: "Describe each land once; irrigation decisions use it every day.", fa: "هر زمین را یک بار تعریف کنید؛ تصمیم‌های آبیاری هر روز از آن استفاده می‌کنند." },
-    fields: [
       { en: "Draw lands and sections on the map; areas in hectares", fa: "رسم زمین‌ها و بخش‌ها روی نقشه؛ مساحت به هکتار" },
-      { en: "Crop calendar presets, soil water, salinity and growing-degree days", fa: "تقویم کشت آماده، آب خاک، شوری و درجه‌روز رشد" },
-      { en: "Irrigation systems per section: ET-based, leaf temperature or soil moisture", fa: "سیستم آبیاری برای هر بخش: بر پایهٔ ET، دمای برگ یا رطوبت خاک" },
     ],
-    tags: ["land.A", "land.B", "land.C", "land.D"],
-    cloud: SKY_HQ,
+    tags: ["land.A", "land.B", "land.C", "land.D", ...STATIONS, "gateway"],
+    cloud: SKY_OFFICE,
     lands: true,
-  }),
-
-  "office-dashboards": moment("office-dashboards", {
-    kind: "monitor",
-    place: WHOLE,
-    title: { en: "Dashboards & charts", fa: "داشبوردها و نمودارها" },
-    desc: { en: "Arrange live widgets into pages and plot any reading over time.", fa: "ویجت‌های زنده را در صفحه‌ها بچینید و هر خوانشی را در طول زمان رسم کنید." },
-    fields: [
-      { en: "Widget pages per gateway, or a public page that mixes any devices", fa: "صفحه‌های ویجت برای هر گیت‌وی یا صفحهٔ عمومی با هر دستگاهی" },
-      { en: "Live charts with several axes: line, bar, scatter or step", fa: "نمودارهای زنده با چند محور: خطی، ستونی، نقطه‌ای یا پله‌ای" },
-      { en: "Open any widget for its full history", fa: "تاریخچهٔ کامل هر ویجت با یک کلیک" },
-    ],
-    tags: ["water.tank", "wheat.climate", "ghA.climate", "ghB.climate", "grain.climate", "maize.climate", "gateway", "cloud"],
-    cloud: SKY_HQ,
-  }),
-
-  "office-reports": moment("office-reports", {
-    kind: "monitor",
-    place: WHOLE,
-    title: { en: "Reports", fa: "گزارش‌ها" },
-    desc: { en: "Turn any period into a table or chart, and share it.", fa: "هر بازهٔ زمانی را به جدول یا نمودار تبدیل و به اشتراک بگذارید." },
-    fields: [
-      { en: "Devices, storage nodes, irrigation state, rule-chain and system logs", fa: "دستگاه‌ها، نودهای ذخیره، وضعیت آبیاری، لاگ زنجیره‌ها و سیستم" },
-      { en: "Table or line and bar charts for any date range", fa: "جدول یا نمودار خطی و ستونی برای هر بازه" },
-      { en: "Export to PDF with your logo, CSV or Excel, or print", fa: "خروجی PDF با لوگوی شما، CSV یا Excel، یا چاپ" },
-    ],
-    tags: ["gateway", "cloud"],
-    cloud: SKY_HQ,
   }),
 };
 

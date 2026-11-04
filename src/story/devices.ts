@@ -1,3 +1,5 @@
+import { weatherMast } from "../farm/layout";
+import { gustAt, wind, WIND_DIR } from "../land/wind";
 import type { DeviceId, StoryState } from "./cues";
 import { t, type Tx } from "./lang";
 import { hectares, SECTIONS } from "./lands";
@@ -77,6 +79,8 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "ghA.station": station({ en: "Greenhouse A station", fa: "ایستگاه گلخانهٔ الف" }),
   "ghA.climate": dev({ en: "Greenhouse A climate", fa: "اقلیم گلخانهٔ الف" }, P.climate, { reading: air("ghA.climate", 27.4, 61) }),
   "ghA.light": dev({ en: "Greenhouse A light", fa: "نور گلخانهٔ الف" }, P.light, { reading: (time) => `${(31.5 + wander(time, 4) * 0.5).toFixed(1)} klx` }),
+  "ghA.climate2": dev({ en: "Greenhouse A climate · east", fa: "اقلیم گلخانهٔ الف · شرقی" }, P.climate, { reading: air("ghA.climate2", 25.9, 63) }),
+  "ghA.light2": dev({ en: "Greenhouse A light · east", fa: "نور گلخانهٔ الف · شرقی" }, P.light, { reading: (time) => `${(30.8 + wander(time, 6) * 0.5).toFixed(1)} klx` }),
   "ghA.fan1": relay({ en: "Greenhouse A fans · stage 1", fa: "فن‌های گلخانهٔ الف · مرحلهٔ ۱" }),
   "ghA.fan2": relay({ en: "Greenhouse A fans · stage 2", fa: "فن‌های گلخانهٔ الف · مرحلهٔ ۲" }),
   "ghA.fan3": relay({ en: "Greenhouse A fans · stage 3", fa: "فن‌های گلخانهٔ الف · مرحلهٔ ۳" }),
@@ -98,6 +102,23 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "grain.hub": dev({ en: "Grain store hub", fa: "هاب انبار غله" }, P.hub),
   "grain.fan": relay({ en: "Bin 1 aeration fan", fa: "فن هوادهی سیلوی ۱" }),
 
+  // the weather station by the office: its station, its probes, and the wind as its Sensor Hubs read it
+  "weather.station": station({ en: "Weather station", fa: "ایستگاه هواشناسی" }),
+  "weather.solar": dev({ en: "Solar unit · weather station", fa: "واحد خورشیدی · ایستگاه هواشناسی" }, P.solar),
+  "weather.climate": dev({ en: "Station air", fa: "هوای ایستگاه" }, P.climate, { reading: air("weather.climate", 24.1, 41) }),
+  "weather.light": dev({ en: "Station light", fa: "نور ایستگاه" }, P.light, { reading: (time) => `${(58.2 + wander(time, 7) * 1.2).toFixed(1)} klx` }),
+  "weather.wind": dev({ en: "Wind speed", fa: "سرعت باد" }, P.hub, { reading: () => `${(4.5 + gustAt(weatherMast.x, weatherMast.z, wind.uniforms.uTime.value) * 1.6).toFixed(1)} m/s` }),
+  "weather.windDir": dev({ en: "Wind direction", fa: "جهت باد" }, P.hub, { reading: () => compass() }),
+
   // the lands' sections, as the platform's map names them, with their areas
   ...Object.fromEntries(SECTIONS.map((l) => [l.id, { name: t(l.name), product: hectares(l.rect) }])),
 };
+
+/** Where the wind comes from, as a compass bearing (−z is north). */
+function compass() {
+  // WIND_DIR is where it blows to; the wind is named for where it comes from
+  const deg = (Math.atan2(-WIND_DIR[0], WIND_DIR[1]) * 180) / Math.PI;
+  const from = Math.round((deg + 360) % 360);
+  const names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return `${names[Math.round(from / 45) % 8]} · ${from}°`;
+}

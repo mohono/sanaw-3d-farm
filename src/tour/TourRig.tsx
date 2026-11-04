@@ -33,7 +33,7 @@ const a = v(), b = v(), c = v(), d = v(), m0 = v(), m1 = v();
  * while it plays and leaves from still. (Carried speed across a long hold between short flights bends
  * the hold's path toward the next stop.)
  */
-const rests = (i: number) => !!(timeline[i]?.moment || timeline[i + 1]?.moment);
+const rests = (i: number) => !!(timeline[i]?.moment || timeline[i + 1]?.moment || timeline[i]?.rest);
 
 /** The path at time t: a smooth curve through the keys that keeps its speed across each one. */
 function sample(t: number, what: "p" | "l", out: THREE.Vector3) {

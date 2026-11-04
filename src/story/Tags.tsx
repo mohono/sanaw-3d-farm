@@ -23,6 +23,8 @@ const LIFT: Record<DeviceId, number> = {
   "grain.fan": 24, "grain.climate": 62, "grain.station": 40,
   "orchard.pump": 26, "orchard.valve": 62, "orchard.valve4": 98, "orchard.flow": 40, "orchard.tank": 34, "orchard.station": 44,
   "maize.pivot": 26, "maize.climate": 62, "maize.station": 98,
+  "weather.wind": 24, "weather.windDir": 64, "weather.light": 24, "weather.climate": 150, "weather.station": 104, "weather.solar": 24,
+  "ghA.climate2": 36, "ghA.light2": 36,
   "ghA.fan1": 26, "ghA.fan2": 72, "ghA.fan3": 118, "ghA.station": 64, "ghB.station": 40,
 };
 
@@ -92,7 +94,7 @@ export function Tags() {
       const x = ((v.x + 1) / 2) * size.width, y = ((1 - v.y) / 2) * size.height;
       // in front, on screen, and not under the dock
       const inView = v.z > -1 && v.z < 1 && x > 0 && y > 0 && y < size.height && x < (1 - dock.cover) * size.width - 12;
-      show(tag, inView, i * 90);
+      show(tag, inView, i * 250);
       if (!inView) return;
       tag.root.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       // near an edge the box slides in to stay whole, its stem still on the device

@@ -35,6 +35,7 @@ import { detectTier, refreshShadows, tickShadows, tierLocked, type Tier } from "
 import { MAX_DPR, MAX_QUALITY, REAL } from "./real/flag";
 import { TOUR } from "./tour/flag";
 import { TourRig } from "./tour/TourRig";
+import { LoadGate } from "./tour/LoadGate";
 import { Part } from "./tour/Part";
 import { Story } from "./story/Story";
 import { STILL, TopDown } from "./tour/TopDown";
@@ -234,6 +235,8 @@ export function Stage() {
             <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.1} />
           </EffectComposer>
         )}
+        {/* last in the boundary: it mounts once everything above it has, and then warms the tour up */}
+        {TOUR && !STILL && <LoadGate />}
       </Suspense>
       {STILL ? <TopDown /> : TOUR ? <TourRig /> : <CameraRig />}
       {TOUR && <Story />}

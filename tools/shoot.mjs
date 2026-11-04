@@ -54,6 +54,8 @@ try {
   await page.goto(`http://localhost:5180/?${query}`, { waitUntil: "domcontentloaded", timeout: 120000 });
   // lazy parts delay the whole scene: wait for meshes and running frames, not just the page
   await page.waitForFunction(() => window.__scene && window.__frames > 5 && window.__scene.children.length > 10, { timeout: 480000, polling: 1000 });
+  // the tour warms itself up behind its loading screen before it starts
+  await page.waitForFunction(() => !window.__tour || !window.__loading || window.__loading.phase === "ready", { timeout: 600000, polling: 1000 });
   const info = await page.evaluate(() => {
     const gl = window.__gl.getContext();
     const ext = gl.getExtension("WEBGL_debug_renderer_info");

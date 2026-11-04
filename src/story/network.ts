@@ -32,6 +32,8 @@ export const PARENT: Record<DeviceId, DeviceId> = {
   ...under("ghB.station", ["ghB.climate", "ghB.light", "ghB.climate2", "ghB.light2", "ghB.fan1", "ghB.fan2", "ghB.fan3", "ghB.fan4", "ghB.fan5", "ghB.fan6"]),
   ...under("orchard.station", ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow", "orchard.tank"]),
   ...under("grain.station", ["grain.climate", "grain.fan"]),
+  "weather.station": "gateway",
+  ...under("weather.station", ["weather.climate", "weather.light", "weather.wind", "weather.windDir", "weather.solar"]),
 };
 function under(station: DeviceId, modules: DeviceId[]) {
   return Object.fromEntries(modules.map((m) => [m, station]));
@@ -53,16 +55,22 @@ const VIA: Record<DeviceId, DeviceId> = {
   "ghB.light2": "ghB.hub2",
   "grain.climate": "grain.hub",
   "orchard.tank": "orchard.tankHub",
+  "weather.climate": "weather.hub",
+  "weather.light": "weather.hub",
+  "weather.wind": "weather.windHub",
+  "weather.windDir": "weather.dirHub",
 };
 
 /** Which pole line each Field Station's cable takes back to the HQ: the last pole of a tap, or a pole of the main line. */
-const STATION_LINE: Record<DeviceId, { tap: number } | { main: true }> = {
+const STATION_LINE: Record<DeviceId, { tap: number } | { main: true } | { ground: true }> = {
   "water.station": { tap: 2 },
   "ghA.station": { tap: 3 },
   "ghB.station": { tap: 4 },
   "orchard.station": { tap: 5 },
   "wheat.station": { main: true },
   "grain.station": { main: true },
+  // the weather station, beside the office: a cable under the grass to the gateway
+  "weather.station": { ground: true },
 };
 
 /** The hops a reading takes from a device up to `to` (the cloud unless said). */
@@ -146,7 +154,7 @@ export function route(child: DeviceId, cloud: THREE.Vector3): THREE.Vector3[] | 
 
   // a Field Station, wired to the gateway along the pole lines
   const line = STATION_LINE[child];
-  if (line) return "tap" in line ? stationOnTap(line.tap, a, b) : stationOnMain(a, b);
+  if (line) return "tap" in line ? stationOnTap(line.tap, a, b) : "main" in line ? stationOnMain(a, b) : [...drop(a), ...groundRun(at(a.x, a.z, ON_GROUND), at(b.x - 0.3, b.z, ON_GROUND)).slice(1), b.clone()];
 
   // a module on the station's bus: down to the pad, across it (through its Sensor Hub), up the station's pole
   const via = VIA[child] ? A.get(VIA[child]) : undefined;
