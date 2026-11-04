@@ -187,7 +187,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     place: PLACE.gh,
     ...COPY.monitor,
     tags: ["ghA.climate", "ghA.light", "ghA.climate2", "ghA.light2", "cloud"],
-    cloud: [3, 14, -125],
+    cloud: [-30, 30, -100],
   }),
   ghAuto: moment("ghAuto", {
     recording: "greenhouse",

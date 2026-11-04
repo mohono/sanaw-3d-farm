@@ -4,6 +4,7 @@ import { tour } from "../tour/state";
 import { dockShows, momentNear } from "./clock";
 import { stateAt, type DeviceId, type StoryState } from "./cues";
 import { MOMENTS, type Moment } from "./moments";
+import type { Ledger } from "./traffic";
 import type { MomentSpan } from "../tour/chapters";
 
 // The platform story at this frame, worked out once and read by the tags, the wires and the farm's
@@ -20,6 +21,8 @@ export const story = {
   /** video time, clamped to the recording */
   t: 0,
   state: null as StoryState | null,
+  /** what each device has sent and been asked so far (the wires work it out, from the cables' lengths) */
+  ledger: null as Ledger | null,
 };
 
 /**

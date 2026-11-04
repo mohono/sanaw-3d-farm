@@ -1,19 +1,19 @@
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { farmClock } from "../kit/clock";
 import { dock } from "./clock";
 import { badgeFor, type DeviceId } from "./cues";
 import { STORY_DEVICES } from "./devices";
 import { anchorOf } from "./network";
 import { local, RTL } from "./lang";
 import { story } from "./now";
+import { heldReading, metaFor } from "./payload";
 
 // The farm's devices labelled while a platform moment plays: a small tag on a thin stem above each
 // one, with its name, the product it is, and its state or reading as the recording has it. Plain
 // DOM over the canvas, moved each frame after the camera has; its text is touched only on change.
 
-type Tag = { root: HTMLDivElement; box: HTMLDivElement; value: HTMLSpanElement; text: string; tone: string; shown: boolean; pending: boolean; width: number; dx: number };
+type Tag = { root: HTMLDivElement; box: HTMLDivElement; value: HTMLSpanElement; meta: HTMLElement; text: string; metaText: string; tone: string; shown: boolean; pending: boolean; width: number; dx: number; tick: number };
 
 /** How high a tag's box stands above its device, px, so neighbours don't cover each other. */
 const LIFT: Record<DeviceId, number> = {
@@ -25,7 +25,7 @@ const LIFT: Record<DeviceId, number> = {
   "maize.pivot": 26, "maize.climate": 62, "maize.station": 98,
   "weather.wind": 24, "weather.windDir": 64, "weather.light": 24, "weather.climate": 150, "weather.station": 104, "weather.solar": 24,
   "ghA.climate2": 36, "ghA.light2": 36,
-  "ghA.fan1": 26, "ghA.fan2": 72, "ghA.fan3": 118, "ghA.station": 64, "ghB.station": 40,
+  "ghA.fan1": 26, "ghA.fan2": 86, "ghA.fan3": 146, "ghA.station": 206, "ghB.station": 40, "ghA.climate": 30, "ghA.light": 30,
 };
 
 function make(id: DeviceId, layer: HTMLElement): Tag {
@@ -47,9 +47,14 @@ function make(id: DeviceId, layer: HTMLElement): Tag {
     product.textContent = local(dev.product);
     box.append(product);
   }
+  // what it last sent or was asked, and when
+  const meta = document.createElement("em");
+  meta.className = "story-tag-meta";
+  meta.dir = "auto";
+  box.append(meta);
   root.append(box);
   layer.append(root);
-  return { root, box, value, text: "", tone: "", shown: false, pending: false, width: 0, dx: 0 };
+  return { root, box, value, meta, text: "", metaText: "", tone: "", shown: false, pending: false, width: 0, dx: 0, tick: 0 };
 }
 
 function show(tag: Tag, on: boolean, delay = 0) {
@@ -108,12 +113,28 @@ export function Tags() {
 
       const dev = STORY_DEVICES[id];
       const badge = badgeFor(id, s, m.kind, !!dev?.isSwitch);
-      const text = local(badge?.text ?? dev?.reading?.(farmClock.t, s) ?? "");
+      // a reading changes only when a packet takes a new one away: the last one sent, else the one its last health check carried
+      const L = story.ledger;
+      const read = L?.read.get(id);
+      const reading = dev?.reading ? read?.v ?? heldReading(m, id, Math.max(0, story.t - (L?.health.get(id) ?? story.t))) : "";
+      const text = badge ? local(badge.text) : reading;
       const tone = badge?.tone ?? (text ? "value" : "none");
       if (text !== tag.text) {
+        if (tag.text && tone === "value") {
+          // a new reading: the value lights up for a moment
+          tag.root.classList.remove("tick");
+          void tag.root.offsetWidth;
+          tag.root.classList.add("tick");
+        }
         tag.width = 0;
         tag.text = text;
         tag.value.textContent = text;
+      }
+      const metaText = metaFor(id, L, s);
+      if (metaText !== tag.metaText) {
+        tag.metaText = metaText;
+        tag.meta.textContent = metaText;
+        tag.width = 0;
       }
       if (tone !== tag.tone) {
         tag.root.classList.remove(`tone-${tag.tone}`);

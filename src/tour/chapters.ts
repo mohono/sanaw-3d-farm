@@ -77,14 +77,15 @@ export const chapters: Chapter[] = [
       { d: 9, caption: "ghBefore", rest: true, p: [30, 15, -42], l: [-12, 3, -86] },
       // in over the fans to the cross aisle
       fly([3.8, 5.4, -64], [3.8, 2.6, -110], { fov: 50 }),
-      fly([3.8, 4.6, -80], [3.8, 2.4, -130], { rest: true }),
-      // its probes: down the west compartment, then round to the east
-      { d: 4, moment: "ghMonitor", p: [3.5, 4.6, -81.5], l: [-40, 2.6, -86] },
-      { d: 11, moment: "ghMonitor", p: [3.3, 4.6, -81.5], l: [-40, 2.6, -86] },
-      { d: L("ghMonitor") - 15, moment: "ghMonitor", p: [4.3, 4.6, -81.5], l: [44, 2.6, -86] },
-      // along the fan wall, its stage relays just beyond the film
-      { d: 4, moment: "ghAuto", p: [2.5, 3.1, -80.6], l: [-30, 2.0, -77.6] },
-      { d: L("ghAuto") - 4, moment: "ghAuto", p: [1.5, 3.1, -80.7], l: [-31, 2.0, -77.8] },
+      fly([3.8, 4.6, -80], [-20, 3, -84], { rest: true }),
+      // down the cross aisle to the west compartment's probes, hung from their truss with their Sensor Hub
+      fly([-44.6, 3.5, -79.5], [-41, 3.1, -82.8], { rest: true }),
+      { d: 12, moment: "ghMonitor", p: [-44.1, 3.45, -79.6], l: [-40.9, 3.05, -82.8] },
+      // then along the aisle with their cable, down the wall to the station's panel
+      { d: L("ghMonitor") - 12, moment: "ghMonitor", p: [-15, 3.1, -81.3], l: [-6.8, 1.8, -78.3] },
+      // at the panel: the Field Station and the three fan stages' Relay Controllers, the fans beyond
+      { d: 4, moment: "ghAuto", p: [-3.5, 2.35, -81.4], l: [-7.5, 1.75, -78.3] },
+      { d: L("ghAuto") - 4, moment: "ghAuto", p: [-4.0, 2.3, -81.55], l: [-7.6, 1.75, -78.3] },
       // up through the roof and back over the yard: the west compartment, whose probe goes quiet, and the grower below
       { d: 6, moment: "ghAlert", p: [22, 38, -22], l: [-28, 0, -95], fov: 46 },
       { d: L("ghAlert") - 6, moment: "ghAlert", p: [25, 40, -18], l: [-28, 0, -95] },

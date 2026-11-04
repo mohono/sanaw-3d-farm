@@ -3,12 +3,13 @@ import { hq, power } from "../estate/layout";
 import type { Pt } from "../kit/geo";
 import { polePlaces } from "../land/PowerLine";
 import { groundAt } from "../land/terrain";
-import { deviceAnchors } from "../smart/Network";
+import { deviceAnchors, deviceCables } from "../smart/Network";
 import type { DeviceId } from "./cues";
 import { SECTIONS } from "./lands";
 
 // The SANAW network on the estate, as the platform story draws it: who reports to whom, and the way
-// each link really runs. A module talks to its station over the station's cable bus; a Field Station
+// each link really runs: along the real cable where the kit lays one (smart/Network's `wire`), else
+// as below. A module talks to its station over the station's cable bus; a Field Station
 // is wired to the gateway, so that link follows the estate's pole lines to the HQ; the gateway and the
 // Cellular Station reach the cloud over the internet, drawn as an arc into the sky. Nothing here goes
 // through the air between gateway and stations, and nothing touches the unbranded mast.
@@ -151,9 +152,13 @@ export function route(child: DeviceId, cloud: THREE.Vector3): THREE.Vector3[] | 
   if (parent === "cloud") return toSky(a, cloud);
   const b = A.get(parent);
   if (!b) return null;
+  // where the kit lays a real cable, the link is that cable (a station's runs to the foot of the line)
+  const cable = cables().get(child);
+  const line = STATION_LINE[child];
+  if (cable && line && "tap" in line) return [...cable, ...alongPoles(power.taps[line.tap], tapEnd(line.tap), tapStart(line.tap)), ...mainToGateway(tapStart(line.tap), b)];
+  if (cable && !line) return cable.map((p) => p.clone());
 
   // a Field Station, wired to the gateway along the pole lines
-  const line = STATION_LINE[child];
   if (line) return "tap" in line ? stationOnTap(line.tap, a, b) : "main" in line ? stationOnMain(a, b) : [...drop(a), ...groundRun(at(a.x, a.z, ON_GROUND), at(b.x - 0.3, b.z, ON_GROUND)).slice(1), b.clone()];
 
   // a module on the station's bus: down to the pad, across it (through its Sensor Hub), up the station's pole
@@ -166,6 +171,8 @@ export function route(child: DeviceId, cloud: THREE.Vector3): THREE.Vector3[] | 
 
 let cache: Map<DeviceId, THREE.Vector3> | null = null;
 const anchors = () => (cache ??= deviceAnchors());
+let cableCache: Map<DeviceId, THREE.Vector3[]> | null = null;
+const cables = () => (cableCache ??= deviceCables());
 
 /** Where a device is; the cloud and the manager's phone are where the moment puts them. */
 export function anchorOf(id: DeviceId, cloud: THREE.Vector3, phone?: THREE.Vector3) {
