@@ -37,7 +37,7 @@ import { TOUR } from "./tour/flag";
 import { TourRig } from "./tour/TourRig";
 import { Part } from "./tour/Part";
 import { Story } from "./story/Story";
-import { TOPDOWN, TopDown } from "./tour/TopDown";
+import { STILL, TopDown } from "./tour/TopDown";
 
 // the realistic version's own parts load only when it is on: the normal page doesn't carry them
 const RealPost = lazy(() => import("./real/RealPost").then((m) => ({ default: m.RealPost })));
@@ -235,7 +235,7 @@ export function Stage() {
           </EffectComposer>
         )}
       </Suspense>
-      {TOPDOWN ? <TopDown /> : TOUR ? <TourRig /> : <CameraRig />}
+      {STILL ? <TopDown /> : TOUR ? <TourRig /> : <CameraRig />}
       {TOUR && <Story />}
     </Canvas>
   );

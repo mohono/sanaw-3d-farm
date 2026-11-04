@@ -1,5 +1,5 @@
 import { FARM_NAME, faNum, paintedTexture, TEAL } from "../kit/signs";
-import { fieldA, fieldB, maizeRadius, pivot, pumpPad, reservoir, weatherPlot, yard } from "../farm/layout";
+import { fieldA, fieldB, maizeRadius, pivot, pumpPad, reservoir, reservoir2, weatherPlot, yard } from "../farm/layout";
 import { greenhouseLot } from "../land/layout";
 import { blocks, blockZ, frontLot, house } from "../greenhouse/layout";
 import { lot as orchardLot, lotSouth } from "../orchard/layout";
@@ -72,6 +72,7 @@ export function mapTexture() {
     g.restore();
     rect(pumpPad, "#c9c6bd");
     rect(reservoir, "#4b7fa6");
+    rect(reservoir2, "#4b7fa6");
     rect(hq.pad, "#d6d2c6");
     rect(hq.office, TEAL);
     rect(hq.house, "#9a8a74");

@@ -7,8 +7,33 @@ import * as THREE from "three";
 //   ?topdown=<metres across>&cx=<x>&cz=<z>
 const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
 export const TOPDOWN = import.meta.env.DEV && q.has("topdown") ? Number(q.get("topdown")) || 660 : 0;
+/** Dev only: a still perspective view from a given pose, for before/after shots: ?view=px,py,pz,lx,ly,lz[,fov] */
+const VIEW = import.meta.env.DEV && q.has("view") ? q.get("view")!.split(",").map(Number) : null;
+export const STILL = !!TOPDOWN || !!VIEW;
 
 export function TopDown() {
+  if (VIEW) return <StillView pose={VIEW} />;
+  return <Ortho />;
+}
+
+/** The ?view= pose, held still. */
+function StillView({ pose }: { pose: number[] }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const set = useThree((s) => s.set);
+  const [px, py, pz, lx, ly, lz, fov = 46] = pose;
+  const controls = useMemo(() => ({ target: new THREE.Vector3(lx, ly, lz) }), [lx, ly, lz]);
+  useEffect(() => {
+    camera.position.set(px, py, pz);
+    camera.lookAt(lx, ly, lz);
+    camera.fov = fov;
+    camera.near = 0.5;
+    camera.updateProjectionMatrix();
+    set({ controls: controls as never });
+  }, [camera, set, controls, px, py, pz, lx, ly, lz, fov]);
+  return null;
+}
+
+function Ortho() {
   const set = useThree((s) => s.set);
   const size = useThree((s) => s.size);
   const cx = Number(q.get("cx") ?? 35), cz = Number(q.get("cz") ?? 52);

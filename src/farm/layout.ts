@@ -89,11 +89,12 @@ export const pivotRadius = towerRadii[towerRadii.length - 1] + pivot.overhang;
 export const maizeRadius = pivotRadius + pivot.gunReach;
 
 /**
- * The water hub: the well, the storage reservoir and the booster station, on the main road
- * between Field A and the HQ, where it can feed both fields. It was designed in Field B's old
- * corner and moved here whole: everything in it is laid out from its first spot plus this shift.
+ * The water hub: the well, the storage reservoir and the booster station, on Field B's east strip
+ * beside the pivot it feeds (Field A's hydrants take a lateral along the pivot road). It was designed
+ * in Field B's old corner and moved whole: everything in it is laid out from its first spot plus this
+ * shift.
  */
-export const hubShift = { x: -243, z: 44 };
+export const hubShift = { x: -333, z: 104 };
 const hub = <T extends { x: number; z: number }>(p: T): T => ({ ...p, x: p.x + hubShift.x, z: p.z + hubShift.z });
 const hubRect = <T extends Rect>(r: T): T => ({ ...r, x0: r.x0 + hubShift.x, x1: r.x1 + hubShift.x, z0: r.z0 + hubShift.z, z1: r.z1 + hubShift.z });
 export const pumpPad: Rect = hubRect({ x0: 348, z0: 103, x1: 405, z1: 137 });
@@ -102,6 +103,8 @@ export const pumpPad: Rect = hubRect({ x0: 348, z0: 103, x1: 405, z1: 137 });
  * and heights above the pad of the crest, the water and the floor (dug a little below ground).
  */
 export const reservoir = hubRect({ x0: 378, x1: 401, z0: 111, z1: 132, crest: 2.6, water: 2.05, floor: -0.8, slope: 3.2 });
+/** The second storage reservoir, on Field B's west strip: the first one mirrored across the pivot, filled through the main. */
+export const reservoir2 = { ...reservoir, x0: 2 * pivot.x - reservoir.x1, x1: 2 * pivot.x - reservoir.x0 };
 /** The well (vertical-turbine pump) and the booster station that feeds the pivot and the hydrants from the reservoir. */
 export const well = hub({ x: 360, z: 118 });
 export const booster = hub({ x: 366, z: 108 });
@@ -121,8 +124,31 @@ export const support = {
   tanker: { x: 322, z: 68, h: -Math.PI / 2 },
 };
 
-/** The weather station's fenced plot, on open grass in the HQ corner, clear of buildings and the reservoir. */
-export const weatherPlot = { x: 215, z: 170, size: 10 };
+/**
+ * The weather station's plot, beside the farm office at the crossroads, on open mown grass east of its
+ * car park: a full meteorological garden, big enough to read from across the farm.
+ */
+export const weatherPlot = { x: 188, z: 168, size: 22 };
+/** Its 10 m wind mast, in the plot's north-west quarter. */
+export const weatherMast = { x: weatherPlot.x - 5, z: weatherPlot.z - 5 };
+/** The traditional instruments' places in the plot, and its gate (in the middle of the west side, toward the office). */
+export const weatherKit = {
+  gate: { x: weatherPlot.x - weatherPlot.size / 2, z: weatherPlot.z, w: 1.8 },
+  screen: { x: weatherPlot.x + 5, z: weatherPlot.z - 5 },
+  pan: { x: weatherPlot.x + 5, z: weatherPlot.z + 4.5 },
+  gauge: { x: weatherPlot.x + 1.5, z: weatherPlot.z + 7 },
+  soil: { x: weatherPlot.x - 5, z: weatherPlot.z + 5 },
+  /** the windsock on its pole in the north-east corner, seen from right across the farm */
+  sock: { x: weatherPlot.x + 9, z: weatherPlot.z - 9, h: 6.5 },
+  /** the observer's hut, outside the gate */
+  hut: { x: weatherPlot.x - weatherPlot.size / 2 - 3.5, z: weatherPlot.z + 5 },
+};
+/** The plot's gravel paths: in from the gate to the middle, and out to each instrument. */
+export const weatherPaths: Pt[][] = [weatherMast, weatherKit.screen, weatherKit.pan, weatherKit.gauge, weatherKit.soil].map((q) => [
+  [weatherKit.gate.x, weatherKit.gate.z],
+  [weatherPlot.x, weatherPlot.z],
+  [q.x, q.z],
+]);
 
 /**
  * Where the grain truck is loaded: in Field A's back headland, heading west for the yard (the
@@ -140,7 +166,8 @@ export const yardLane = { z: -160, scaleX: 136, pitX: 176 };
 export const pads: (Rect & { blend: number })[] = [
   { ...yard, x0: yard.x0 - 4, x1: yard.x1 + 4, z0: yard.z0 - 4, blend: 30 },
   { ...pumpPad, blend: 25 },
-  { x0: weatherPlot.x - 9, z0: weatherPlot.z - 9, x1: weatherPlot.x + 9, z1: weatherPlot.z + 9, blend: 20 },
+  { x0: weatherPlot.x - weatherPlot.size / 2 - 3, z0: weatherPlot.z - weatherPlot.size / 2 - 3, x1: weatherPlot.x + weatherPlot.size / 2 + 3, z1: weatherPlot.z + weatherPlot.size / 2 + 3, blend: 15 },
+  { x0: reservoir2.x0 - 8, z0: reservoir2.z0 - 8, x1: reservoir2.x1 + 8, z1: reservoir2.z1 + 8, blend: 20 },
 ];
 
 /** Is (x, z) inside the rectangle? */

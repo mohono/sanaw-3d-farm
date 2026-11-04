@@ -223,7 +223,7 @@ export function HQ() {
         <mesh key={i} geometry={geo} material={mat} castShadow receiveShadow />
       ))}
       <Flag />
-      <Near rect={hq.pad} r={140}>
+      <Near rect={{ ...hq.pad, z0: hq.officePad.z0 }} r={140}>
         {boards.map((b, i) => (
           <mesh key={i} geometry={b.geo}>
             <meshStandardMaterial map={b.tex} roughness={0.6} />

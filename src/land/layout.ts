@@ -47,7 +47,16 @@ export const tracks = {
   ] as Pt[],
   /** the farm road, the estate's east side, from the lorry gate on the country road to the front */
   farm: farmRoad,
-  /** from the main road past the weather station to the solar plant's gate */
+  /** from the pivot road down Field B's east strip to the water hub, and down its west strip to the second reservoir */
+  hub: [
+    [44, pivotRoadZ],
+    [44, 205],
+  ] as Pt[],
+  reservoir2: [
+    [-232, pivotRoadZ],
+    [-232, 207],
+  ] as Pt[],
+  /** from the main road to the solar plant's gate */
   solar: [
     [mainRoadX, solar.gateZ],
     [solar.x0, solar.gateZ],

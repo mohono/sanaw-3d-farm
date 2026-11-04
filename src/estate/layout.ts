@@ -3,8 +3,9 @@
 //
 //   west side  the orchard and the greenhouse, each doubled across the cross road, and in front of
 //              them Field B's maize pivot, turning in its field
-//   east side  the grain yard and Field A's wheat, and in front of them the HQ corner (the water
-//              hub, the office and the house, the solar plant)
+//   east side  the grain yard and Field A's wheat, and in front of them the office at the crossroads
+//              of the main road and the pivot road, and the HQ corner (the house, the solar plant)
+//   in front   Field B's pivot, with the water hub on its east side and the weather station on its west
 //
 // One main road at x = 95 runs from the gate on the front edge to the back of the estate; two cross
 // roads join the west side to it, and a ring road runs round the inside of the fence.
@@ -65,12 +66,12 @@ export const power = {
   /** the grain yard's transformer: on the pole nearest the elevator leg */
   yardTx: [176, -143] as Pt,
   taps: [
-    /** the HQ office */
-    [[W, 258], [108, 258]],
+    /** the farm office, at the crossroads (its pole at the office's north-west corner) */
+    [[W, 151], [108, 151]],
     /** the solar plant's inverter station */
     [[W, 198], [242, 198]],
-    /** the water hub's pump panel (farm/layout's hub, pole at its north-west corner) */
-    [[W, 151], [108, 151]],
+    /** the water hub's pump panel, out across Field B's east strip (farm/layout's hub, pole at its north-west corner) */
+    [[W, 198], [18, 198], [18, 211]],
     /** the first greenhouse's service yard (its transformer pole, greenhouse/layout) */
     [[W, -17.5], [65, -40]],
     /** the second greenhouse's, its mirror image across the cross road */
@@ -80,14 +81,20 @@ export const power = {
   ] as Pt[][],
 };
 
-/** The HQ corner, in front of the wheat and east of the main road. */
+/**
+ * The HQ: the farm office at the centre of the estate's roads, where the main road meets the pivot
+ * road (the farm is run from here, so it sits between the greenhouse, the wheat and the pivot), and
+ * the HQ corner in front of the wheat, east of the main road: the gatehouse, the owner's house.
+ */
 export const hq = {
-  /** graded flat: the office, the parking, the gatehouse, the house and its garden */
+  /** graded flat: the gatehouse, the house and its garden */
   pad: { x0: 100, x1: 240, z0: 222, z1: 304 },
-  office: { x0: 112, x1: 140, z0: 262, z1: 276, eave: 4.2, rise: 1.4 },
-  parking: { x0: 110, x1: 152, z0: 283, z1: 301 },
+  /** graded flat: the office and its car park */
+  officePad: { x0: 100, x1: 160, z0: 145, z1: 193 },
+  office: { x0: 112, x1: 140, z0: 150, z1: 164, eave: 4.2, rise: 1.4 },
+  parking: { x0: 110, x1: 152, z0: 171, z1: 189 },
   gatehouse: { x0: 102, x1: 106, z0: 293.5, z1: 298.5, eave: 2.9, rise: 0.5 },
-  flag: { x: 108, z: 281.5 },
+  flag: { x: 108, z: 167.5 },
   /** the owner's house in its walled garden (the opening is on the garden's west side, at z = gate) */
   garden: { x0: 160, x1: 232, z0: 236, z1: 302, gate: 290 },
   house: { x0: 172, x1: 190, z0: 250, z1: 264, eave: 3.4, rise: 1.3 },
@@ -97,12 +104,13 @@ export const hq = {
 /** The farm's solar plant, fenced, in the east of the HQ corner; its service track comes in at z = gateZ. */
 export const solar = { x0: 244, x1: 332, z0: 150, z1: 300, gateZ: 214 };
 
-/** The avenue along the main road's east side, from the hub to the gatehouse (gaps for the power taps and the solar track). */
+/** The avenue along the main road's east side, from the office's car park to the gatehouse (gaps for the power taps and the solar track). */
 export const avenue = { x: mainRoadX + 8.5, z: [192, 204, 228, 240, 252, 264, 276, 288] };
 
 /** Ground the estate grades flat, levelled to its mean height (as farm/layout's pads). */
 export const estatePads: (Rect & { blend: number })[] = [
   { ...hq.pad, blend: 25 },
+  { ...hq.officePad, blend: 12 },
   { x0: solar.x0, x1: solar.x1, z0: solar.z0, z1: solar.z1, blend: 15 },
   // the second greenhouse's lot
   { x0: -82, x1: 86, z0: -14, z1: 130, blend: 8 },

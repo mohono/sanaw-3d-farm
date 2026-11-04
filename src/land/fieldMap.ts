@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { ground, world } from "./config";
 import { elevator, lake, railway, river, road2, siding, woodland } from "./world";
-import { fieldB, maizeRadius, pivot, pumpPad, yard } from "../farm/layout";
+import { fieldB, maizeRadius, pivot, pumpPad, weatherPaths, weatherPlot, yard } from "../farm/layout";
 import { grassStrips, lotSouth, yard as orchardYard } from "../orchard/layout";
 import { hq, solar } from "../estate/layout";
 import { frontLot } from "../greenhouse/layout";
@@ -218,7 +218,22 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
     };
     fill(hq.garden, rgb(ground.meadow, 0, 0.68));
     fill(solar, rgb(ground.meadow, 0, 0.44));
+    // where the office and its car park stood, mown lawn now, part of the house's grounds
+    fill({ x0: 106, x1: 158, z0: 256, z1: 304 }, rgb(ground.meadow, 0, 0.62));
+    // the office and its car park at the crossroads, and the gatehouse at the main gate
     fill({ x0: 100.6, x1: hq.parking.x1 + 3, z0: hq.office.z0 - 3, z1: hq.parking.z1 + 3 }, rgb(ground.pad, 0, 0.5));
+    fill({ x0: 100.6, x1: hq.gatehouse.x1 + 6, z0: hq.gatehouse.z0 - 5, z1: hq.gatehouse.z1 + 5 }, rgb(ground.pad, 0, 0.5));
+    // the weather station: its mown lawn, bright against the dry grass round it, and its gravel paths
+    const w = weatherPlot, h = w.size / 2;
+    fill({ x0: w.x - h, x1: w.x + h, z0: w.z - h, z1: w.z + h }, rgb(ground.greenCrop, 0, 0.9));
+    g.strokeStyle = rgb(ground.pad, 0, 0.5);
+    g.lineWidth = 1.1 * sx;
+    g.lineCap = "round";
+    for (const path of weatherPaths) {
+      g.beginPath();
+      path.forEach(([x, z], k) => (k ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))));
+      g.stroke();
+    }
   }
 
   // tracks: all verges first, then the dirt, ruts and grassy middles on top (so junctions merge)

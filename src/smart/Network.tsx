@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { hq, power } from "../estate/layout";
 import { PANEL as WELL_PANEL } from "../farm/PumpStation";
-import { booster, pumpPad, reservoir, yard as grainYard } from "../farm/layout";
+import { booster, pumpPad, reservoir, weatherMast, weatherPlot, yard as grainYard } from "../farm/layout";
 import { vcyl } from "../kit/build";
 import { box3, tube, V, type Pt } from "../kit/geo";
 import { soilStation } from "../kit/furniture";
@@ -79,6 +79,40 @@ function cropProbes(s: DeviceSet, x: number, z: number, yaw: number, zone: strin
   s.p.add("dark", tube(V(x + 0.42, g + 4.71, z), V(x + 0.04, g + 3.4, z + Math.cos(yaw) * 0.05), 0.004, 3));
 }
 
+/** The SANAW parts on the weather station's mast (farm/WeatherStation.tsx builds the mast and the instruments). */
+function weatherMastKit(s: DeviceSet) {
+  const { x, z } = weatherMast, g = groundAt(weatherPlot.x, weatherPlot.z);
+  // the lattice's faces: boxes on clamp plates just outside its legs
+  const r = 0.27, west = -Math.PI / 2;
+  const plate = (px: number, py: number, pz: number, w: number, h: number, alongX: boolean) =>
+    s.p.add("galvDark", alongX ? box3(px - w / 2, px + w / 2, py - h / 2, py + h / 2, pz - 0.01, pz + 0.01) : box3(px - 0.01, px + 0.01, py - h / 2, py + h / 2, pz - w / 2, pz + w / 2));
+  // on the west face, toward the office and the gate: the station and its Solar Power Unit
+  plate(x - r + 0.02, g + 1.55, z - 0.1, 0.55, 0.8, false);
+  s.mount("station", x - r, g + 1.55, z - 0.1, west, "weather.station");
+  plate(x - r + 0.02, g + 0.95, z + 0.25, 0.45, 0.55, false);
+  s.mount("solar", x - r, g + 0.95, z + 0.25, west, "weather.solar");
+  // on the south face: the hubs, wind speed and direction above, the probes' below
+  plate(x, g + 2.5, z + r - 0.02, 0.6, 0.35, true);
+  s.mount("hub", x - 0.14, g + 2.5, z + r, 0, "weather.windHub");
+  s.mount("hub", x + 0.14, g + 2.5, z + r, 0, "weather.dirHub");
+  s.mount("hub", x, g + 2.1, z + r, 0, "weather.hub");
+  // the Climate Probe out on its arm at 2 m, the Light Probe higher, both to the south, in the open air
+  s.p.add("galv", tube(V(x, g + 2.0, z + r), V(x, g + 2.0, z + 1.0), 0.018, 6));
+  s.climateProbe(x, g + 1.99, z + 1.0, "weather.climate");
+  s.p.add("galv", tube(V(x, g + 3.3, z + r), V(x + 0.35, g + 3.3, z + 0.85), 0.016, 6));
+  s.lightProbe(x + 0.35, g + 3.3, z + 0.85, "weather.light");
+  s.p.add("dark", tube(V(x, g + 1.85, z + 0.97), V(x, g + 2.05, z + r + 0.1), 0.005, 3), tube(V(x + 0.33, g + 3.3, z + 0.83), V(x + 0.02, g + 2.2, z + r + 0.1), 0.005, 3));
+  // the solar panel on a bracket above, tilted to the sun (south)
+  s.p.add("galv", tube(V(x, g + 3.9, z + r), V(x, g + 3.9, z + 0.6), 0.025, 6));
+  s.p.add("blue", new THREE.BoxGeometry(1.2, 0.03, 0.8).rotateX(0.55).translate(x, g + 4.05, z + 0.8));
+  s.p.add("galvDark", new THREE.BoxGeometry(1.24, 0.02, 0.84).rotateX(0.55).translate(x, g + 4.03, z + 0.8));
+  // its cable down the mast and away under the grass to the office
+  s.p.add("dark", tube(V(x - r - 0.1, g + 1.2, z - 0.1), V(x - r - 0.02, g + 0.05, z - 0.1), 0.012, 4));
+  // the wind sensors at the top, read by the two hubs
+  s.anchors.set("weather.wind", V(x + 1.1, g + 10.2, z));
+  s.anchors.set("weather.windDir", V(x - 1.1, g + 10.2, z));
+}
+
 /** By the first grain bin's aeration fan: a post with the fan's Relay Controller, a Sensor Hub, and the Climate Probe that watches the store's air. */
 function binPost(s: DeviceSet, x: number, z: number) {
   const g = groundAt(x, z);
@@ -131,6 +165,11 @@ function places(): Place[] {
   // the HQ: the Gateway, on the office's gable by its meter box
   const o = hq.office;
   place("gateway", o, 90, (s) => s.mount("gateway", o.x0, groundAt(o.x0, o.z0) + 0.14 + 1.5, o.z0 + 2.4, -Math.PI / 2, "gateway"));
+
+  // the weather station beside the office: its Field Station on the mast, wired to the gateway next
+  // door; Sensor Hubs reading the anemometer and the vane on their 4–20 mA inputs, and one bringing
+  // the Climate and Light Probes onto the bus; the solar panel over them all
+  place("weather", around(weatherPlot.x, weatherPlot.z, weatherPlot.size / 2 + 4), 110, (s) => weatherMastKit(s));
 
   // the water hub: its station on the pole, the pumps' controllers on their panels, the flow and the level
   const padY = groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2) + 0.15, skid = padY + 0.15;

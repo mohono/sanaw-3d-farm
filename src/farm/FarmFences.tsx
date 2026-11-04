@@ -18,9 +18,9 @@ const ha = ((Math.PI * pivotRadius * pivotRadius) / 10000).toFixed(1);
 /** The signs: where each stands, which way it faces, what it says. */
 const SIGNS: { at: Pt; facing: number; t: SignText }[] = [
   { at: [100.8, 30], facing: Math.PI, t: { fa: "مزرعه الف", en: "FIELD A", faLines: ["گندم آبی · 6.1 هکتار", "برداشت در حال انجام"], enLines: ["Irrigated wheat · 6.1 ha", "Harvest in progress"] } },
-  { at: [60, fieldB.z0 - 1.2], facing: -Math.PI / 2, t: { fa: "مزرعه ب · پیوت ۱", en: "FIELD B · PIVOT 1", faLines: [`ذرت · ${ha} هکتار آبی`, "چاه و ایستگاه پمپاژ: آن طرف جاده"], enLines: [`Maize · ${ha} ha irrigated`, "Well & pumps: across the road"] } },
+  { at: [60, fieldB.z0 - 1.2], facing: -Math.PI / 2, t: { fa: "مزرعه ب · پیوت ۱", en: "FIELD B · PIVOT 1", faLines: [`ذرت · ${ha} هکتار آبی`, "چاه و ایستگاه پمپاژ: کنار پیوت"], enLines: [`Maize · ${ha} ha irrigated`, "Well & pumps: beside the pivot"] } },
   { at: [100.4, -171], facing: Math.PI, t: { fa: "انبار غله", en: "GRAIN YARD", faLines: ["باسکول در ادامه مسیر", "رانندگان به اتاق باسکول مراجعه کنند"], enLines: ["Weighbridge ahead", "Drivers report to the scale house"] } },
-  { at: [weatherPlot.x + 2.4, weatherPlot.z + weatherPlot.size / 2 + 0.05], facing: Math.PI / 2, t: { fa: "ایستگاه هواشناسی", en: "WEATHER STATION", faLines: ["ایستگاه مرجع مزرعه", "ورود افراد متفرقه ممنوع"], enLines: ["Site reference station", "Authorised access only"] } },
+  { at: [weatherPlot.x - weatherPlot.size / 2 - 0.4, weatherPlot.z - 2.6], facing: Math.PI, t: { fa: "ایستگاه هواشناسی", en: "WEATHER STATION", faLines: ["ایستگاه مرجع مزرعه", "ورود افراد متفرقه ممنوع"], enLines: ["Site reference station", "Authorised access only"] } },
   { at: [yardLane.scaleX - 13.5, yardLane.z + 3.4], facing: Math.PI, t: { fa: "باسکول", en: "WEIGHBRIDGE", faLines: ["آهسته · روی باسکول توقف کنید"], enLines: ["Dead slow · stop on the deck"] } },
   { at: [yardPlan.office.x1 - 1.6, yardPlan.office.z1 + 2.7], facing: Math.PI / 2, t: { fa: "دفتر انبار غله", en: "GRAIN OFFICE", faLines: ["امور انبار و حمل غله"], enLines: ["Grain storage & haulage"] } },
   { at: [yardPlan.fuel.x - 5.4, yardPlan.fuel.z + 2.6], facing: Math.PI / 2, t: { fa: "جایگاه سوخت", en: "DIESEL", faLines: ["استعمال دخانیات ممنوع", "موتور را خاموش کنید"], enLines: ["No smoking · no naked flames", "Engine off while refuelling"] } },
