@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Readies the card atlas: colours brought to the tone of the cards they replace (so the crop's edge keeps its
 colour), and the fully transparent pixels filled with that same colour, so the shrunken copies the GPU uses
-from afar get no dark fringe.    pack_cards.py <cards.png> <out.png>"""
+from afar get no dark fringe.    pack_cards.py <cards.png> <out.webp>"""
 import sys
 
 import numpy as np
@@ -22,4 +22,9 @@ lin = np.clip(lin * gain, 0, 1)
 fill = lin[a > 0.5].mean(0)
 lin = lin * (a[..., None] > 0.02) + fill * (a[..., None] <= 0.02)
 out = np.dstack([lin ** (1 / 2.2), a])
-Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(sys.argv[2], optimize=True)
+# give it a .webp name for lossless WebP: the same pixels as a PNG, a quarter smaller to download
+out_img = Image.fromarray((out * 255 + 0.5).astype(np.uint8))
+if sys.argv[2].endswith(".webp"):
+    out_img.save(sys.argv[2], lossless=True, quality=100, method=6, exact=True)
+else:
+    out_img.save(sys.argv[2], optimize=True)

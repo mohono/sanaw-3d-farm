@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { useFrame, useThree } from "@react-three/fiber";
 import { REAL } from "./real/flag";
 
 // Performance helpers: a quality tier picked from the GPU, and shadows that are drawn
@@ -40,4 +41,22 @@ export function tickShadows(gl: THREE.WebGLRenderer) {
     gl.shadowMap.needsUpdate = true;
     pending--;
   }
+}
+
+/**
+ * Every render() call walks the whole scene and recomputes every object's world matrix, and the
+ * image chain renders the scene several times a frame (the picture, the AO's see-through pass twice,
+ * and more). Nothing moves between those renders, so the matrices are brought up to date once, just
+ * before the chain (it renders at priority 1, after every other frame callback), and the renders
+ * inside it skip the walk. Same picture, a fraction of the work.
+ */
+export function useOneMatrixUpdate() {
+  const scene = useThree((s) => s.scene);
+  useFrame(() => {
+    scene.updateMatrixWorld();
+    scene.matrixWorldAutoUpdate = false;
+  }, 0.99);
+  useFrame(() => {
+    scene.matrixWorldAutoUpdate = true;
+  }, 2);
 }

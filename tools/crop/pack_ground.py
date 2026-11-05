@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Readies the low-plant atlas and the stubble tile for the page. The atlas's two rows of renders become one
-strip of 8 cells: public/real/crop/ground/cards.png. Grass is brought to the drawn clumps' mean colour, so the land
+strip of 8 cells: public/real/crop/ground/cards.webp. Grass is brought to the drawn clumps' mean colour, so the land
 keeps its tone. The tile goes out as colour.jpg, with its mean in src/real/stubble.json.
     pack_ground.py <render dir>      (from the project root)"""
 import json, sys
@@ -31,7 +31,8 @@ def load(name, target):
 g = load("grass", (138, 146, 88))
 s = load("stubs", (205, 185, 140))
 out = np.concatenate([g, s], axis=1)
-Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(dst / "cards.png", optimize=True)
+# lossless WebP: the same pixels as a PNG, a fifth smaller to download
+Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(dst / "cards.webp", lossless=True, quality=100, method=6, exact=True)
 t = Image.open(src / "stubble.png").convert("RGB")
 lin = (np.asarray(t, dtype=np.float64) / 255) ** 2.2
 # Blotches larger than a stub row would show as a grid when the tile repeats across a field, so they are taken out: each

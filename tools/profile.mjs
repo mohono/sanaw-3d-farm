@@ -5,7 +5,7 @@
 //   2. each scene part drawn alone into a full-size target: its own cost (overdraw makes these add up
 //      to more than the whole, so read them as a ranking)
 //
-//   node tools/profile.mjs [--gpu intel|nvidia] [--size 1920x1080] [--times 20,95] [--warm 45] [--query "real=1&tour=1"]
+//   node tools/profile.mjs [--gpu intel|nvidia] [--size 1920x1080] [--times 20,95] [--warm 45] [--query "real=1&tour=1"] [--port 5180]
 import puppeteer from "puppeteer-core";
 
 const arg = (name, dflt) => {
@@ -17,6 +17,7 @@ const gpu = arg("gpu", "intel");
 const [width, height] = arg("size", "1920x1080").split("x").map(Number);
 const times = arg("times", "95").split(",").map(Number);
 const warm = Number(arg("warm", "45"));
+const port = arg("port", "5180");
 const env = { ...process.env };
 if (gpu === "nvidia") Object.assign(env, { __NV_PRIME_RENDER_OFFLOAD: "1", __GLX_VENDOR_LIBRARY_NAME: "nvidia", __EGL_VENDOR_LIBRARY_FILENAMES: "/usr/share/glvnd/egl_vendor.d/10_nvidia.json" });
 else env.__EGL_VENDOR_LIBRARY_FILENAMES = "/usr/share/glvnd/egl_vendor.d/50_mesa.json";
@@ -30,7 +31,7 @@ const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
-  await page.goto(`http://localhost:5180/?${query}`, { waitUntil: "domcontentloaded", timeout: 120000 });
+  await page.goto(`http://localhost:${port}/?${query}`, { waitUntil: "domcontentloaded", timeout: 120000 });
   await page.waitForFunction(() => window.__scene && window.__frames > 5 && window.__scene.children.length > 10, { timeout: 480000, polling: 1000 });
   const name = await page.evaluate(() => {
     const gl = window.__gl.getContext(), ext = gl.getExtension("WEBGL_debug_renderer_info");

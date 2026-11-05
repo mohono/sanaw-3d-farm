@@ -31,7 +31,7 @@ import { DetailPatches } from "./land/DetailPatch";
 import { Farm } from "./farm/Farm";
 import { Estate } from "./estate/Estate";
 import { Smart } from "./smart/Smart";
-import { detectTier, refreshShadows, tickShadows, tierLocked, type Tier } from "./perf";
+import { detectTier, refreshShadows, tickShadows, tierLocked, useOneMatrixUpdate, type Tier } from "./perf";
 import { MAX_DPR, MAX_QUALITY, REAL } from "./real/flag";
 import { TOUR } from "./tour/flag";
 import { TourRig } from "./tour/TourRig";
@@ -97,6 +97,7 @@ function Sun({ tier }: { tier: Tier }) {
  */
 function StaticShadows() {
   const gl = useThree((s) => s.gl);
+  useOneMatrixUpdate();
   useEffect(() => {
     gl.shadowMap.autoUpdate = false;
     refreshShadows();

@@ -99,11 +99,25 @@ export function groundAt(x: number, z: number) {
   const u = (x + half) / s, v = (z + half) / s;
   const i = Math.min(world.segments - 1, Math.max(0, Math.floor(u))), j = Math.min(world.segments - 1, Math.max(0, Math.floor(v)));
   const fu = u - i, fv = v - j;
-  const x0 = -half + i * s, z0 = -half + j * s;
-  const ha = heightAt(x0, z0), hb = heightAt(x0, z0 + s), hd = heightAt(x0 + s, z0);
+  const ha = gridHeight(i, j), hb = gridHeight(i, j + 1), hd = gridHeight(i + 1, j);
   if (fu + fv <= 1) return ha + (hd - ha) * fu + (hb - ha) * fv;
-  const hc = heightAt(x0 + s, z0 + s);
+  const hc = gridHeight(i + 1, j + 1);
   return hc + (hb - hc) * (1 - fu) + (hd - hc) * (1 - fv);
+}
+
+// groundAt only ever reads heightAt on the mesh grid's corners, and moving things call it every
+// frame, so each corner is worked out once and kept (the same heights, to far below a micrometre)
+let grid: Float64Array | null = null;
+function gridHeight(i: number, j: number) {
+  const n = world.segments + 1;
+  grid ??= new Float64Array(n * n).fill(NaN);
+  const k = j * n + i;
+  let h = grid[k];
+  if (h !== h) {
+    const half = world.size / 2, s = world.size / world.segments;
+    h = grid[k] = heightAt(-half + i * s, -half + j * s);
+  }
+  return h;
 }
 
 /** Where a road crosses the river: carried on a bridge deck this far above the water. */

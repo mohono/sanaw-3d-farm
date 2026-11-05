@@ -149,6 +149,17 @@ export class MovingShadowPass {
     movingShadow.params.value.x = count;
     movingShadow.params.value.z = 0.06 / (this.cam.far - this.cam.near);
 
+    // the lights join the machines' layer, so this pass sees the same lights as the picture: otherwise
+    // three's light setup changes twice a frame, and every lit material looks its shader up again
+    if (this.frame % 60 === 1) scene.traverse((o) => (o as THREE.Light).isLight && o.layers.enable(MOVING));
+    // with the lights in view, a pending redraw of the sun's static map would happen here, seen
+    // through this camera's layer (machines only): keep it for the picture's own render
+    const prevShadowUpdate = gl.shadowMap.needsUpdate;
+    gl.shadowMap.needsUpdate = false;
+    // the matrices are brought up to date once, not again for every tile
+    scene.updateMatrixWorld();
+    const prevAuto = scene.matrixWorldAutoUpdate;
+    scene.matrixWorldAutoUpdate = false;
     const prevTarget = gl.getRenderTarget(), prevOverride = scene.overrideMaterial, prevBg = scene.background, prevAlpha = gl.getClearAlpha();
     gl.getClearColor(this.clear);
     scene.overrideMaterial = this.override;
@@ -176,6 +187,8 @@ export class MovingShadowPass {
       gl.render(scene, cam);
     }
     casters.length = 0;
+    scene.matrixWorldAutoUpdate = prevAuto;
+    gl.shadowMap.needsUpdate = prevShadowUpdate;
     gl.setRenderTarget(prevTarget);
     gl.setClearColor(this.clear, prevAlpha);
     scene.overrideMaterial = prevOverride;
