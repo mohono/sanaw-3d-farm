@@ -9,7 +9,6 @@
     "preview": "vite preview --port 5181"
   },
   "dependencies": {
-    "@dgreenheck/ez-tree": "^1.1.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
@@ -19,6 +18,7 @@
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@dgreenheck/ez-tree": "^1.1.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.186.0",

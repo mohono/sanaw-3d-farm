@@ -2,7 +2,7 @@
 // Same-view screenshots of the farm from a headless Chrome on a chosen GPU, for before/after reviews.
 // Needs the dev server (npm run dev). Prints the GPU the page really got: read it, don't assume it.
 //
-//   node tools/shoot.mjs --out DIR --times 0,7,15 [--query "real=1&tour=1"] [--gpu nvidia|intel] [--size 1280x720] [--settle 3]
+//   node tools/shoot.mjs --out DIR --times 0,7,15 [--query "real=1&tour=1"] [--gpu nvidia|intel] [--size 1280x720] [--settle 3] [--port 5180]
 //
 // --times are tour seconds, and each shot is named after its time. The frame rate it prints is only
 // a rough figure: it tracks whatever else the GPU is doing, so compare draw calls and triangles instead
@@ -24,6 +24,8 @@ const [width, height] = arg("size", "1280x720").split("x").map(Number);
 const settle = Number(arg("settle", "3"));
 /** Seconds to let the first view compile its shaders before anything is timed. */
 const warm = Number(arg("warm", "0"));
+/** The dev server's port, for a second checkout running beside the first. */
+const port = arg("port", "5180");
 fs.mkdirSync(out, { recursive: true });
 
 // Headless Chrome only gets a real GPU through ANGLE on EGL, with the vendor chosen by its file.
@@ -51,7 +53,8 @@ try {
   page.on("console", (m) => {
     if (m.type() === "error" || /\[farm logistics\]/.test(m.text())) console.log("CONSOLE", m.text().slice(0, 300));
   });
-  await page.goto(`http://localhost:5180/?${query}`, { waitUntil: "domcontentloaded", timeout: 120000 });
+  const loadStart = Date.now();
+  await page.goto(`http://localhost:${port}/?${query}`, { waitUntil: "domcontentloaded", timeout: 120000 });
   // lazy parts delay the whole scene: wait for meshes and running frames, not just the page
   await page.waitForFunction(() => window.__scene && window.__frames > 5 && window.__scene.children.length > 10, { timeout: 480000, polling: 1000 });
   // the tour warms itself up behind its loading screen before it starts
@@ -61,7 +64,7 @@ try {
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
     return { gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "unknown", tier: window.__tier };
   });
-  console.log(`GPU ${info.gpu} | tier ${info.tier} | ${width}x${height}`);
+  console.log(`GPU ${info.gpu} | tier ${info.tier} | ${width}x${height} | ready after ${((Date.now() - loadStart) / 1000).toFixed(1)} s`);
   await page.evaluate(() => window.__tour?.setPlaying(false));
 
   if (warm) {

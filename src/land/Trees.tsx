@@ -13,41 +13,19 @@ import { bakeImpostor, texturesReady, type Impostor } from "./impostor";
 import { ImpostorCards } from "./ImpostorCards";
 import { refreshShadows } from "../perf";
 import { avenue, estate, hq, inEstate } from "../estate/layout";
+import { loadTree, type TreeVariant } from "./treeFiles";
+import { specs, type Spec } from "./treeSpecs";
 
-// Procedural deciduous trees (ez-tree, MIT). A few variants are generated once. The many
+// Procedural deciduous trees (ez-tree, MIT). A few variants, generated once into files. The many
 // distant trees (shelter belt, copse, hedgerows) are drawn as impostor cards baked from
 // those variants; only the few trees close to the greenhouse keep their full mesh.
 
 export type TreeSpot = { x: number; z: number; h: number; rot: number };
 
-type Variant = { bark: THREE.Mesh; leaves: THREE.Mesh; height: number; update: (t: number) => void };
+type Variant = TreeVariant;
 
-const cache = new Map<string, Promise<Variant>>();
-
-function variant(preset: string, seed: number, leafCount: number, leafSize: number, tint = 0xb8c48a) {
-  const key = `${preset}|${seed}|${leafCount}|${leafSize}|${tint}`;
-  let v = cache.get(key);
-  if (!v) {
-    v = import("@dgreenheck/ez-tree").then(({ Tree }) => {
-      const tree = new Tree();
-      tree.loadPreset(preset);
-      tree.options.seed = seed;
-      tree.options.leaves.count = Math.max(4, Math.round(tree.options.leaves.count * leafCount));
-      tree.options.leaves.size *= leafSize;
-      // late-summer foliage, a touch darker and warmer than spring green
-      tree.options.leaves.tint = tint;
-      // seen from hundreds of metres: far fewer bark polygons, the leaves hide the rest
-      const b = tree.options.branch as unknown as { sections: Record<number, number>; segments: Record<number, number> };
-      for (const k of Object.keys(b.sections)) b.sections[+k] = Math.max(3, Math.ceil(b.sections[+k] * 0.45));
-      for (const k of Object.keys(b.segments)) b.segments[+k] = Math.max(3, Math.ceil(b.segments[+k] * 0.5));
-      tree.generate();
-      const box = new THREE.Box3().setFromObject(tree);
-      return { bark: tree.branchesMesh, leaves: tree.leavesMesh, height: box.max.y - box.min.y, update: (t: number) => tree.update(t) };
-    });
-    cache.set(key, v);
-  }
-  return v;
-}
+// the variants come from files generated once with ez-tree (tools/trees/export.mjs)
+const variant = (spec: Spec) => loadTree(spec);
 
 const matrixFor = (s: TreeSpot, height: number) =>
   new THREE.Matrix4().compose(
@@ -56,14 +34,12 @@ const matrixFor = (s: TreeSpot, height: number) =>
     new THREE.Vector3().setScalar(s.h / height),
   );
 
-type Spec = { preset: string; seed: number; leafCount: number; leafSize: number; /** leaf colour multiplier */ tint?: number };
-
 /** Full-detail trees: instanced bark plus baked leaves (only used for the few near trees). */
 function MeshTrees({ spec, spots }: { spec: Spec; spots: TreeSpot[] }) {
   const [v, setV] = useState<Variant | null>(null);
   useEffect(() => {
     let alive = true;
-    variant(spec.preset, spec.seed, spec.leafCount, spec.leafSize, spec.tint).then((t) => alive && setV(t));
+    variant(spec).then((t) => alive && setV(t));
     return () => {
       alive = false;
     };
@@ -101,7 +77,7 @@ function ImpostorTrees({ spec, spots }: { spec: Spec; spots: TreeSpot[] }) {
     const key = JSON.stringify(spec);
     let p = impostors.get(key);
     if (!p) {
-      p = variant(spec.preset, spec.seed, spec.leafCount, spec.leafSize, spec.tint).then(async (v) => {
+      p = variant(spec).then(async (v) => {
         await texturesReady([v.bark.material as THREE.Material, v.leaves.material as THREE.Material]);
         // bake with plain matte materials: ez-tree's own leaf shader needs per-frame wind
         // uniforms, and shiny materials would bake sun highlights into the picture
@@ -270,16 +246,6 @@ function plantings() {
   ];
   return { far, near };
 }
-
-const specs: Spec[] = [
-  { preset: "Oak Large", seed: 11, leafCount: 0.4, leafSize: 2.6 },
-  { preset: "Ash Large", seed: 23, leafCount: 0.45, leafSize: 2.4 },
-  { preset: "Oak Medium", seed: 37, leafCount: 0.5, leafSize: 2.4 },
-  { preset: "Ash Medium", seed: 51, leafCount: 0.45, leafSize: 2.4 },
-  // the aspen preset is in autumn colour; a green tint brings it back to late summer
-  { preset: "Aspen Large", seed: 61, leafCount: 0.5, leafSize: 2.2, tint: 0x6f9a52 },
-  { preset: "Pine Large", seed: 73, leafCount: 0.7, leafSize: 1.5 },
-];
 
 export function Trees() {
   const { far, near } = useMemo(plantings, []);
