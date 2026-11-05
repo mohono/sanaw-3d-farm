@@ -30,6 +30,7 @@ const W = {
   air: { en: "wireless · 4G", fa: "بی‌سیم · 4G" },
   lan: { en: "network cable", fa: "کابل شبکه" },
   line: { en: "cable on the poles", fa: "کابل روی تیرها" },
+  ground: { en: "buried cable", fa: "کابل زیرزمینی" },
   bus: { en: "wired bus", fa: "باس سیمی" },
   lead: { en: "probe cable", fa: "کابل پروب" },
 } satisfies Record<string, Tx>;
@@ -132,7 +133,7 @@ export function Tree() {
       const d = STORY_DEVICES[id];
       const below = path[i + 1];
       // how this tier is linked to the one below it
-      const link = !below ? undefined : say(id === "cloud" ? W.air : id === "modem" || id === "server" ? W.lan : id === "gateway" ? W.line : PARENT[id] === "gateway" || PARENT[id] === "cloud" ? W.bus : W.lead);
+      const link = !below ? undefined : say(id === "cloud" ? W.air : id === "modem" || id === "server" ? W.lan : id === "gateway" ? (below === "weather.station" ? W.ground : W.line) : PARENT[id] === "gateway" || PARENT[id] === "cloud" ? W.bus : W.lead);
       ui.chainRows.set(id, row(ui.chain, d?.name ?? id, link ? `${RTL ? "→" : "←"} ${link}` : undefined));
     });
     ui.chainOf = from;

@@ -126,9 +126,9 @@ export const chapters: Chapter[] = [
       { d: 9, caption: "wxBefore", rest: true, p: [163, 8, 197], l: [190, 3, 165] },
       { d: 4, moment: "wxMonitor", p: [168, 11.5, 193], l: [186, 5, 165] },
       { d: L("wxMonitor") - 4, moment: "wxMonitor", p: [170, 12.5, 194.5], l: [186, 5.5, 164] },
-      // round to Field B's south-east corner: the Cellular Station's rack in front, the whole circle, the water hub
-      fly([42, 46, 362], [-75, 0, 228]),
-      { d: L("pivot"), moment: "pivot", p: [36, 44, 356], l: [-76, 0, 228] },
+      // over Field B to its centre: the Cellular Station's rack beside the pivot's panel, the circle around it
+      fly([-62, 18, 254], [-85, 1.5, 225.5]),
+      { d: L("pivot"), moment: "pivot", p: [-64, 17, 252], l: [-85, 1.5, 225.5] },
       // to the water hub from the north
       fly([40, 22, 150], [33, 2, 228]),
       { d: 9, moment: "water", p: [31, 12.5, 170], l: [33, 2, 228] },

@@ -316,7 +316,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     alias: { climate: "weather.climate", tank: null, flow: null },
     place: PLACE.weather,
     ...COPY.monitor,
-    tags: ["weather.wind", "weather.windDir", "weather.climate", "weather.light", "weather.station", "weather.solar", "gateway", "cloud"],
+    tags: ["weather.climate", "weather.windHub", "weather.light", "weather.station", "cloud"],
     cloud: [200, 30, 140],
   }),
   pivot: moment("pivot", {
@@ -346,7 +346,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
       COPY.relayAnswers,
       { en: "The timer runs on the device itself, even through a power cut.", fa: "تایمر روی خود دستگاه اجرا می‌شود، حتی با قطع برق." },
     ],
-    tags: ["water.pump", "water.valve", "water.booster", "water.flow", "water.tank", "water.station", "cloud"],
+    tags: ["water.pump", "water.valve", "water.tank", "water.station", "cloud"],
     cloud: [30, 30, 290],
     drives: ["water.pump", "water.valve"],
   }),

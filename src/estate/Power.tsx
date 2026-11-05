@@ -21,7 +21,7 @@ function cables() {
   // the HQ office, at its north-west corner, into a meter box on the gable
   const o = hq.office, oy = groundAt(o.x0, o.z0) + 0.14;
   p.add("galvDark", box3(o.x0 - 0.12, o.x0, oy + 1.2, oy + 2, o.z0 + 0.5, o.z0 + 1.1));
-  drop([108, 258], V(o.x0 - 0.06, oy + 3.6, o.z0 + 0.8));
+  drop(power.taps[0][power.taps[0].length - 1], V(o.x0 - 0.06, oy + 3.6, o.z0 + 0.8));
   p.add("dark", tube(V(o.x0 - 0.06, oy + 3.6, o.z0 + 0.8), V(o.x0 - 0.06, oy + 2, o.z0 + 0.8), 0.025, 6));
   // the orchard's well
   const orchardTap = power.taps[power.taps.length - 1];

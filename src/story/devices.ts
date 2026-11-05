@@ -118,8 +118,11 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "water.pump": relay({ en: "Well pump", fa: "پمپ چاه" }),
   "water.valve": relay({ en: "Pivot main valve", fa: "شیر خط اصلی پیوت" }),
   "water.booster": drive({ en: "Booster pump", fa: "پمپ تقویت فشار" }, 65),
-  "water.flowHub": hub({ en: "Main line hub", fa: "هاب خط اصلی" }),
+  "water.flowHub": hub({ en: "Booster line hub", fa: "هاب خط پمپ تقویت" }),
   "water.tankHub": hub({ en: "Reservoir hub", fa: "هاب استخر" }),
+  "water.tank2Hub": hub({ en: "Second reservoir hub", fa: "هاب استخر دوم" }),
+  "water.pressure": dev({ en: "Main line pressure", fa: "فشار خط اصلی" }, P.pressure, { structure: 94, row: (time) => clean(94, [3.4 + wander(time, 9) * 0.05]) }),
+  "water.tank2": tank({ en: "Second reservoir", fa: "استخر ذخیرهٔ دوم" }, () => 62.4),
   // the booster's main to the pivot
   "water.flow": flow({ en: "Main line flow", fa: "دبی خط اصلی" }, () => 2.6, 1284.6),
   // the reservoir fills while the well pump runs
@@ -130,6 +133,7 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "wheat.hub": hub({ en: "Field A hub", fa: "هاب مزرعهٔ الف" }),
   "wheat.climate": climate({ en: "Field A air", fa: "هوای مزرعهٔ الف" }, 19.3, 66),
   "wheat.solar": solar({ en: "Solar unit · Field A", fa: "واحد خورشیدی · مزرعهٔ الف" }, 0),
+  "wheat.soil": soil({ en: "Soil moisture · Field A", fa: "رطوبت خاک · مزرعهٔ الف" }, 64, 48),
 
   // Field B, the maize pivot, on its own Cellular Station
   "maize.station": dev({ en: "Field B cellular station", fa: "ایستگاه سلولی مزرعهٔ ب" }, P.cellular),
@@ -137,6 +141,7 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "maize.hub": hub({ en: "Field B hub", fa: "هاب مزرعهٔ ب" }),
   "maize.climate": climate({ en: "Field B air", fa: "هوای مزرعهٔ ب" }, 29.6, 33),
   "maize.solar": solar({ en: "Solar unit · Field B", fa: "واحد خورشیدی · مزرعهٔ ب" }, 1),
+  "maize.soil": soil({ en: "Soil moisture · Field B", fa: "رطوبت خاک · مزرعهٔ ب" }, 24, 33),
 
   // the greenhouses: a station per compartment, a relay per fan
   ...greenhouse("ghA"),
@@ -175,6 +180,9 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "grain.climate": climate({ en: "Grain store air", fa: "هوای انبار غله" }, 23.7, 58),
   "grain.hub": hub({ en: "Grain store hub", fa: "هاب انبار غله" }),
   "grain.fan": relay({ en: "Bin 1 aeration fan", fa: "فن هوادهی سیلوی ۱" }),
+  "grain.fan2": relay({ en: "Bin 2 aeration fan", fa: "فن هوادهی سیلوی ۲" }),
+  "grain.fan3": relay({ en: "Bin 3 aeration fan", fa: "فن هوادهی سیلوی ۳" }),
+  "grain.fan4": relay({ en: "Bin 4 aeration fan", fa: "فن هوادهی سیلوی ۴" }),
 
   // the weather station by the office: its station, its probes, and the wind as its Sensor Hubs read it on their 4–20 mA inputs
   "weather.station": station({ en: "Weather station", fa: "ایستگاه هواشناسی" }),
