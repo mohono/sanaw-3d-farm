@@ -150,11 +150,11 @@ export const chapters: Chapter[] = [
   },
 ];
 
-/** A flight's time: its length at a cruising speed that grows with height (about 12 m/s near the ground, 45 m/s high up), never longer than 12 s. */
+/** A flight's time: its length at a cruising speed that grows with height (about 18 m/s near the ground, 70 m/s high up), never longer than 8 s. */
 function timeAlong(a: V3, b: V3) {
   const dist = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const speed = 10 + ((a[1] + b[1]) / 2) * 0.15;
-  return Math.min(Math.max(dist / speed, 3), 12);
+  const speed = 15 + ((a[1] + b[1]) / 2) * 0.24;
+  return Math.min(Math.max(dist / speed, 2), 8);
 }
 
 export type TimedKey = Key & { t: number; fov: number };
