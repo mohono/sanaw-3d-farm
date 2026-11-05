@@ -10,7 +10,7 @@ import { Lamps, Near, type Rect } from "../kit/scene";
 import { gatherPaint, type SiteFinish } from "../kit/site";
 import { blocks, blockZ, fanY, house, spanX } from "../greenhouse/layout";
 import { paintMaterial } from "../greenhouse/paint";
-import { head, lot } from "../orchard/layout";
+import { crossAlley, head, headland, southSections, valves } from "../orchard/layout";
 import { polePlaces } from "../land/PowerLine";
 import { groundAt } from "../land/terrain";
 import { refreshShadows } from "../perf";
@@ -253,15 +253,107 @@ function binPost(s: DeviceSet, x: number, z: number) {
 }
 
 /** At the orchard's well head: a frame with the well pump's Relay Controller and the two drip blocks' valves, and the Flow Probe on the drip main. */
-function headFrame(s: DeviceSet, x: number, z: number) {
-  const g = groundAt(x, z);
-  for (const k of [-0.42, 0.42]) s.p.add("galv", vcyl(x + k, z, g, g + 1.9, 0.03, 8));
-  s.p.add("galv", tube(V(x - 0.42, g + 1.2, z), V(x + 0.42, g + 1.2, z), 0.018, 6), tube(V(x - 0.42, g + 1.6, z), V(x + 0.42, g + 1.6, z), 0.018, 6));
-  [["orchard.pump", -0.25], ["orchard.valve", 0.01], ["orchard.valve4", 0.27]].forEach(([id, k]) => s.mount("relay", x + (k as number), g + 1.4, z + 0.02, 0, id as string));
-  s.p.add("galv", new THREE.BoxGeometry(1.1, 0.03, 0.4).rotateX(0.16).translate(x, g + 1.93, z + 0.08));
-  // the drip main leaving the filters, with its probe
-  s.p.add("blue", new THREE.CylinderGeometry(0.06, 0.06, 3, 12).rotateZ(Math.PI / 2).translate(x, g + 0.35, z + 0.9));
-  s.flowProbe(x + 0.6, g + 0.35, z + 0.9, 0.06, "orchard.flow");
+/** Where the garden's drip main runs along the cross alley, and the south orchard's sub-main along its first alley (orchard/Water.tsx). */
+const MAIN_Z = crossAlley.z1 - 0.7, SOUTH_Z = southSections[1].z0 - 0.7;
+/** The garden's soil stations that are SANAW's: beside the main block's and the Golab block's plain ones (orchard/Instruments.tsx). */
+const SOIL_POSTS: [number, number, string][] = [[-138.55, -146.4, "1"], [-166.55, -82.4, "2"]];
+/** The drip valve boxes, by id: the north block's four on the main, the south orchard's four on its sub-main. */
+export const valveIds = valves.map((v, i) => `orchard.v${i < 4 ? "N" : "S"}${v.zone}`);
+
+/**
+ * The garden's SANAW kit, on the orchard station's wired bus. At the well head, on a frame at the
+ * front of the yard: the Field Station and the Sensor Hub of the drip main's Flow and Pressure
+ * Probes (on the filters' outlet header); a Relay Controller on the well pump's starter, a Variable
+ * Drive Controller by the booster, the buffer tank's level on its own hub. Out in the orchard: a
+ * Relay Controller beside each of the eight valve boxes, and two Soil Moisture Probes with their
+ * hubs, all wired back along the mains. The station's cable runs to the tap's pole and up it.
+ */
+function orchardKit(s: DeviceSet, pole: THREE.Vector3) {
+  const g = groundAt((head.x0 + head.x1) / 2, (head.z0 + head.z1) / 2) + 0.07;
+  const fz = -37.0, fx = -107.6, yard = -37.4;
+  const at = (x: number, z: number, h = 0.06) => V(x, groundAt(x, z) + h, z);
+  // the frame at the front of the yard, facing the cross road
+  for (const k of [-0.75, 0.75]) s.p.add("galv", vcyl(fx + k, fz, g, g + 2, 0.03, 8));
+  s.p.add("galv", box3(fx - 0.75, fx + 0.75, g + 1.0, g + 1.9, fz - 0.02, fz));
+  s.p.add("galv", new THREE.BoxGeometry(1.7, 0.03, 0.45).rotateX(0.16).translate(fx, g + 2.02, fz + 0.12));
+  s.mount("station", fx - 0.36, g + 1.45, fz, 0, "orchard.station");
+  s.mount("hub", fx + 0.33, g + 1.55, fz, 0, "orchard.lineHub");
+  const sg = s.glands.get("orchard.station")!;
+  /** From a point in the yard, along the front of the yard to under the station, and up into it. */
+  const home = (x: number) => [V(x, g + 0.02, yard), V(sg.x, g + 0.02, yard), sg.clone()];
+  const wireHome = (id: string, pts: THREE.Vector3[]) => {
+    const all = [...pts, ...home(pts[pts.length - 1].x)];
+    s.wire(id, all, 0.006);
+  };
+  const lh = s.glands.get("orchard.lineHub")!;
+  s.wire("orchard.lineHub", [lh.clone(), V(lh.x, g + 0.02, fz + 0.05), V(lh.x, g + 0.02, yard), V(sg.x, g + 0.02, yard), sg.clone()], 0.006);
+
+  // the drip main's probes, on the top header out of the filters
+  const hy = g - 0.07 + 1.7, hz = -39.8;
+  s.flowProbe(-107.4, hy, hz, 0.06, "orchard.flow");
+  s.pressureProbe(-106.0, hy + 0.06, hz, "orchard.pressure");
+  s.wire("orchard.flow", [V(-107.4, hy + 0.17, hz), V(-107.4, hy + 0.17, hz + 0.3), V(-107.4, g + 0.02, hz + 0.3), V(-107.4, g + 0.02, yard), V(lh.x, g + 0.02, yard), lh.clone()], 0.004);
+  s.wire("orchard.pressure", [V(-106.0, hy + 0.3, hz), V(-106.0, hy + 0.3, hz + 0.3), V(-106.0, g + 0.02, hz + 0.3), V(-106.0, g + 0.02, yard), V(lh.x, g + 0.02, yard), lh.clone()], 0.004);
+
+  // the well pump's relay, on its starter panel's door
+  const wx = head.well.x + 2.05, wz = head.well.z + 0.5;
+  s.mount("relay", wx, g - 0.07 + 1.1, wz, 0, "orchard.pump");
+  const pg = s.glands.get("orchard.pump")!;
+  wireHome("orchard.pump", [pg.clone(), V(pg.x, g + 0.02, pg.z + 0.1), V(pg.x, g + 0.02, yard)]);
+  // the booster's drive, on a post at its plinth
+  const bx = -101.5, bz = -38.9;
+  s.p.add("galv", vcyl(bx, bz - 0.05, g - 0.07, g + 1.5, 0.03, 8));
+  s.mount("drive", bx, g + 1.15, bz, 0, "orchard.booster");
+  const bg = s.glands.get("orchard.booster")!;
+  wireHome("orchard.booster", [bg.clone(), V(bx, g + 0.02, bz + 0.05), V(bx, g + 0.02, yard)]);
+
+  // the buffer tank's level, from a bracket on its roof, its hub low on the tank's side, clear of the ladder
+  const T = head.tank, tg = groundAt(T.x, T.z), top = tg + T.h;
+  s.p.add("galv", tube(V(T.x + T.r - 0.3, top + 0.02, T.z), V(T.x + T.r - 0.3, top + 0.32, T.z), 0.02, 6));
+  s.tankProbe(T.x + T.r - 0.3, top + 0.32, T.z, "orchard.tank");
+  const hx = T.x + 1.4, hz2 = T.z + Math.sqrt(T.r * T.r - 1.4 * 1.4) + 0.03;
+  s.mount("hub", hx, tg + 1.2, hz2, 0.47, "orchard.tankHub");
+  const th = s.glands.get("orchard.tankHub")!;
+  s.wire("orchard.tank", [V(T.x + T.r - 0.3, top + 0.2, T.z), V(T.x + T.r + 0.04, top - 0.1, T.z), V(T.x + T.r + 0.04, tg + 1.5, T.z), V(th.x, th.y + 0.3, th.z), th.clone()], 0.004);
+  wireHome("orchard.tankHub", [th.clone(), V(th.x, g + 0.02, th.z + 0.2), V(th.x, g + 0.02, yard)]);
+
+  // out in the orchard: the trunks along the mains, back to the yard (north: up the riser and across; south: up the east margin)
+  const north = [at(-116.3, MAIN_Z + 0.25), at(-116.3, headland.front), V(-116.3, g + 0.02, yard)];
+  const south = [at(-99.3, SOUTH_Z + 0.25), at(-99.3, -13), V(-99.3, g + 0.02, yard)];
+  s.cable([at(-223, MAIN_Z + 0.25), ...north], 0.008);
+  s.cable([at(-223, SOUTH_Z + 0.25), ...south], 0.008);
+  valves.forEach((v, i) => {
+    const id = valveIds[i], rx = v.x + 0.85;
+    const vg = groundAt(rx, v.z);
+    s.p.add("galv", vcyl(rx, v.z - 0.05, vg, vg + 1.25, 0.03, 8));
+    s.mount("relay", rx, vg + 0.95, v.z, 0, id);
+    const rg = s.glands.get(id)!;
+    const mainZ = (i < 4 ? MAIN_Z : SOUTH_Z) + 0.25;
+    // and its output to the valve's solenoid
+    s.cable([V(rx - 0.11, vg + 0.95, v.z + 0.05), V(v.x + 0.1, vg + 0.85, v.z + 0.05)], 0.004);
+    s.cable([rg.clone(), at(rx, v.z, 0.04), at(rx, mainZ)], 0.005);
+    wireHome(id, [rg.clone(), at(rx, v.z, 0.04), at(rx, mainZ), ...(i < 4 ? north : south)]);
+  });
+  // the soil stations: a Soil Moisture Probe at two depths and its hub on a post, cabled to the main
+  for (const [x, z, n] of SOIL_POSTS) {
+    const sgr = groundAt(x, z);
+    s.p.add("galv", vcyl(x, z - 0.05, sgr, sgr + 1.3, 0.03, 8));
+    s.mount("hub", x, sgr + 1.0, z, 0, `orchard.soilHub${n}`);
+    s.soilProbe(x - 0.5, z + 0.3, groundAt(x - 0.5, z + 0.3), 0.3, `orchard.soil${n}`);
+    s.soilProbe(x - 0.5, z + 0.55, groundAt(x - 0.5, z + 0.55), 0.6);
+    const hg = s.glands.get(`orchard.soilHub${n}`)!;
+    s.wire(`orchard.soil${n}`, [at(x - 0.5, z + 0.3, 0.36), at(x - 0.5, z + 0.3, 0.03), at(x, z + 0.3, 0.03), at(x, z, 0.03), V(x, hg.y - 0.1, z + 0.05), hg.clone()], 0.004);
+    s.cable([at(x - 0.5, z + 0.55, 0.36), at(x - 0.5, z + 0.55, 0.03), at(x, z + 0.3, 0.03)], 0.004);
+    s.cable([hg.clone(), at(x, z, 0.04), at(x, MAIN_Z + 0.25)], 0.005);
+    wireHome(`orchard.soilHub${n}`, [hg.clone(), at(x, z, 0.04), at(x, MAIN_Z + 0.25), ...north]);
+  }
+
+  // the station's own cable: along the front of the yard, out to the tap's pole, up it
+  const lx = pole.x - 0.12;
+  const lead = [sg.clone(), V(sg.x, g + 0.02, yard), V(-98.9, g + 0.02, yard), at(lx, pole.z, -0.05), at(lx, pole.z, 0.3), at(lx, pole.z, 6)];
+  s.cable(lead.slice(0, 3), 0.006);
+  s.p.add("dark", tube(lead[4], at(lx, pole.z, 6.2), 0.02, 6));
+  s.cables.set("orchard.station", lead);
 }
 
 function cctvPole(s: DeviceSet, x: number, z: number, looks: number[]) {
@@ -324,16 +416,8 @@ function places(): Place[] {
     s.onPole("station", yx, 0, "grain.station");
     binPost(s, 146.4, -176.2);
   });
-  const ox = tap(TAP.orchard);
-  place("orchard", { x0: ox.x - 30, x1: ox.x, z0: lot.z0 + 100, z1: lot.z1 }, 90, (s) => {
-    s.onPole("station", ox, 0, "orchard.station");
-    headFrame(s, head.well.x + 3.2, head.z1 - 1.2);
-    // the fertigation tank's level, from a bracket on its roof, and its Sensor Hub low on the tank's side
-    const T = head.tank, g = groundAt(T.x, T.z), top = g + T.h;
-    s.p.add("galv", tube(V(T.x + T.r - 0.3, top + 0.02, T.z), V(T.x + T.r - 0.3, top + 0.32, T.z), 0.02, 6));
-    s.tankProbe(T.x + T.r - 0.3, top + 0.32, T.z, "orchard.tank");
-    s.mount("hub", T.x, g + 1.2, T.z + T.r + 0.02, 0, "orchard.tankHub");
-  });
+  // the garden: its well head, and out in the orchard its valve boxes and soil stations, all on one bus
+  place("orchard", { x0: -232, x1: -94, z0: -152, z1: 70 }, 80, (s) => orchardKit(s, tap(TAP.orchard)));
 
   // each greenhouse: its station, the fan wall's relays, probes in both compartments
   blocks.forEach((b, i) => {

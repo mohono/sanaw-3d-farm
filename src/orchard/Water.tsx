@@ -7,6 +7,7 @@ import { bar, box3, tube, V } from "../kit/geo";
 import { Bars, Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { groundAt } from "../land/terrain";
 import { crossAlley, head, headland, lot, lotAll, runs, southSections, valves } from "./layout";
+import { storyOn } from "../story/now";
 import { EMIT, orch, wr } from "./work";
 import { FAN_LAMP } from "./FrostFan";
 import type { PuffSpec } from "./Puffs";
@@ -225,8 +226,9 @@ export function Water() {
   const wet = useMemo(wetGeometry, []);
   const wetMat = useMemo(wetMaterial, []);
   const lamps = useMemo<Lamp[]>(() => {
-    const out: Lamp[] = valves.map((v) => ({ at: [v.x, g + 0.75, v.z + 0.3], color: "#48ff7a", on: () => orch.zone === v.zone, size: 0.05 }));
-    out.push({ at: [W.x + 2.05, g + 1.3, W.z + 0.52], color: "#48ff7a", on: () => orch.pumpOn, size: 0.04 });
+    // in the tour, a valve or the pump the platform switches shows what the recording says (story/now)
+    const out: Lamp[] = valves.map((v, i) => ({ at: [v.x, g + 0.75, v.z + 0.3], color: "#48ff7a", on: () => storyOn(`orchard.v${i < 4 ? "N" : "S"}${v.zone}`) ?? orch.zone === v.zone, size: 0.05 }));
+    out.push({ at: [W.x + 2.05, g + 1.3, W.z + 0.52], color: "#48ff7a", on: () => storyOn("orchard.pump") ?? orch.pumpOn, size: 0.04 });
     out.push({ at: [SKID.x + 2, g + 1.45, SKID.z + 1.77], color: "#48b6ff", on: () => orch.dosing, size: 0.04 });
     out.push({ at: [FILTER.x - 2, g + 0.85, FILTER.z + 0.9], color: "#ffc53a", on: () => orch.flushing, size: 0.05 });
     out.push({ at: FAN_LAMP(), color: "#ffb02e", on: () => true, size: 0.045 }); // the frost fan, armed and waiting

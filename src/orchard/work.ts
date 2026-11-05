@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { storyOn } from "../story/now";
 import { farmClock } from "../kit/clock";
 import { Path, Schedule } from "../kit/path";
 import { alleyX, BIN, binStack, coldRoom, grading, headland, mixPad } from "./layout";
@@ -361,7 +362,7 @@ export function tickOrchard(delta: number) {
   orch.flushing = c >= 4 * SHIFT && c < 4 * SHIFT + 10;
   for (let i = 0; i < 4; i++) orch.wet[i] += ((zone === i ? 1 : 0.18) - orch.wet[i]) * Math.min(1, dt * (zone === i ? 0.22 : 0.012));
   orch.gate[EMIT.flush] += ((orch.flushing ? 1 : 0) - orch.gate[EMIT.flush]) * Math.min(1, dt * 2);
-  orch.spin[0] += dt * (orch.pumpOn ? 22 : 0);
+  orch.spin[0] += dt * ((storyOn("orchard.pump") ?? orch.pumpOn) ? 22 : 0);
   orch.spin[1] += dt * 14;
   orch.spin[2] += dt * 5;
   orch.belt += dt * 0.32;

@@ -64,6 +64,10 @@ const co2 = (name: Tx, ppm: number) => dev(name, P.co2, { structure: 99, row: (t
 const flow = (name: Tx, m3h: (s: StoryState) => number, total: number) =>
   dev(name, P.flow, { structure: 101, row: (time, s, _, given) => clean(101, [given?.[0] ?? m3h(s) + (m3h(s) ? wander(time, total) * 0.05 : 0), total + time * 0.0004]) });
 const tank = (name: Tx, pct: (s: StoryState) => number) => dev(name, P.tank, { structure: 103, row: (_, s, __, given) => clean(103, [given?.[0] ?? pct(s)]) });
+/** A Soil Moisture Probe at two depths: the soil's tension there, kPa (wetter is lower). */
+const soil = (name: Tx, a: number, b: number) => dev(name, P.soil, { structure: 10, row: (time) => clean(10, [a + wander(time, a) * 0.6, b + wander(time, b) * 0.6]) });
+/** A drip block open anywhere in the garden. */
+const dripOpen = (s: StoryState) => ["N0", "N1", "N2", "N3", "S0", "S1", "S2", "S3"].some((k) => s.on[`orchard.v${k}`]);
 /** A Sensor Hub on its 4–20 mA input, reading a transmitter over its span (the wind's). */
 const input = (name: Tx, mA: () => number) => dev(name, P.hub, { structure: 87, row: () => inputRow(mA()) });
 
@@ -145,12 +149,26 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   // the orchard's well head
   "orchard.station": station({ en: "Orchard station", fa: "ایستگاه باغ" }),
   "orchard.pump": relay({ en: "Orchard well pump", fa: "پمپ چاه باغ" }),
-  "orchard.valve": relay({ en: "Drip valve · North orchard", fa: "شیر قطره‌ای · باغ شمالی" }),
-  "orchard.valve4": relay({ en: "Drip valve · South orchard", fa: "شیر قطره‌ای · باغ جنوبی" }),
+  "orchard.booster": drive({ en: "Garden booster pump", fa: "پمپ تقویت فشار باغ" }, 70),
+  // a relay at each valve box: the north block's four zones on the main, the south orchard's four on its sub-main
+  "orchard.vN0": relay({ en: "Drip valve · net block, back", fa: "شیر قطره‌ای · بلوک توری، عقب" }),
+  "orchard.vN1": relay({ en: "Drip valve · net block, front", fa: "شیر قطره‌ای · بلوک توری، جلو" }),
+  "orchard.vN2": relay({ en: "Drip valve · main block", fa: "شیر قطره‌ای · بلوک اصلی" }),
+  "orchard.vN3": relay({ en: "Drip valve · Golab block", fa: "شیر قطره‌ای · بلوک گلاب" }),
+  "orchard.vS0": relay({ en: "Drip valve · south orchard, zone 1", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۱" }),
+  "orchard.vS1": relay({ en: "Drip valve · south orchard, zone 2", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۲" }),
+  "orchard.vS2": relay({ en: "Drip valve · south orchard, zone 3", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۳" }),
+  "orchard.vS3": relay({ en: "Drip valve · south orchard, zone 4", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۴" }),
+  "orchard.lineHub": hub({ en: "Drip main hub", fa: "هاب خط قطره‌ای" }),
   "orchard.tankHub": hub({ en: "Buffer tank hub", fa: "هاب مخزن" }),
   "orchard.tank": tank({ en: "Buffer tank", fa: "مخزن ذخیرهٔ باغ" }, () => 48.3),
-  // the drip main: 1.4 m³/h while a block is open
-  "orchard.flow": flow({ en: "Drip main flow", fa: "دبی خط قطره‌ای" }, (s) => (s.on["orchard.valve"] ? 1.4 : 0), 512.3),
+  // the drip main: 1.4 m³/h while a block is open, at the pressure the booster holds
+  "orchard.flow": flow({ en: "Drip main flow", fa: "دبی خط قطره‌ای" }, (s) => (dripOpen(s) ? 1.4 : 0), 512.3),
+  "orchard.pressure": dev({ en: "Drip main pressure", fa: "فشار خط قطره‌ای" }, P.pressure, { structure: 94, row: (time, s) => clean(94, [s.on["orchard.pump"] ? 2.1 + wander(time, 3) * 0.04 : 0.35]) }),
+  "orchard.soilHub1": hub({ en: "Soil station · main block", fa: "ایستگاه خاک · بلوک اصلی" }),
+  "orchard.soilHub2": hub({ en: "Soil station · Golab block", fa: "ایستگاه خاک · بلوک گلاب" }),
+  "orchard.soil1": soil({ en: "Soil moisture · main block", fa: "رطوبت خاک · بلوک اصلی" }, 18, 27),
+  "orchard.soil2": soil({ en: "Soil moisture · Golab block", fa: "رطوبت خاک · بلوک گلاب" }, 22, 31),
 
   // the grain store
   "grain.station": station({ en: "Grain store station", fa: "ایستگاه انبار غله" }),

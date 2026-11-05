@@ -273,7 +273,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
   orAuto: moment("orAuto", {
     recording: "orchard",
     kind: "automate",
-    alias: { pump: "orchard.pump", valve: "orchard.valve" },
+    alias: { pump: "orchard.pump", valve: "orchard.vN2" },
     place: PLACE.garden,
     title: { en: "Automate", fa: "خودکارسازی" },
     desc: { en: "Build irrigation logic as a rule chain: a timer, an evapotranspiration scheduler and a condition decide when a valve opens and for how long.", fa: "منطق آبیاری را به‌صورت زنجیرهٔ قواعد بسازید: یک تایمر، زمان‌بند آبیاری بر پایهٔ تبخیر و تعرق و یک شرط تعیین می‌کنند شیر کی و چه مدت باز شود." },
@@ -282,9 +282,9 @@ export const MOMENTS: Record<MomentId, Moment> = {
       { en: "The valve opens for exactly the computed time.", fa: "شیر دقیقاً به اندازهٔ زمان محاسبه‌شده باز می‌ماند." },
       { en: "The result is recorded for reports and the next run.", fa: "نتیجه برای گزارش‌ها و اجرای بعدی ثبت می‌شود." },
     ],
-    tags: ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow", "orchard.tank", "orchard.station", "cloud"],
+    tags: ["orchard.pump", "orchard.vN2", "orchard.station", "orchard.flow", "cloud"],
     cloud: [-130, 34, -10],
-    drives: ["orchard.pump", "orchard.valve"],
+    drives: ["orchard.pump", "orchard.vN2"],
   }),
   orMonitor: moment("orMonitor", {
     recording: "weather",
@@ -293,7 +293,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     alias: { climate: null, tank: "orchard.tank", flow: "orchard.flow" },
     place: PLACE.garden,
     ...COPY.monitor,
-    tags: ["orchard.flow", "orchard.tank", "orchard.pump", "orchard.valve", "orchard.station", "cloud"],
+    tags: ["orchard.flow", "orchard.pressure", "orchard.tank", "orchard.lineHub", "cloud"],
     cloud: [-125, 28, -8],
   }),
   orOffline: moment("orOffline", {

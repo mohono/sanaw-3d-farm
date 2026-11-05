@@ -102,13 +102,16 @@ export const chapters: Chapter[] = [
       fly([-150, 30, -40], [-182, 2, -120]),
       fly([-182, 11, -44], [-182, 2, -120]),
       { d: 9, caption: "orBefore", rest: true, p: [-182, 8, -56], l: [-182, 2.2, -130] },
-      // to the well head across the cross road
-      fly([-123, 6, -24], [-105, 1.6, -41]),
-      { d: 5, moment: "orAuto", p: [-122.5, 6, -24.5], l: [-105, 1.6, -41] },
-      { d: L("orAuto") - 5, moment: "orAuto", p: [-121, 5.6, -25.5], l: [-105, 1.6, -41] },
-      // in close: the drip main's flow and the fertigation tank
-      { d: 4, moment: "orMonitor", p: [-113, 4.2, -30], l: [-103, 1.4, -45] },
-      { d: L("orMonitor") - 4, moment: "orMonitor", p: [-114.5, 4.4, -29], l: [-103, 1.4, -45] },
+      // to the well head across the cross road: the station's frame, the pump's starter, the booster
+      fly([-116.5, 4.2, -30.0], [-103.2, 1.4, -40.0], { rest: true }),
+      { d: 5, moment: "orAuto", p: [-116.1, 4.1, -30.3], l: [-103.2, 1.4, -40.0] },
+      { d: 5, moment: "orAuto", p: [-115.6, 4.0, -30.7], l: [-103.2, 1.4, -40.0] },
+      // then out along the buried main to the main block's valve box, as the chain opens it
+      { d: 7, moment: "orAuto", p: [-131, 7.5, -93], l: [-140, 0.8, -105.2] },
+      { d: L("orAuto") - 17, moment: "orAuto", p: [-132, 7.2, -94], l: [-140, 0.8, -105.2] },
+      // back at the head: the drip main's flow and pressure on the filters' header, the buffer tank
+      { d: 5, moment: "orMonitor", p: [-113.6, 3.4, -31.6], l: [-102.4, 1.8, -40.2] },
+      { d: L("orMonitor") - 5, moment: "orMonitor", p: [-114.2, 3.5, -31.3], l: [-102.4, 1.8, -40.2] },
       // up and back: the garden and the office both in view as the internet drops
       { d: 7, moment: "orOffline", p: [-170, 80, -120], l: [20, 0, 90] },
       { d: L("orOffline") - 7, moment: "orOffline", p: [-160, 76, -112], l: [25, 0, 95] },

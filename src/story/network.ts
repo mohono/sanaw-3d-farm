@@ -4,7 +4,7 @@ import type { Pt } from "../kit/geo";
 import { polePlaces } from "../land/PowerLine";
 import { groundAt } from "../land/terrain";
 import { ghParents } from "../smart/ghFans";
-import { deviceAnchors, deviceCables } from "../smart/Network";
+import { deviceAnchors, deviceCables, valveIds } from "../smart/Network";
 import type { DeviceId } from "./cues";
 import { SECTIONS } from "./lands";
 
@@ -38,7 +38,8 @@ export const PARENT: Record<DeviceId, DeviceId> = {
   // the greenhouses: a station per compartment, a relay per fan (smart/ghFans)
   ...ghParents("ghA"),
   ...ghParents("ghB"),
-  ...under("orchard.station", ["orchard.pump", "orchard.valve", "orchard.valve4", "orchard.flow", "orchard.tankHub"]),
+  // the garden: the well pump, the booster, a relay at each valve box, the drip main's hub, the tank's, two soil stations
+  ...under("orchard.station", ["orchard.pump", "orchard.booster", ...valveIds, "orchard.lineHub", "orchard.tankHub", "orchard.soilHub1", "orchard.soilHub2"]),
   ...under("grain.station", ["grain.hub", "grain.fan"]),
   "weather.station": "gateway",
   ...under("weather.station", ["weather.hub", "weather.windHub", "weather.dirHub", "weather.solar"]),
@@ -49,6 +50,10 @@ export const PARENT: Record<DeviceId, DeviceId> = {
   "maize.climate": "maize.hub",
   "grain.climate": "grain.hub",
   "orchard.tank": "orchard.tankHub",
+  "orchard.flow": "orchard.lineHub",
+  "orchard.pressure": "orchard.lineHub",
+  "orchard.soil1": "orchard.soilHub1",
+  "orchard.soil2": "orchard.soilHub2",
   "weather.climate": "weather.hub",
   "weather.light": "weather.hub",
   "weather.wind": "weather.windHub",
