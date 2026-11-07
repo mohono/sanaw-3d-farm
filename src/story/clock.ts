@@ -29,7 +29,8 @@ let last = NaN;
 /** The tour's next time from `time`, while playing. */
 export function follow(time: number, delta: number): number {
   const m = momentAt(time), v = media.video;
-  if (!m || !v || v.dataset.moment !== m.id) {
+  // no video (a moment not recorded yet, playing its script): the frame clock, as between moments
+  if (!m || !v || v.dataset.moment !== m.id || !v.getAttribute("src")) {
     active = null;
     return (last = Math.min(time + Math.min(delta, 0.1), DURATION));
   }

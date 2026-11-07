@@ -86,9 +86,11 @@ export const chapters: Chapter[] = [
       { d: 12, moment: "ghMonitor", p: [-45.0, 3.2, -79.1], l: [-40.1, 3.9, -82.8] },
       // then along the aisle with their cable, down the wall to the station's panel
       { d: L("ghMonitor") - 12, moment: "ghMonitor", p: [-15, 3.1, -81.3], l: [-6.8, 1.8, -78.3] },
-      // along the fan wall: the station's panel, and every fan with its own Relay Controller on the post beside it
-      { d: 4, moment: "ghAuto", p: [-0.6, 2.7, -81.5], l: [-16, 1.5, -78.3] },
-      { d: L("ghAuto") - 4, moment: "ghAuto", p: [-1.4, 2.65, -81.55], l: [-17, 1.5, -78.3] },
+      // the cooling chain: the station's panel with the vents' drive and the pad pump's relay, then back and up to see the roof vents shut and the fans start
+      { d: 4, moment: "ghCool", p: [-0.6, 2.7, -81.5], l: [-6.5, 2.1, -78.3] },
+      { d: 9, moment: "ghCool", p: [-1.4, 2.65, -81.55], l: [-6.8, 2.0, -78.3] },
+      { d: 9, moment: "ghCool", p: [-4, 7.5, -88], l: [-30, 7, -110] },
+      { d: L("ghCool") - 22, moment: "ghCool", p: [-1.4, 2.65, -81.55], l: [-17, 1.5, -78.3] },
       // up through the roof and back over the yard: the west compartment, whose probe goes quiet, and the grower below
       { d: 6, moment: "ghAlert", p: [22, 38, -22], l: [-28, 0, -95], fov: 46 },
       { d: L("ghAlert") - 6, moment: "ghAlert", p: [25, 40, -18], l: [-28, 0, -95] },

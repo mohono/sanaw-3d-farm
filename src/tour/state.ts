@@ -1,5 +1,13 @@
 import { follow } from "../story/clock";
-import { chapters, chapterStart, DURATION } from "./chapters";
+import { chapters, chapterStart, DURATION, momentSpans } from "./chapters";
+
+/** ?at= starts the tour at a time, or a little before a platform moment (its id), for showing one stop. */
+function startAt() {
+  const at = typeof location !== "undefined" ? new URLSearchParams(location.search).get("at") : null;
+  if (!at) return 0;
+  const span = momentSpans.find((m) => m.id === at);
+  return Math.max(0, span ? span.t0 - 3 : Number(at) || 0);
+}
 
 // Where the tour is. The rig advances it; the rail reads and jumps it.
 
@@ -46,10 +54,10 @@ export const tour = {
       emit();
     }, FADE_MS);
   },
-  /** The farm is ready: start from the beginning. */
+  /** The farm is ready: start from the beginning (or where ?at= says). */
   start() {
     this.ready = true;
-    this.time = 0;
+    this.time = startAt();
     emit();
   },
   /** The frame's clock tick: plays through to the end, then starts again through the fade. Inside a platform moment the recording sets the time. */

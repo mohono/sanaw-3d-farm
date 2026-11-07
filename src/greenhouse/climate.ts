@@ -7,7 +7,7 @@
 // does both. Everything else (irrigation shifts, the well, the boiler) runs on its own clock.
 // The machines read these numbers as shader uniforms, so nothing is rebuilt per frame.
 
-import { storyOn } from "../story/now";
+import { storyLevel, storyOn } from "../story/now";
 
 export const PERIOD = 180;
 /** Irrigation: one valve zone after another, then a rest. */
@@ -65,17 +65,21 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
     // the tour's platform story may drive the west compartment's fan stages (Greenhouse A's recording);
     // then the compartment stays in its cooling mode, as it must for its fans to run
     const story = c === 0 ? [1, 2, 3].map((k) => storyOn(`ghA.fan${k}`)) : [];
-    const driven = story.some((x) => x !== undefined);
-    const cooling = driven || (block + c) % 2 === 0;
+    // and the compartment's own modules, when a rule chain drives them: the roof vents' drive (a level), the pad pump, the screen's drive
+    const sfx = c ? "2" : "", ventSet = storyLevel(`ghA.vents${sfx}`), padSet = storyOn(`ghA.pad${sfx}`), screenSet = storyLevel(`ghA.screen${sfx}`);
+    const driven = story.some((x) => x !== undefined) || ventSet !== undefined || padSet !== undefined;
+    const cooling = driven ? (ventSet ?? 1) < 0.05 || !!padSet || story.some(Boolean) : (block + c) % 2 === 0;
     gh.mode[c] = cooling ? 0 : 1;
-    // vents first: shut before the fans start, open only after they have stopped
-    gh.vent[c] = approach(gh.vent[c], cooling ? 0 : tau > 10 ? 0.86 + 0.14 * Math.sin(tau * 0.09) : gh.vent[c], dt * 0.05);
+    // vents first: shut before the fans start, open only after they have stopped (a drive moves the rack at its own pace)
+    const ventTo = ventSet ?? (cooling ? 0 : tau > 10 ? 0.86 + 0.14 * Math.sin(tau * 0.09) : gh.vent[c]);
+    gh.vent[c] = approach(gh.vent[c], ventTo, dt * (ventSet !== undefined ? 0.12 : 0.05));
     gh.ventAngle[c] = gh.vent[c] * 0.62;
     gh.ventLift[c] = gh.vent[c] * 1.45;
-    gh.padWet[c] = approach(gh.padWet[c], cooling && tau > 4 ? 1 : 0, dt * (cooling ? 0.05 : 0.018));
+    const wet = padSet ?? (cooling && tau > 4);
+    gh.padWet[c] = approach(gh.padWet[c], wet ? 1 : 0, dt * (wet ? 0.05 : 0.018));
     gh.haf[c] = approach(gh.haf[c], cooling ? 0.25 : 1, dt * 0.4);
     gh.hafAngle[c] = (gh.hafAngle[c] + gh.haf[c] * dt * 15) % 6283.185;
-    gh.screen[c] = approach(gh.screen[c], cooling ? 0.62 : 0, dt / 45);
+    gh.screen[c] = approach(gh.screen[c], screenSet ?? (cooling ? 0.62 : 0), dt / (screenSet !== undefined ? 20 : 45));
     for (let k = 0; k < 3; k++) {
       const g = c * 3 + k;
       const on = driven ? !!story[k] : cooling && tau > 18 + k * 10;

@@ -46,12 +46,28 @@ export const STRUCTURES: Record<number, Structure> = {
     name: { en: "Actuator Single Fixed V2", fa: "رلهٔ تک" },
     fields: [...INPUTS, f("Relay", "رله", undefined, 0, 0, 1), f("Remaining Time", "زمان باقی‌مانده", "s", 0, 0, 65534), f("Relay State 2", "وضعیت رلهٔ ۲", undefined, 0, 0, 1)],
   },
+  // the same relay board in its two-channel modes: forward/reverse for a motor (89), a short pulse either way for a latching valve (90); Relay reads 0 stop, 1 one way, 2 the other
+  89: {
+    id: 89,
+    name: { en: "Actuator Double Fixed V2", fa: "رلهٔ دوطرفه" },
+    fields: [...INPUTS, f("Relay", "رله", undefined, 0, 0, 2), f("Remaining Time", "زمان باقی‌مانده", "s", 0, 0, 65534), f("Relay State 2", "وضعیت رلهٔ ۲", undefined, 0, 0, 2), f("Last State", "آخرین وضعیت", undefined, 0, 0, 2)],
+  },
+  90: {
+    id: 90,
+    name: { en: "Actuator Double Chirp V2", fa: "رلهٔ پالسی شیر" },
+    fields: [...INPUTS, f("Relay", "رله", undefined, 0, 0, 2), f("Remaining Time", "زمان باقی‌مانده", "s", 0, 0, 65534), f("Relay State 2", "وضعیت رلهٔ ۲", undefined, 0, 0, 2), f("Last State", "آخرین وضعیت", undefined, 0, 1, 2)],
+  },
   91: {
     id: 91,
     name: { en: "Actuator Drive Power", fa: "درایو" },
     fields: [...INPUTS, f("Percent", "درصد", "%", 0, 0, 100), f("Remaining Time", "زمان باقی‌مانده", "s", 0, 0, 65534), f("Percent Second", "درصد دوم", "%", 0, 0, 100)],
   },
   94: { id: 94, name: { en: "Single Pressure V2", fa: "فشار" }, fields: [f("Pressure", "فشار", "bar", 2, 0, 10)] },
+  95: {
+    id: 95,
+    name: { en: "Double Pressure V2", fa: "فشار دوگانه" },
+    fields: [f("Pressure 1", "فشار ۱", "bar", 2, 0, 10), f("Pressure 2", "فشار ۲", "bar", 2, 0, 10), f("Pressure Difference", "اختلاف فشار", "bar", 2, 0, 10)],
+  },
   96: {
     id: 96,
     name: { en: "DHT22 V2", fa: "اقلیم" },
@@ -68,8 +84,14 @@ export const STRUCTURES: Record<number, Structure> = {
   98: { id: 98, name: { en: "Lux sensor", fa: "نور" }, fields: [f("Light", "شدت نور", "klx", 1, 0, 120)] },
   99: { id: 99, name: { en: "Carbon Dioxide Sensor", fa: "دی‌اکسید کربن" }, fields: [f("Carbon Dioxide", "دی‌اکسید کربن", "ppm", 0, 0, 2000)] },
   101: { id: 101, name: { en: "Flowmeter", fa: "دبی" }, fields: [f("Instantaneous Flow", "دبی لحظه‌ای", "m³/h", 1, 0, 1000), f("Last Volume", "حجم تجمعی", "m³", 0, 0, 1000000)] },
+  102: { id: 102, name: { en: "Level measurement (m)", fa: "سطح (متر)" }, fields: [f("Distance", "فاصله تا سطح", "m", 2, 0, 6)] },
   103: { id: 103, name: { en: "Level measurement (%)", fa: "سطح مخزن" }, fields: [f("Percentage", "درصد پر بودن", "%", 0, 0, 100)] },
   9: { id: 9, name: { en: "Soil Tensiometer Single V2", fa: "رطوبت خاک" }, fields: [f("Depth Tension", "کشش رطوبتی خاک", "kPa", 0, 0, 200)] },
+  11: {
+    id: 11,
+    name: { en: "Soil Tensiometer Triple V2", fa: "رطوبت خاک سه‌عمقی" },
+    fields: [f("Depth Tension 1", "کشش رطوبتی · عمق ۱", "kPa", 0, 0, 200), f("Depth Tension 2", "کشش رطوبتی · عمق ۲", "kPa", 0, 0, 200), f("Depth Tension 3", "کشش رطوبتی · عمق ۳", "kPa", 0, 0, 200)],
+  },
   10: { id: 10, name: { en: "Soil Tensiometer Double V2", fa: "رطوبت خاک" }, fields: [f("Depth Tension 1", "کشش رطوبتی · عمق ۱", "kPa", 0, 0, 200), f("Depth Tension 2", "کشش رطوبتی · عمق ۲", "kPa", 0, 0, 200)] },
 };
 
@@ -107,8 +129,12 @@ export function climateRow(T: number, RH: number) {
 
 /** A Relay Controller's packet: its inputs (a steady 24 V supply), its relay, and the time left on its timer. */
 export const relayRow = (on: boolean, remaining = 0) => clean(88, [24.1, 0, 0, 0, 0, 0, on ? 1 : 0, remaining, 0]);
+/** A two-channel relay's packet (89, 90): its relay (0 stopped, 1 one way, 2 the other), time left, its last state; the limit switches say when a motor is at an end. */
+export const relay2Row = (id: 89 | 90, state: 0 | 1 | 2, remaining = 0, last: 0 | 1 | 2 = 1, limits: [0 | 1, 0 | 1] = [0, 0]) => clean(id, [24.1, 0, limits[0], limits[1], 0, 0, state, remaining, 0, last]);
+/** A Sensor Hub with no probe, reading contacts on its digital inputs (a door: 1 open). */
+export const contactRow = (a: boolean, b = false) => clean(87, [24.0, 0, 0, 0, a ? 1 : 0, b ? 1 : 0]);
 /** A Variable Drive Controller's packet: its inputs and the level it runs at. */
-export const driveRow = (pct: number) => clean(91, [24.1, 0, 0, 0, 0, 0, pct, 0, 0]);
+export const driveRow = (pct: number, limits: [0 | 1, 0 | 1] = [0, 0]) => clean(91, [24.1, 0, limits[0], limits[1], 0, 0, pct, 0, 0]);
 /** A Sensor Hub's packet in input mode: its supply and its 4–20 mA input, as read. */
 export const inputRow = (mA: number) => clean(87, [24.0, mA, 0, 0, 0, 0]);
 /** A Solar Power Unit's packet on a July evening: the panel's yield falling, the bank near full. */

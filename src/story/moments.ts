@@ -16,7 +16,7 @@ import { PARENT } from "./network";
 export type MomentId =
   | "switchon"
   | "ghMonitor"
-  | "ghAuto"
+  | "ghCool"
   | "ghAlert"
   | "orAuto"
   | "orMonitor"
@@ -26,14 +26,15 @@ export type MomentId =
   | "water"
   | "finale";
 
-/** The recordings made so far (the first tour's stops). */
-type RecordingName = "arrival" | "weather" | "grain" | "greenhouse" | "orchard" | "pivot" | "water" | "office" | "office-map";
+/** A recording's name: its file under rec/<locale>/<theme>/ (tools/platform-capture scenes/farm.mjs names them). */
+type RecordingName = string;
 
 const files = import.meta.glob<Recording>("./rec/*/*/*.json", { eager: true, import: "default" });
 
-/** The recording to play: the visitor's language and theme if it was made, else the nearest that was. */
+/** The recording to play: the visitor's language and theme if it was made, else the nearest that was (Persian and light first: the recordings since round 4 are made only so). */
 function pick(name: RecordingName) {
-  for (const [l, th] of [[LANG, THEME], [LANG, "dark"], ["en", THEME], ["en", "dark"]]) {
+  const other = THEME === "light" ? "dark" : "light";
+  for (const [l, th] of [[LANG, THEME], [LANG, other], ["fa", "light"], ["fa", "dark"], ["en", THEME], ["en", other]]) {
     const rec = files[`./rec/${l}/${th}/${name}.json`];
     if (rec) return { rec, dir: `/platform/rec/${l}/${th}/${name}` };
   }
@@ -67,8 +68,10 @@ export type Moment = {
 };
 
 type Spec = Omit<Moment, "id" | "rec" | "video" | "poster" | "place" | "title" | "desc" | "fields"> & {
-  /** the recording this moment plays */
-  recording: RecordingName;
+  /** the recording this moment plays; until it is made, `script` stands in for it */
+  recording?: RecordingName;
+  /** what the farm does while no recording exists yet: hand-written cues on the frame clock (story/scripts.ts) */
+  script?: Recording;
   place: Tx;
   title: Tx;
   desc: Tx;
@@ -145,13 +148,14 @@ function completed(rec: Recording, kind: MomentKind): Recording {
   return { ...rec, cues: cues.sort((a, b) => a.t - b.t) };
 }
 
-function moment(id: MomentId, { recording, alias, place, title, desc, fields, ...spec }: Spec): Moment {
-  const found = pick(recording);
-  // a moment never recorded keeps a short silent hold, rather than stopping the whole page
-  if (!found) console.error(`no recording ${recording} for the ${id} moment`);
+function moment(id: MomentId, { recording, script, alias, place, title, desc, fields, ...spec }: Spec): Moment {
+  // its own recording (named after the moment) once it is made; until then the stand-in recording it names, or its script, or a short silent hold
+  const found = pick(id) ?? (recording ? pick(recording) : null);
+  if (!found && !script) console.error(`no recording for the ${id} moment`);
+  const base = found ? aliased(found.rec, alias) : script ?? { duration: 4, cues: [] };
   return {
     id,
-    rec: found ? completed(grouped(tiers(aliased(found.rec, alias))), spec.kind) : { duration: 4, cues: [] },
+    rec: completed(grouped(tiers(base)), spec.kind),
     video: found ? `${found.dir}.mp4` : "",
     poster: found ? `${found.dir}.webp` : "",
     place: t(place),
@@ -238,24 +242,24 @@ export const MOMENTS: Record<MomentId, Moment> = {
     alias: { climate: "ghA.climate", tank: null, flow: null },
     place: PLACE.gh,
     ...COPY.monitor,
-    tags: ["ghA.climate", "ghA.light", "ghA.co2", "ghA.hub", "cloud"],
+    tags: ["ghA.climate", "ghA.light", "ghA.co2", "ghA.climateHub", "cloud"],
     cloud: [-30, 30, -100],
   }),
-  ghAuto: moment("ghAuto", {
-    recording: "greenhouse",
+  // the cooling chain, run on the on-site server and recorded in the platform's editor: the air passes
+  // 28 °C, the roof vents' drive closes them, the pad pump wets the pads, the fans start stage by stage
+  ghCool: moment("ghCool", {
     kind: "automate",
     place: PLACE.gh,
-    title: { en: "Automate", fa: "خودکارسازی" },
-    desc: { en: "Build climate logic as a rule chain: as the air warms, a condition on the climate probe switches the exhaust fans on stage by stage.", fa: "منطق اقلیم را به‌صورت زنجیرهٔ قواعد بسازید: با گرم‌شدن هوا، یک شرط روی پروب اقلیم فن‌های تخلیه را مرحله به مرحله روشن می‌کند." },
+    title: { en: "Automate · rule chain", fa: "خودکارسازی · زنجیرهٔ قواعد" },
+    desc: { en: "A rule chain cools the house: as the air passes 28 °C it shuts the roof vents through their drive, wets the pads, then starts the exhaust fans stage by stage, checking the air again before each.", fa: "یک زنجیرهٔ قواعد گلخانه را خنک می‌کند: وقتی هوا از ۲۸ درجه بگذرد، دریچه‌های سقفی را با درایوشان می‌بندد، پدها را خیس می‌کند و سپس فن‌های تخلیه را مرحله به مرحله روشن می‌کند و پیش از هر مرحله دوباره دما را می‌سنجد." },
     fields: [
-      COPY.offlineChains,
-      { en: "Each fan stage starts when the air passes its setpoint.", fa: "هر مرحلهٔ فن وقتی هوا از نقطهٔ تنظیمش بگذرد روشن می‌شود." },
-      { en: "The readings show the air turning as the fans pull it through.", fa: "خوانش‌ها نشان می‌دهند هوا با کار فن‌ها برمی‌گردد." },
+      { en: "The chain runs on the on-site server, so it keeps working without internet.", fa: "زنجیره روی سرور محلی اجرا می‌شود و بدون اینترنت هم کار می‌کند." },
+      { en: "The vents' drive answers with its level: 0 %, shut.", fa: "درایو دریچه‌ها با درصد خود پاسخ می‌دهد: ۰٪، بسته." },
+      { en: "Each fan has its own relay; a stage starts them one after another.", fa: "هر فن رلهٔ خودش را دارد؛ هر مرحله آن‌ها را پشت سر هم روشن می‌کند." },
     ],
-    // the west compartment's first stage: the relays of the three fans nearest the station
-    tags: [fanId("ghA", 22), fanId("ghA", 19), "ghA.station", "cloud"],
+    tags: ["ghA.climate", "ghA.vents", "ghA.pad", fanId("ghA", 22), "server"],
     cloud: [10, 30, -40],
-    drives: ["ghA.fan1", "ghA.fan2", "ghA.fan3"],
+    drives: ["ghA.vents", "ghA.pad", "ghA.fan1", "ghA.fan2"],
   }),
   ghAlert: moment("ghAlert", {
     recording: "grain",
@@ -264,7 +268,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     alias: { "grain.climate": "ghA.climate" },
     place: PLACE.gh,
     ...COPY.alert,
-    tags: ["ghA.climate", "ghA.hub", "ghA.station", "cloud", "phone"],
+    tags: ["ghA.climate", "ghA.climateHub", "ghA.station", "cloud", "phone"],
     cloud: [-20, 45, -130],
     phone: [-12, 2.2, -60],
   }),
@@ -293,7 +297,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     alias: { climate: null, tank: "orchard.tank", flow: "orchard.flow" },
     place: PLACE.garden,
     ...COPY.monitor,
-    tags: ["orchard.flow", "orchard.pressure", "orchard.tank", "orchard.lineHub", "cloud"],
+    tags: ["orchard.flow", "orchard.pressure", "orchard.tank", "orchard.flowHub", "cloud"],
     cloud: [-125, 28, -8],
   }),
   orOffline: moment("orOffline", {

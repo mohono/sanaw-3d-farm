@@ -36,6 +36,13 @@ export function storyOn(id: DeviceId): boolean | undefined {
   return !!story.state.on[id];
 }
 
+/** The level the recording last set a drive to, 0–1, while the tour is at its stop and drives it; undefined otherwise. */
+export function storyLevel(id: DeviceId): number | undefined {
+  if (!story.here || !story.moment?.drives?.includes(id) || !story.state) return undefined;
+  const p = story.state.pct[id];
+  return p === undefined ? undefined : p / 100;
+}
+
 /** Seconds since the recording last switched a device on, while it is driven and on. */
 export function storyOnFor(id: DeviceId): number | undefined {
   if (storyOn(id) !== true) return undefined;

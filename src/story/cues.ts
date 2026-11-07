@@ -3,7 +3,7 @@
 // is the main site's `farmAt` and `badgeFor` (src/components/site/network/story.ts), so one recording
 // tells the same story on its 2D diagram and on this farm.
 
-import { LANG } from "./lang";
+import { LANG, local } from "./lang";
 
 /** A device on the farm, by zone: "water.pump", "ghA.fan1" and so on; plus "gateway" and "cloud". */
 export type DeviceId = string;
@@ -11,13 +11,15 @@ export type DeviceId = string;
 export type Cue = { t: number } & (
   | { name: "data"; from: DeviceId; to?: DeviceId; /** the reading it carries, as the platform shows it (virtual farm scenes) */ v?: string }
   | { name: "cmd"; to: DeviceId; from?: DeviceId }
-  | { name: "state"; device: DeviceId; on?: boolean; timer?: number; registered?: boolean }
+  | { name: "state"; device: DeviceId; on?: boolean; timer?: number; registered?: boolean; /** a Variable Drive Controller's level, 0–100 */ pct?: number }
   | { name: "found"; device: DeviceId }
   | { name: "pending"; device: DeviceId }
   | { name: "alarm" | "restore"; device: DeviceId }
   | { name: "link"; down: boolean }
   | { name: "sms" }
   | { name: "run"; at: DeviceId }
+  /** a node of a rule chain ran, in the platform's editor: its node id, the device it names, the value it gave */
+  | { name: "node"; node: string; device?: DeviceId; value?: string; ok?: boolean }
   | { name: "sync" | "synced" }
 );
 
@@ -49,11 +51,15 @@ export type StoryState = {
   searchingAgo?: number;
   /** each device's last reading that a cue carried */
   value: Record<DeviceId, string>;
+  /** each drive's level, %, as a command last set it */
+  pct: Record<DeviceId, number>;
+  /** each rule-chain node that has run: seconds since, its value, and whether a condition came out true */
+  nodes: Record<string, { ago: number; value?: string; ok?: boolean; device?: DeviceId }>;
 };
 
 /** The farm's state at video time t. A pure function of the cues, so seeking and pausing just work. */
 export function stateAt(cues: Cue[], t: number): StoryState {
-  const s: StoryState = { pending: new Set(), foundAgo: {}, registeredAgo: {}, on: {}, onAgo: {}, timer: {}, alarm: new Set(), restoredAgo: {}, linkDown: false, sync: "none", value: {} };
+  const s: StoryState = { pending: new Set(), foundAgo: {}, registeredAgo: {}, on: {}, onAgo: {}, timer: {}, alarm: new Set(), restoredAgo: {}, linkDown: false, sync: "none", value: {}, pct: {}, nodes: {} };
   for (const c of cues) if (c.name === "pending") s.pending.add(c.device);
   for (const c of cues) {
     const ago = t - c.t;
@@ -72,6 +78,10 @@ export function stateAt(cues: Cue[], t: number): StoryState {
           s.on[c.device] = c.on;
         }
         if (c.timer) s.timer[c.device] = Math.max(0, c.timer - ago);
+        if (c.pct !== undefined) s.pct[c.device] = c.pct;
+        break;
+      case "node":
+        s.nodes[c.node] = { ago, value: c.value, ok: c.ok, device: c.device };
         break;
       case "alarm":
         s.alarm.add(c.device);
@@ -172,6 +182,8 @@ export function badgeFor(d: DeviceId, s: StoryState, kind: MomentKind, isSwitch:
     if (s.linkDown) return { text: L.onSite, tone: "info" };
   }
   if (d === "modem" && s.linkDown) return { text: L.offline, tone: "bad" };
+  const pct = s.pct[d];
+  if (pct !== undefined) return { text: local(`${Math.round(pct)} %`), tone: pct > 0 ? "ok" : "idle" };
   const timer = s.timer[d];
   if (timer) return { text: L.offIn.replace("{time}", mmss(timer)), tone: "pending" };
   if (s.on[d]) return { text: L.on, tone: "ok" };

@@ -45,9 +45,10 @@ export function rowOf(m: Moment, id: DeviceId, at: number, given?: number[]) {
 export function chipOf(id: DeviceId, row: number[] | undefined) {
   const st = STORY_DEVICES[id]?.structure, S = st !== undefined ? STRUCTURES[st] : undefined;
   if (!S || !row) return undefined;
-  const k = st === 96 ? 2 : st === 88 ? 0 : 1;
-  const shown = (k ? row.slice(0, k) : [row[6]]).map((v, i) => formatField(S.fields[k ? i : 6], v));
-  const rest = S.fields.length - Math.max(k, 1);
+  // the field that says what it does: the air's two, a relay's or a drive's output, a contact's first input; else the first
+  const at = st === 96 ? [0, 1] : st !== undefined && [88, 89, 90, 91].includes(st) ? [6] : st === 87 && id.includes("door") ? [4] : [0];
+  const shown = at.map((i) => formatField(S.fields[i], row[i]));
+  const rest = S.fields.length - at.length;
   return rest > 0 ? `${shown.join(" · ")} · +${local(String(rest))}` : shown.join(" · ");
 }
 

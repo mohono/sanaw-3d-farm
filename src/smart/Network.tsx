@@ -39,7 +39,7 @@ const tap = (i: number) => {
 };
 const TAP = { hub: 2, greenhouse: [3, 4], orchard: 5 };
 
-/** A station's rack beside a field: two posts, its box, the Solar Power Unit that keeps it running off grid, a Sensor Hub and a Climate Probe, and the panel on top, turned to the sun. */
+/** A station's rack beside a field: two posts, its box, the Solar Power Unit that keeps it running off grid, two Sensor Hubs (each takes one probe: the air's, the soil's) and the Climate Probe, and the panel on top, turned to the sun. */
 function stationRack(s: DeviceSet, [x, z]: Pt, kind: Kind, zone: string) {
   const g = groundAt(x, z), hw = 0.55;
   for (const k of [-hw, hw]) {
@@ -49,21 +49,22 @@ function stationRack(s: DeviceSet, [x, z]: Pt, kind: Kind, zone: string) {
   for (const y of [0.42, 1.42]) s.p.add("galv", tube(V(x - hw, g + y, z), V(x + hw, g + y, z), 0.02, 6));
   s.mount(kind, x - 0.26, g + 1.0, z + 0.03, 0, `${zone}.station`);
   s.mount("solar", x + 0.27, g + 1.05, z + 0.03, 0, `${zone}.solar`);
-  s.mount("hub", x + 0.27, g + 0.55, z + 0.03, 0, `${zone}.hub`);
+  s.mount("hub", x + 0.15, g + 0.55, z + 0.03, 0, `${zone}.climateHub`);
+  s.mount("hub", x + 0.4, g + 0.55, z + 0.03, 0, `${zone}.soilHub`);
   s.p.add("blue", new THREE.BoxGeometry(1.3, 0.03, 0.85).rotateX(-0.55).translate(x, g + 2.5, z - 0.03));
   s.p.add("galvDark", new THREE.BoxGeometry(1.34, 0.02, 0.89).rotateX(-0.55).translate(x, g + 2.48, z - 0.03));
   // the Climate Probe, out on an arm in the open air, its cable back to the hub
   s.p.add("galv", tube(V(x + hw, g + 1.9, z), V(x + hw + 0.5, g + 1.9, z), 0.016, 6));
   s.climateProbe(x + hw + 0.5, g + 1.89, z, `${zone}.climate`);
   const G = (id: string) => s.glands.get(`${zone}.${id}`)!;
-  s.wire(`${zone}.climate`, [V(x + hw + 0.5, g + 1.69, z), V(x + hw + 0.46, g + 1.74, z), G("hub").clone()], 0.005);
-  // the solar unit and the hub on the station's bus, a short run under them
-  for (const m of ["solar", "hub"]) s.wire(`${zone}.${m}`, [G(m).clone(), V(G(m).x, g + 0.3, G(m).z), V(G("station").x, g + 0.3, G(m).z), G("station").clone()], 0.005);
+  s.wire(`${zone}.climate`, [V(x + hw + 0.5, g + 1.69, z), V(x + hw + 0.46, g + 1.74, z), V(G("climateHub").x + 0.06, g + 0.8, z + 0.05), G("climateHub").clone()], 0.005);
+  // the solar unit and the hubs on the station's bus, a short run under them
+  for (const m of ["solar", "climateHub", "soilHub"]) s.wire(`${zone}.${m}`, [G(m).clone(), V(G(m).x, g + 0.3, G(m).z), V(G("station").x, g + 0.3, G(m).z), G("station").clone()], 0.005);
 }
 
-/** A rack's Soil Moisture Probe at two depths, at (px, pz), cabled along the ground to the rack's hub. */
+/** A rack's Soil Moisture Probe at two depths, at (px, pz), cabled along the ground to the rack's soil hub. */
 function rackSoil(s: DeviceSet, zone: string, [px, pz]: Pt) {
-  const hub = s.glands.get(`${zone}.hub`)!;
+  const hub = s.glands.get(`${zone}.soilHub`)!;
   const pg = groundAt(px, pz);
   s.soilProbe(px, pz, pg, 0.3, `${zone}.soil`);
   s.soilProbe(px + 0.25, pz, groundAt(px + 0.25, pz), 0.6);
@@ -141,30 +142,37 @@ function greenhouseKit(s: DeviceSet, b: (typeof blocks)[number], zone: string, p
       }
     }
 
-    // the measuring point: the hub, its Climate, Light and CO2 Probes, at the end of a crop row
+    // the measuring point at the end of a crop row: the Climate, Light and CO2 Probes, each on its own Sensor Hub (a hub takes one probe), the three hubs side by side on a bar across the hanger
     const span = comp ? 12 : 3, hang = blockZ(b, -82.8), top = Y + house.gutter - 0.3;
-    const x = spanX(span) + house.span / 2;
+    const x = spanX(span) + house.span / 2, yaw2 = b.flip ? Math.PI : 0, hz = hang + inw * -0.012, bar = Y + 3.5;
     s.p.add("galv", tube(V(x, Y + 2.72, hang), V(x, top, hang), 0.006, 4));
+    s.p.add("galv", tube(V(x - 0.4, bar + 0.18, hang), V(x + 0.4, bar + 0.18, hang), 0.008, 4));
     s.climateProbe(x, Y + 2.72, hang, `${zone}.climate${n}`);
-    s.mount("hub", x, Y + 3.3, hang + inw * -0.012, b.flip ? Math.PI : 0, `${zone}.hub${n}`);
+    const hubs = { co2: -0.26, climate: 0, light: 0.26 } as const;
+    for (const [p, dx] of Object.entries(hubs)) s.mount("hub", x + dx, bar, hz, yaw2, `${zone}.${p}Hub${n}`);
     s.p.add("galv", tube(V(x, Y + 4.7, hang), V(x + 0.42, Y + 4.7, hang), 0.008, 4));
     s.lightProbe(x + 0.42, Y + 4.71, hang, `${zone}.light${n}`);
     s.p.add("galv", tube(V(x, Y + 3.1, hang), V(x - 0.32, Y + 3.1, hang), 0.006, 4));
-    s.co2Probe(x - 0.32, Y + 3.1, hang, b.flip ? Math.PI : 0, `${zone}.co2${n}`);
-    const hub = s.glands.get(`${zone}.hub${n}`)!;
-    // the hub's bus cable: up the hanger, along the truss to the gutter on the station's side, along the gutter to the fan wall, down its post and along the wall
+    s.co2Probe(x - 0.32, Y + 3.1, hang, yaw2, `${zone}.co2${n}`);
+    const H = (p: keyof typeof hubs) => s.glands.get(`${zone}.${p}Hub${n}`)!;
+    // the hubs' bus cable: each up beside its hub to the bar, along it to the hanger, then together up the hanger, along the truss to the gutter on the station's side, along the gutter to the fan wall, down its post and along the wall
     const gx = spanX(comp ? span : span + 1);
-    s.wire(`${zone}.hub${n}`, [hub.clone(), P(hub.x + 0.03, hub.y + 0.02, hub.z), P(hub.x + 0.03, top, hub.z), P(gx, top, hub.z), P(gx, top), P(gx, GH_BUS), ...toStation(gx).slice(1)]);
+    const trunk = [P(x + 0.03, top, hz), P(gx, top, hz), P(gx, top), P(gx, GH_BUS), ...toStation(gx).slice(1)];
+    for (const p of Object.keys(hubs) as (keyof typeof hubs)[]) {
+      const g = H(p), ex = g.x + 0.09;
+      s.wire(`${zone}.${p}Hub${n}`, [g.clone(), P(ex, g.y, hz), P(ex, bar + 0.22, hz), P(x + 0.03, bar + 0.22, hz), ...trunk], 0.004);
+    }
+    s.cable([P(x + 0.03, bar + 0.22, hz), ...trunk.slice(0, 4)], 0.006);
     x0 = Math.min(x0, gx);
     x1 = Math.max(x1, gx);
-    // each probe's own lead into the hub
+    // each probe's own lead into its hub
     const lead = (id: string, pts: THREE.Vector3[]) => {
       s.cable(pts, 0.004);
       s.cables.set(id, pts.map((q) => q.clone()));
     };
-    lead(`${zone}.climate${n}`, [V(x, Y + 2.72, hang), P(x - 0.03, Y + 2.9, hub.z), P(hub.x - 0.03, hub.y - 0.03, hub.z), hub.clone()]);
-    lead(`${zone}.light${n}`, [V(x + 0.42, Y + 4.71, hang), P(x + 0.09, Y + 4.4, hub.z), P(hub.x + 0.09, hub.y - 0.03, hub.z), hub.clone()]);
-    lead(`${zone}.co2${n}`, [V(x - 0.32, Y + 2.92, hang), P(x - 0.06, Y + 2.85, hub.z), P(hub.x - 0.06, hub.y - 0.03, hub.z), hub.clone()]);
+    lead(`${zone}.climate${n}`, [V(x, Y + 2.72, hang), P(x - 0.03, Y + 2.9, hz), P(H("climate").x - 0.03, H("climate").y - 0.03, hz), H("climate").clone()]);
+    lead(`${zone}.light${n}`, [V(x + 0.42, Y + 4.71, hang), P(x + 0.42, Y + 4.4, hz), P(H("light").x + 0.03, H("light").y - 0.03, hz), H("light").clone()]);
+    lead(`${zone}.co2${n}`, [V(x - 0.32, Y + 2.92, hang), P(x - 0.3, Y + 2.95, hz), P(H("co2").x - 0.03, H("co2").y - 0.03, hz), H("co2").clone()]);
 
     // the bus itself, the length of the wall it serves
     s.cable([P(Math.min(x0, sg.x), GH_BUS), P(Math.max(x1, sg.x), GH_BUS)], 0.007);
@@ -238,11 +246,12 @@ function weatherMastKit(s: DeviceSet) {
   s.mount("station", x - r, g + 1.55, z - 0.1, west, "weather.station");
   plate(x - r + 0.02, g + 0.95, z + 0.25, 0.45, 0.55, false);
   s.mount("solar", x - r, g + 0.95, z + 0.25, west, "weather.solar");
-  // on the south face: the hubs, wind speed and direction above, the probes' below
+  // on the south face: the hubs, wind speed and direction above, the air's and the light's below (a hub takes one probe)
   plate(x, g + 2.5, z + r - 0.02, 0.6, 0.35, true);
   s.mount("hub", x - 0.14, g + 2.5, z + r, 0, "weather.windHub");
   s.mount("hub", x + 0.14, g + 2.5, z + r, 0, "weather.dirHub");
-  s.mount("hub", x, g + 2.1, z + r, 0, "weather.hub");
+  s.mount("hub", x - 0.14, g + 2.1, z + r, 0, "weather.climateHub");
+  s.mount("hub", x + 0.14, g + 2.1, z + r, 0, "weather.lightHub");
   // the Climate Probe out on its arm at 2 m, the Light Probe higher, both to the south, in the open air
   s.p.add("galv", tube(V(x, g + 2.0, z + r), V(x, g + 2.0, z + 1.0), 0.018, 6));
   s.climateProbe(x, g + 1.99, z + 1.0, "weather.climate");
@@ -260,9 +269,9 @@ function weatherMastKit(s: DeviceSet) {
   s.anchors.set("weather.windDir", V(x - 1.1, g + 10.2, z));
   // the cables, down the mast's south-west leg: each hub and the solar unit to the station, the probes and the wind transmitters to their hubs
   const G = (id: string) => s.glands.get(id)!, leg = (y: number) => V(x - r + 0.04, y, z + r - 0.04);
-  for (const id of ["weather.hub", "weather.windHub", "weather.dirHub", "weather.solar"]) s.wire(id, [G(id).clone(), leg(G(id).y - 0.05), leg(G("weather.station").y - 0.45), G("weather.station").clone()], 0.005);
-  s.wire("weather.climate", [V(x, g + 1.79, z + 1.0), V(x, g + 1.85, z + 0.97), V(x, g + 2.05, z + r + 0.1), G("weather.hub").clone()], 0.004);
-  s.wire("weather.light", [V(x + 0.35, g + 3.3, z + 0.85), V(x + 0.33, g + 3.3, z + 0.83), V(x + 0.02, g + 2.2, z + r + 0.1), G("weather.hub").clone()], 0.004);
+  for (const id of ["weather.climateHub", "weather.lightHub", "weather.windHub", "weather.dirHub", "weather.solar"]) s.wire(id, [G(id).clone(), leg(G(id).y - 0.05), leg(G("weather.station").y - 0.45), G("weather.station").clone()], 0.005);
+  s.wire("weather.climate", [V(x, g + 1.79, z + 1.0), V(x, g + 1.85, z + 0.97), V(x - 0.1, g + 1.95, z + r + 0.1), G("weather.climateHub").clone()], 0.004);
+  s.wire("weather.light", [V(x + 0.35, g + 3.3, z + 0.85), V(x + 0.33, g + 3.3, z + 0.83), V(x + 0.16, g + 2.2, z + r + 0.1), G("weather.lightHub").clone()], 0.004);
   s.wire("weather.wind", [V(x + 1.1, g + 10.0, z), V(x + 0.2, g + 9.6, z + r - 0.04), V(x + 0.2, g + 2.9, z + r - 0.04), G("weather.windHub").clone()], 0.005);
   s.wire("weather.windDir", [V(x - 1.1, g + 10.0, z), V(x - 0.2, g + 9.6, z + r - 0.04), V(x - 0.2, g + 2.9, z + r - 0.04), G("weather.dirHub").clone()], 0.005);
 }
@@ -296,8 +305,8 @@ export const valveIds = valves.map((v, i) => `orchard.v${i < 4 ? "N" : "S"}${v.z
 
 /**
  * The garden's SANAW kit, on the orchard station's wired bus. At the well head, on a frame at the
- * front of the yard: the Field Station and the Sensor Hub of the drip main's Flow and Pressure
- * Probes (on the filters' outlet header); a Relay Controller on the well pump's starter, a Variable
+ * front of the yard: the Field Station and the Sensor Hubs of the drip main's Flow and Pressure
+ * Probes (on the filters' outlet header), one each; a Relay Controller on the well pump's starter, a Variable
  * Drive Controller by the booster, the buffer tank's level on its own hub. Out in the orchard: a
  * Relay Controller beside each of the eight valve boxes, and two Soil Moisture Probes with their
  * hubs, all wired back along the mains. The station's cable runs to the tap's pole and up it.
@@ -311,7 +320,8 @@ function orchardKit(s: DeviceSet, pole: THREE.Vector3) {
   s.p.add("galv", box3(fx - 0.75, fx + 0.75, g + 1.0, g + 1.9, fz - 0.02, fz));
   s.p.add("galv", new THREE.BoxGeometry(1.7, 0.03, 0.45).rotateX(0.16).translate(fx, g + 2.02, fz + 0.12));
   s.mount("station", fx - 0.36, g + 1.45, fz, 0, "orchard.station");
-  s.mount("hub", fx + 0.33, g + 1.55, fz, 0, "orchard.lineHub");
+  s.mount("hub", fx + 0.2, g + 1.55, fz, 0, "orchard.flowHub");
+  s.mount("hub", fx + 0.47, g + 1.55, fz, 0, "orchard.pressureHub");
   const sg = s.glands.get("orchard.station")!;
   /** From a point in the yard, along the front of the yard to under the station, and up into it. */
   const home = (x: number) => [V(x, g + 0.02, yard), V(sg.x, g + 0.02, yard), sg.clone()];
@@ -319,15 +329,15 @@ function orchardKit(s: DeviceSet, pole: THREE.Vector3) {
     const all = [...pts, ...home(pts[pts.length - 1].x)];
     s.wire(id, all, 0.006);
   };
-  const lh = s.glands.get("orchard.lineHub")!;
-  s.wire("orchard.lineHub", [lh.clone(), V(lh.x, g + 0.02, fz + 0.05), V(lh.x, g + 0.02, yard), V(sg.x, g + 0.02, yard), sg.clone()], 0.006);
+  const lh = s.glands.get("orchard.flowHub")!, lp = s.glands.get("orchard.pressureHub")!;
+  for (const [id, h] of [["orchard.flowHub", lh], ["orchard.pressureHub", lp]] as const) s.wire(id, [h.clone(), V(h.x, g + 0.02, fz + 0.05), V(h.x, g + 0.02, yard), V(sg.x, g + 0.02, yard), sg.clone()], 0.006);
 
   // the drip main's probes, on the top header out of the filters
   const hy = g - 0.07 + 1.7, hz = -39.8;
   s.flowProbe(-107.4, hy, hz, 0.06, "orchard.flow");
   s.pressureProbe(-106.0, hy + 0.06, hz, "orchard.pressure");
   s.wire("orchard.flow", [V(-107.4, hy + 0.17, hz), V(-107.4, hy + 0.17, hz + 0.3), V(-107.4, g + 0.02, hz + 0.3), V(-107.4, g + 0.02, yard), V(lh.x, g + 0.02, yard), lh.clone()], 0.004);
-  s.wire("orchard.pressure", [V(-106.0, hy + 0.3, hz), V(-106.0, hy + 0.3, hz + 0.3), V(-106.0, g + 0.02, hz + 0.3), V(-106.0, g + 0.02, yard), V(lh.x, g + 0.02, yard), lh.clone()], 0.004);
+  s.wire("orchard.pressure", [V(-106.0, hy + 0.3, hz), V(-106.0, hy + 0.3, hz + 0.3), V(-106.0, g + 0.02, hz + 0.3), V(-106.0, g + 0.02, yard), V(lp.x, g + 0.02, yard), lp.clone()], 0.004);
 
   // the well pump's relay, on its starter panel's door
   const wx = head.well.x + 2.05, wz = head.well.z + 0.5;
@@ -368,13 +378,15 @@ function orchardKit(s: DeviceSet, pole: THREE.Vector3) {
     s.cable([rg.clone(), at(rx, v.z, 0.04), at(rx, mainZ)], 0.005);
     wireHome(id, [rg.clone(), at(rx, v.z, 0.04), at(rx, mainZ), ...(i < 4 ? north : south)]);
   });
-  // the soil stations: a Soil Moisture Probe at two depths and its hub on a post, cabled to the main
+  // the soil stations: a Soil Moisture Probe at three depths (30, 60, 90 cm) and its hub on a post, cabled to the main
   for (const [x, z, n] of SOIL_POSTS) {
     const sgr = groundAt(x, z);
     s.p.add("galv", vcyl(x, z - 0.05, sgr, sgr + 1.3, 0.03, 8));
     s.mount("hub", x, sgr + 1.0, z, 0, `orchard.soilHub${n}`);
     s.soilProbe(x - 0.5, z + 0.3, groundAt(x - 0.5, z + 0.3), 0.3, `orchard.soil${n}`);
     s.soilProbe(x - 0.5, z + 0.55, groundAt(x - 0.5, z + 0.55), 0.6);
+    s.soilProbe(x - 0.5, z + 0.8, groundAt(x - 0.5, z + 0.8), 0.9);
+    s.cable([at(x - 0.5, z + 0.8, 0.36), at(x - 0.5, z + 0.8, 0.03), at(x - 0.5, z + 0.55, 0.03)], 0.004);
     const hg = s.glands.get(`orchard.soilHub${n}`)!;
     s.wire(`orchard.soil${n}`, [at(x - 0.5, z + 0.3, 0.36), at(x - 0.5, z + 0.3, 0.03), at(x, z + 0.3, 0.03), at(x, z, 0.03), V(x, hg.y - 0.1, z + 0.05), hg.clone()], 0.004);
     s.cable([at(x - 0.5, z + 0.55, 0.36), at(x - 0.5, z + 0.55, 0.03), at(x, z + 0.3, 0.03)], 0.004);
@@ -433,12 +445,14 @@ function places(): Place[] {
     const vx = bx + 3.6, vz = bz - 3 + 0.515;
     s.mount("drive", vx + 0.42, skid + 1.5, vz, 0, "water.booster");
     s.mount("hub", vx + 0.42, skid + 1.0, vz, 0, "water.flowHub");
+    s.mount("hub", vx + 0.68, skid + 1.0, vz, 0, "water.pressureHub");
     // the booster's discharge: its Flow Probe and its Pressure Probe on the same pipe
     s.flowProbe(bx + 3.6, skid + 1.7, bz + 1.2, 0.15, "water.flow");
     s.pressureProbe(bx + 2.6, skid + 1.85, bz + 1.2, "water.pressure");
     const fh = s.glands.get("water.flowHub")!;
     s.wire("water.flow", [V(bx + 3.6, skid + 1.96, bz + 1.2), V(bx + 3.6, skid + 1.96, vz + 0.2), V(fh.x, fh.y - 0.1, vz + 0.2), fh.clone()], 0.004);
-    s.wire("water.pressure", [V(bx + 2.6, skid + 2.05, bz + 1.2), V(bx + 2.6, skid + 2.05, vz + 0.2), V(fh.x - 0.05, fh.y - 0.1, vz + 0.2), fh.clone()], 0.004);
+    const ph = s.glands.get("water.pressureHub")!;
+    s.wire("water.pressure", [V(bx + 2.6, skid + 2.05, bz + 1.2), V(bx + 2.6, skid + 2.05, vz + 0.25), V(ph.x, ph.y - 0.1, vz + 0.25), ph.clone()], 0.004);
     // the valve on the main to the pivot, where it leaves the pad: a valve in its box, its relay on a post
     const mx = bx + 5, mz = pumpPad.z0 - 1.5, mg = groundAt(mx, mz);
     s.p.add("concrete", box3(mx - 0.6, mx + 0.6, mg, mg + 0.08, mz - 0.45, mz + 0.45));
@@ -459,6 +473,7 @@ function places(): Place[] {
     toPole(s, "water.pump", "water.station", [[WELL_PANEL.x + 0.36, tp.z + 1.2]]);
     toPole(s, "water.booster", "water.station", [[vx + 0.42, tp.z + 1.2]]);
     toPole(s, "water.flowHub", "water.station", [[vx + 0.2, vz + 0.6], [vx + 0.2, tp.z + 1.2]]);
+    toPole(s, "water.pressureHub", "water.station", [[vx + 0.9, vz + 0.6], [vx + 0.9, tp.z + 1.2]]);
     toPole(s, "water.valve", "water.station", [[mx + 0.9, tp.z + 1.2]]);
     toPole(s, "water.tankHub", "water.station", [[x, R.z1 + 4], [tp.x + 1.2, R.z1 + 4]]);
     // and the second reservoir's level, across the pivot, its cable buried beside the main

@@ -124,6 +124,11 @@ body,
   transition: opacity 0.9s ease, transform 0.9s ease;
 }
 
+/* a rule chain running in the platform's editor needs room to be read */
+.story-dock.wide {
+  width: clamp(420px, 46vw, 900px);
+}
+
 .story-dock.on {
   opacity: 1;
   transform: none;

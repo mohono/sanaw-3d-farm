@@ -4,7 +4,7 @@ import { fanId, fanRelays, ghStation, ghSuffix } from "../smart/ghFans";
 import type { DeviceId, StoryState } from "./cues";
 import { local, t, type Tx } from "./lang";
 import { hectares, SECTIONS } from "./lands";
-import { climateRow, clean, driveRow, inputRow, relayRow, solarRow } from "./structures";
+import { climateRow, clean, contactRow, driveRow, inputRow, relay2Row, relayRow, solarRow } from "./structures";
 
 // The devices the platform story talks about: the name the farm gives each one, the SANAW product it
 // is (the main site's public line-up, src/content/devices.ts; plus the probes the hardware has and the
@@ -52,7 +52,21 @@ const dev = (name: Tx, product?: Tx, more: Omit<StoryDevice, "name" | "product">
 
 /** A Relay Controller: its relay as the story has it, with the time left on its timer. */
 const relay = (name: Tx) => dev(name, P.relay, { isSwitch: true, structure: 88, row: (_, s, id) => relayRow(!!s.on[id], Math.round(s.timer[id] ?? 0)) });
-const drive = (name: Tx, pct: number) => dev(name, P.drive, { structure: 91, row: (time) => driveRow(Math.round(pct + wander(time, pct) * 2)) });
+/** A Variable Drive Controller: the level the story set, else its own, wandering a little; its limit switches say when it is at an end. */
+const drive = (name: Tx, pct: number) =>
+  dev(name, P.drive, {
+    structure: 91,
+    row: (time, s, id) => {
+      const p = s.pct[id] ?? Math.round(pct + wander(time, pct) * 2);
+      return driveRow(p, [p <= 0 ? 1 : 0, p >= 100 ? 1 : 0]);
+    },
+  });
+/** A two-way Relay Controller on a motor (89): 1 opens, 2 closes, 0 stops; its limit switches at the ends. `at` is how far open it stands (0–1). */
+export const motor = (name: Tx, at: number) => dev(name, P.relay, { structure: 89, row: (_, s, id) => relay2Row(89, s.on[id] === undefined ? 0 : s.on[id] ? 1 : 2, 0, at > 0.5 ? 1 : 2, [at <= 0 ? 1 : 0, at >= 1 ? 1 : 0]) });
+/** A latching drip valve's Relay Controller (90): a short pulse opens it (1) or shuts it (2); it remembers which. */
+const latching = (name: Tx) => dev(name, P.relay, { isSwitch: true, structure: 90, row: (_, s, id) => relay2Row(90, 0, Math.round(s.timer[id] ?? 0), s.on[id] ? 1 : 2) });
+/** A door's contact on a Sensor Hub's digital input (a hub with no probe). */
+export const door = (name: Tx, open: (s: StoryState, id: DeviceId) => boolean = () => false) => dev(name, P.hub, { structure: 87, row: (_, s, id) => contactRow(open(s, id)) });
 const station = (name: Tx) => dev(name, P.station);
 const hub = (name: Tx) => dev(name, P.hub);
 const solar = (name: Tx, k: number) => dev(name, P.solar, { structure: 86, row: () => solarRow(k) });
@@ -64,6 +78,11 @@ const co2 = (name: Tx, ppm: number) => dev(name, P.co2, { structure: 99, row: (t
 const flow = (name: Tx, m3h: (s: StoryState) => number, total: number) =>
   dev(name, P.flow, { structure: 101, row: (time, s, _, given) => clean(101, [given?.[0] ?? m3h(s) + (m3h(s) ? wander(time, total) * 0.05 : 0), total + time * 0.0004]) });
 const tank = (name: Tx, pct: (s: StoryState) => number) => dev(name, P.tank, { structure: 103, row: (_, s, __, given) => clean(103, [given?.[0] ?? pct(s)]) });
+/** A Pressure Probe with two heads across a filter: in, out and the drop between them, bar. */
+export const pressure2 = (name: Tx, p1: number, drop: (s: StoryState) => number) =>
+  dev(name, P.pressure, { structure: 95, row: (time, s, _, given) => { const a = given?.[0] ?? p1 + wander(time, p1) * 0.03, d = given?.[2] ?? drop(s); return clean(95, [a, a - d, d]); } });
+/** A Soil Moisture Probe at three depths (30, 60, 90 cm). */
+const soil3 = (name: Tx, a: number, b: number, c: number) => dev(name, P.soil, { structure: 11, row: (time) => clean(11, [a + wander(time, a) * 0.6, b + wander(time, b) * 0.6, c + wander(time, c) * 0.4]) });
 /** A Soil Moisture Probe at two depths: the soil's tension there, kPa (wetter is lower). */
 const soil = (name: Tx, a: number, b: number) => dev(name, P.soil, { structure: 10, row: (time) => clean(10, [a + wander(time, a) * 0.6, b + wander(time, b) * 0.6]) });
 /** A drip block open anywhere in the garden. */
@@ -85,7 +104,9 @@ function greenhouse(zone: string): Record<DeviceId, StoryDevice> {
     out[`${zone}.vents${n}`] = drive(place("Roof vents", "دریچه‌های سقفی"), 38);
     out[`${zone}.screen${n}`] = relay(place("Shade screen", "پردهٔ سایه"));
     out[`${zone}.haf${n}`] = relay(place("Circulation fans", "فن‌های گردشی"));
-    out[`${zone}.hub${n}`] = hub(place("Measuring point", "نقطهٔ اندازه‌گیری"));
+    out[`${zone}.climateHub${n}`] = hub(place("Climate hub", "هاب اقلیم"));
+    out[`${zone}.lightHub${n}`] = hub(place("Light hub", "هاب نور"));
+    out[`${zone}.co2Hub${n}`] = hub(place("CO2 hub", "هاب دی‌اکسید کربن"));
     // the west compartment's tomatoes are a little warmer than the east's cucumbers
     out[`${zone}.climate${n}`] = climate(place("Climate", "اقلیم"), comp ? 25.9 : 27.4, comp ? 63 : 61);
     out[`${zone}.light${n}`] = light(place("Light", "نور"), comp ? 30.8 : 31.5);
@@ -118,7 +139,8 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "water.pump": relay({ en: "Well pump", fa: "پمپ چاه" }),
   "water.valve": relay({ en: "Pivot main valve", fa: "شیر خط اصلی پیوت" }),
   "water.booster": drive({ en: "Booster pump", fa: "پمپ تقویت فشار" }, 65),
-  "water.flowHub": hub({ en: "Booster line hub", fa: "هاب خط پمپ تقویت" }),
+  "water.flowHub": hub({ en: "Main line flow hub", fa: "هاب دبی خط اصلی" }),
+  "water.pressureHub": hub({ en: "Main line pressure hub", fa: "هاب فشار خط اصلی" }),
   "water.tankHub": hub({ en: "Reservoir hub", fa: "هاب استخر" }),
   "water.tank2Hub": hub({ en: "Second reservoir hub", fa: "هاب استخر دوم" }),
   "water.pressure": dev({ en: "Main line pressure", fa: "فشار خط اصلی" }, P.pressure, { structure: 94, row: (time) => clean(94, [3.4 + wander(time, 9) * 0.05]) }),
@@ -130,7 +152,8 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
 
   // Field A, the wheat
   "wheat.station": station({ en: "Field A station", fa: "ایستگاه مزرعهٔ الف" }),
-  "wheat.hub": hub({ en: "Field A hub", fa: "هاب مزرعهٔ الف" }),
+  "wheat.climateHub": hub({ en: "Field A air hub", fa: "هاب هوای مزرعهٔ الف" }),
+  "wheat.soilHub": hub({ en: "Field A soil hub", fa: "هاب خاک مزرعهٔ الف" }),
   "wheat.climate": climate({ en: "Field A air", fa: "هوای مزرعهٔ الف" }, 19.3, 66),
   "wheat.solar": solar({ en: "Solar unit · Field A", fa: "واحد خورشیدی · مزرعهٔ الف" }, 0),
   "wheat.soil": soil({ en: "Soil moisture · Field A", fa: "رطوبت خاک · مزرعهٔ الف" }, 64, 48),
@@ -138,7 +161,8 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   // Field B, the maize pivot, on its own Cellular Station
   "maize.station": dev({ en: "Field B cellular station", fa: "ایستگاه سلولی مزرعهٔ ب" }, P.cellular),
   "maize.pivot": relay({ en: "Pivot · Field B", fa: "پیوت · مزرعهٔ ب" }),
-  "maize.hub": hub({ en: "Field B hub", fa: "هاب مزرعهٔ ب" }),
+  "maize.climateHub": hub({ en: "Field B air hub", fa: "هاب هوای مزرعهٔ ب" }),
+  "maize.soilHub": hub({ en: "Field B soil hub", fa: "هاب خاک مزرعهٔ ب" }),
   "maize.climate": climate({ en: "Field B air", fa: "هوای مزرعهٔ ب" }, 29.6, 33),
   "maize.solar": solar({ en: "Solar unit · Field B", fa: "واحد خورشیدی · مزرعهٔ ب" }, 1),
   "maize.soil": soil({ en: "Soil moisture · Field B", fa: "رطوبت خاک · مزرعهٔ ب" }, 24, 33),
@@ -156,15 +180,16 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "orchard.pump": relay({ en: "Orchard well pump", fa: "پمپ چاه باغ" }),
   "orchard.booster": drive({ en: "Garden booster pump", fa: "پمپ تقویت فشار باغ" }, 70),
   // a relay at each valve box: the north block's four zones on the main, the south orchard's four on its sub-main
-  "orchard.vN0": relay({ en: "Drip valve · net block, back", fa: "شیر قطره‌ای · بلوک توری، عقب" }),
-  "orchard.vN1": relay({ en: "Drip valve · net block, front", fa: "شیر قطره‌ای · بلوک توری، جلو" }),
-  "orchard.vN2": relay({ en: "Drip valve · main block", fa: "شیر قطره‌ای · بلوک اصلی" }),
-  "orchard.vN3": relay({ en: "Drip valve · Golab block", fa: "شیر قطره‌ای · بلوک گلاب" }),
-  "orchard.vS0": relay({ en: "Drip valve · south orchard, zone 1", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۱" }),
-  "orchard.vS1": relay({ en: "Drip valve · south orchard, zone 2", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۲" }),
-  "orchard.vS2": relay({ en: "Drip valve · south orchard, zone 3", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۳" }),
-  "orchard.vS3": relay({ en: "Drip valve · south orchard, zone 4", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۴" }),
-  "orchard.lineHub": hub({ en: "Drip main hub", fa: "هاب خط قطره‌ای" }),
+  "orchard.vN0": latching({ en: "Drip valve · net block, back", fa: "شیر قطره‌ای · بلوک توری، عقب" }),
+  "orchard.vN1": latching({ en: "Drip valve · net block, front", fa: "شیر قطره‌ای · بلوک توری، جلو" }),
+  "orchard.vN2": latching({ en: "Drip valve · main block", fa: "شیر قطره‌ای · بلوک اصلی" }),
+  "orchard.vN3": latching({ en: "Drip valve · Golab block", fa: "شیر قطره‌ای · بلوک گلاب" }),
+  "orchard.vS0": latching({ en: "Drip valve · south orchard, zone 1", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۱" }),
+  "orchard.vS1": latching({ en: "Drip valve · south orchard, zone 2", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۲" }),
+  "orchard.vS2": latching({ en: "Drip valve · south orchard, zone 3", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۳" }),
+  "orchard.vS3": latching({ en: "Drip valve · south orchard, zone 4", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۴" }),
+  "orchard.flowHub": hub({ en: "Drip main flow hub", fa: "هاب دبی خط قطره‌ای" }),
+  "orchard.pressureHub": hub({ en: "Drip main pressure hub", fa: "هاب فشار خط قطره‌ای" }),
   "orchard.tankHub": hub({ en: "Buffer tank hub", fa: "هاب مخزن" }),
   "orchard.tank": tank({ en: "Buffer tank", fa: "مخزن ذخیرهٔ باغ" }, () => 48.3),
   // the drip main: 1.4 m³/h while a block is open, at the pressure the booster holds
@@ -172,8 +197,8 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "orchard.pressure": dev({ en: "Drip main pressure", fa: "فشار خط قطره‌ای" }, P.pressure, { structure: 94, row: (time, s) => clean(94, [s.on["orchard.pump"] ? 2.1 + wander(time, 3) * 0.04 : 0.35]) }),
   "orchard.soilHub1": hub({ en: "Soil station · main block", fa: "ایستگاه خاک · بلوک اصلی" }),
   "orchard.soilHub2": hub({ en: "Soil station · Golab block", fa: "ایستگاه خاک · بلوک گلاب" }),
-  "orchard.soil1": soil({ en: "Soil moisture · main block", fa: "رطوبت خاک · بلوک اصلی" }, 18, 27),
-  "orchard.soil2": soil({ en: "Soil moisture · Golab block", fa: "رطوبت خاک · بلوک گلاب" }, 22, 31),
+  "orchard.soil1": soil3({ en: "Soil moisture · main block", fa: "رطوبت خاک · بلوک اصلی" }, 18, 27, 34),
+  "orchard.soil2": soil3({ en: "Soil moisture · Golab block", fa: "رطوبت خاک · بلوک گلاب" }, 22, 31, 38),
 
   // the grain store
   "grain.station": station({ en: "Grain store station", fa: "ایستگاه انبار غله" }),
@@ -187,7 +212,8 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   // the weather station by the office: its station, its probes, and the wind as its Sensor Hubs read it on their 4–20 mA inputs
   "weather.station": station({ en: "Weather station", fa: "ایستگاه هواشناسی" }),
   "weather.solar": solar({ en: "Solar unit · weather station", fa: "واحد خورشیدی · ایستگاه هواشناسی" }, 2),
-  "weather.hub": hub({ en: "Weather station hub", fa: "هاب ایستگاه هواشناسی" }),
+  "weather.climateHub": hub({ en: "Station air hub", fa: "هاب هوای ایستگاه" }),
+  "weather.lightHub": hub({ en: "Station light hub", fa: "هاب نور ایستگاه" }),
   "weather.climate": climate({ en: "Station air", fa: "هوای ایستگاه" }, 24.1, 41),
   "weather.light": light({ en: "Station light", fa: "نور ایستگاه" }, 58.2),
   // a transmitter over 0–30 m/s and 0–360°, on the hubs' 4–20 mA inputs

@@ -43,8 +43,12 @@ export function ghParents(zone: string): Record<string, string> {
   for (const comp of [0, 1] as const) {
     const st = ghStation(zone, comp), n = ghSuffix(comp);
     out[st] = "gateway";
-    for (const m of ["pad", "vents", "screen", "haf", "hub"]) out[`${zone}.${m}${n}`] = st;
-    for (const p of ["climate", "light", "co2"]) out[`${zone}.${p}${n}`] = `${zone}.hub${n}`;
+    for (const m of ["pad", "vents", "screen", "haf"]) out[`${zone}.${m}${n}`] = st;
+    // each probe on its own Sensor Hub, each hub on the station's bus
+    for (const p of ["climate", "light", "co2"]) {
+      out[`${zone}.${p}Hub${n}`] = st;
+      out[`${zone}.${p}${n}`] = `${zone}.${p}Hub${n}`;
+    }
   }
   return out;
 }

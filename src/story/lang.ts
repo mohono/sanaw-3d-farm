@@ -1,12 +1,13 @@
 // The platform story's language and the recordings' theme, from the address. The tour is Persian by
 // default (the user's choice, 2026-11-04); ?lang=en for English, the main site's other recorded
-// language. ?theme=light for the platform's light theme, dark otherwise. Kept free of other imports.
+// language. The platform's light theme by default (the recordings since 2026-11-07 are Persian and
+// light, at the user's choice); ?theme=dark for the dark ones. Kept free of other imports.
 
 const q = typeof location !== "undefined" ? new URLSearchParams(location.search) : new URLSearchParams();
 
 export type Lang = "en" | "fa";
 export const LANG: Lang = q.get("lang") === "en" ? "en" : "fa";
-export const THEME: "dark" | "light" = q.get("theme") === "light" ? "light" : "dark";
+export const THEME: "dark" | "light" = q.get("theme") === "dark" ? "dark" : "light";
 export const RTL = LANG === "fa";
 
 /** A text in both languages. */
