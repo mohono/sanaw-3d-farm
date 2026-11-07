@@ -36,19 +36,46 @@ export function fanGroups(zone: string): Record<string, string[]> {
   return out;
 }
 
-/** Every device of a greenhouse zone and the one it reports to (fans, the compartments' modules, hubs and probes). */
-export function ghParents(zone: string): Record<string, string> {
+/** A compartment's roof-and-climate station: its vents', screen's and fans' drives and its probes' hubs. */
+export const ghRoof = (zone: string, comp: 0 | 1) => (comp ? `${zone}.roof2` : `${zone}.roof`);
+
+/** The probes of a production compartment, each on its own Sensor Hub on the roof-and-climate station. */
+export const GH_PROBES = ["climate", "climateMid", "climatePad", "climateTop", "light", "co2"] as const;
+
+/**
+ * Every device of a production greenhouse (Greenhouse A) and the one it reports to: per compartment the
+ * fan-wall station (fans, pad pump; the doors' contacts in the west) and the roof-and-climate station
+ * (vent sections, screen, circulation fans, fog, the probes' hubs); the boiler station; the yard's mast.
+ */
+export function ghParents(zone: string, nursery = false): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of fanRelays()) out[fanId(zone, f.n)] = ghStation(zone, f.comp);
   for (const comp of [0, 1] as const) {
-    const st = ghStation(zone, comp), n = ghSuffix(comp);
+    const st = ghStation(zone, comp), roof = ghRoof(zone, comp), n = ghSuffix(comp);
     out[st] = "gateway";
-    for (const m of ["pad", "vents", "screen", "haf"]) out[`${zone}.${m}${n}`] = st;
-    // each probe on its own Sensor Hub, each hub on the station's bus
-    for (const p of ["climate", "light", "co2"]) {
-      out[`${zone}.${p}Hub${n}`] = st;
+    out[roof] = "gateway";
+    out[`${zone}.pad${n}`] = st;
+    if (!comp) out[`${zone}.doors`] = st;
+    for (const m of nursery ? ["vents", "ventsb", "curtain", "haf", "mist", "benchHeat"] : ["vents", "ventsb", "screen", "haf", "fog"]) out[`${zone}.${m}${n}`] = roof;
+    const probes = nursery ? ["climate", "climateMid", "climatePad", "light", "soil"] : [...GH_PROBES, ...(comp ? ["soil"] : [])];
+    for (const p of probes) {
+      out[`${zone}.${p}Hub${n}`] = roof;
       out[`${zone}.${p}${n}`] = `${zone}.${p}Hub${n}`;
     }
   }
+  out[`${zone}.boiler`] = "gateway";
+  for (const m of ["burner", "heat", "heat2", "co2v", "co2v2"]) out[`${zone}.${m}`] = `${zone}.boiler`;
+  // the fertigation room and the water
+  out[`${zone}.fert`] = "gateway";
+  for (const m of ["irrPump", "irrPump2", "dosing", "fogPump", "wellPump", ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `zone${i}`)]) out[`${zone}.${m}`] = `${zone}.fert`;
+  for (const p of ["feedFlow", "filterDp", "stockA", "stockB", "rawTank", "treatedTank", "wellFlow"]) {
+    out[`${zone}.${p}Hub`] = `${zone}.fert`;
+    out[`${zone}.${p}`] = `${zone}.${p}Hub`;
+  }
+  if (!nursery)
+    for (const p of ["outClimate", "outLight"]) {
+      out[`${zone}.${p}Hub`] = ghStation(zone, 1);
+      out[`${zone}.${p}`] = `${zone}.${p}Hub`;
+    }
   return out;
 }

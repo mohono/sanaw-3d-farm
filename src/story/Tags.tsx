@@ -136,7 +136,9 @@ export function Tags() {
       placed.push({ x, y, z: v.z, tag });
 
       const dev = STORY_DEVICES[id];
-      const badge = badgeFor(id, s, m.kind, !!dev?.isSwitch);
+      const badge0 = badgeFor(id, s, m.kind, !!dev?.isSwitch);
+      // a moment's own text message, on the phone that gets it and on the cloud that sends it
+      const badge = badge0 && m.sms && (id === "phone" || (id === "cloud" && badge0.tone === "info" && s.smsAgo !== undefined)) ? { ...badge0, text: id === "phone" ? m.sms.received : m.sms.sent } : badge0;
       const text = badge ? local(badge.text) : "";
       const tone = badge?.tone ?? (tag.cells.length ? "value" : "none");
       if (text !== tag.text) {
@@ -147,7 +149,7 @@ export function Tags() {
       // the packet it last sent; a relay or drive as it stands now; else what its last health check took
       if (tag.cells.length) {
         const S = STRUCTURES[dev!.structure!];
-        const live = dev!.structure === 88 || dev!.structure === 91;
+        const live = [88, 89, 90, 91].includes(dev!.structure!);
         const row = L?.read.get(id)?.row ?? (live ? rowOf(m, id, story.t) : heldRow(m, id, Math.max(0, story.t - (L?.health.get(id) ?? story.t))));
         const rowText = row ? row.join("|") : "";
         if (row && rowText !== tag.rowText) {

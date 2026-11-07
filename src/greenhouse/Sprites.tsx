@@ -71,7 +71,7 @@ export function Sprites({ puffs }: { puffs: Puff[] }) {
         attribute vec3 aO, aV;
         attribute vec4 aL, aM;
         uniform float uT;
-        uniform float uGate[8];
+        uniform float uGate[10];
         uniform vec2 uWindDir;
         varying float vA, vTone;
         varying vec2 vUv;

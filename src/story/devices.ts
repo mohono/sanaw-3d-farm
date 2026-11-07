@@ -1,6 +1,6 @@
 import { weatherMast } from "../farm/layout";
 import { gustAt, wind, WIND_DIR } from "../land/wind";
-import { fanId, fanRelays, ghStation, ghSuffix } from "../smart/ghFans";
+import { fanId, fanRelays, ghRoof, ghStation, ghSuffix } from "../smart/ghFans";
 import type { DeviceId, StoryState } from "./cues";
 import { local, t, type Tx } from "./lang";
 import { hectares, SECTIONS } from "./lands";
@@ -62,11 +62,11 @@ const drive = (name: Tx, pct: number) =>
     },
   });
 /** A two-way Relay Controller on a motor (89): 1 opens, 2 closes, 0 stops; its limit switches at the ends. `at` is how far open it stands (0–1). */
-export const motor = (name: Tx, at: number) => dev(name, P.relay, { structure: 89, row: (_, s, id) => relay2Row(89, s.on[id] === undefined ? 0 : s.on[id] ? 1 : 2, 0, at > 0.5 ? 1 : 2, [at <= 0 ? 1 : 0, at >= 1 ? 1 : 0]) });
+const motor = (name: Tx, at: number) => dev(name, P.relay, { structure: 89, row: (_, s, id) => relay2Row(89, s.on[id] === undefined ? 0 : s.on[id] ? 1 : 2, 0, at > 0.5 ? 1 : 2, [at <= 0 ? 1 : 0, at >= 1 ? 1 : 0]) });
 /** A latching drip valve's Relay Controller (90): a short pulse opens it (1) or shuts it (2); it remembers which. */
 const latching = (name: Tx) => dev(name, P.relay, { isSwitch: true, structure: 90, row: (_, s, id) => relay2Row(90, 0, Math.round(s.timer[id] ?? 0), s.on[id] ? 1 : 2) });
 /** A door's contact on a Sensor Hub's digital input (a hub with no probe). */
-export const door = (name: Tx, open: (s: StoryState, id: DeviceId) => boolean = () => false) => dev(name, P.hub, { structure: 87, row: (_, s, id) => contactRow(open(s, id)) });
+const door = (name: Tx, open: (s: StoryState, id: DeviceId) => boolean = () => false) => dev(name, P.hub, { structure: 87, row: (_, s, id) => contactRow(open(s, id)) });
 const station = (name: Tx) => dev(name, P.station);
 const hub = (name: Tx) => dev(name, P.hub);
 const solar = (name: Tx, k: number) => dev(name, P.solar, { structure: 86, row: () => solarRow(k) });
@@ -79,7 +79,7 @@ const flow = (name: Tx, m3h: (s: StoryState) => number, total: number) =>
   dev(name, P.flow, { structure: 101, row: (time, s, _, given) => clean(101, [given?.[0] ?? m3h(s) + (m3h(s) ? wander(time, total) * 0.05 : 0), total + time * 0.0004]) });
 const tank = (name: Tx, pct: (s: StoryState) => number) => dev(name, P.tank, { structure: 103, row: (_, s, __, given) => clean(103, [given?.[0] ?? pct(s)]) });
 /** A Pressure Probe with two heads across a filter: in, out and the drop between them, bar. */
-export const pressure2 = (name: Tx, p1: number, drop: (s: StoryState) => number) =>
+const pressure2 = (name: Tx, p1: number, drop: (s: StoryState) => number) =>
   dev(name, P.pressure, { structure: 95, row: (time, s, _, given) => { const a = given?.[0] ?? p1 + wander(time, p1) * 0.03, d = given?.[2] ?? drop(s); return clean(95, [a, a - d, d]); } });
 /** A Soil Moisture Probe at three depths (30, 60, 90 cm). */
 const soil3 = (name: Tx, a: number, b: number, c: number) => dev(name, P.soil, { structure: 11, row: (time) => clean(11, [a + wander(time, a) * 0.6, b + wander(time, b) * 0.6, c + wander(time, c) * 0.4]) });
@@ -94,28 +94,91 @@ const GH: Record<string, Tx> = { ghA: { en: "Greenhouse A", fa: "گلخانهٔ 
 const SIDE: Tx[] = [{ en: "west", fa: "غربی" }, { en: "east", fa: "شرقی" }];
 const tx = (en: string, fa: string): Tx => ({ en, fa });
 
-/** A greenhouse's devices: per compartment its station, the panel's modules, the measuring point; and every fan's relay. */
-function greenhouse(zone: string): Record<DeviceId, StoryDevice> {
+/** A Soil Moisture Probe at one depth (a substrate's). */
+const soil1 = (name: Tx, a: number) => dev(name, P.soil, { structure: 9, row: (time) => clean(9, [a + wander(time, a) * 0.5]) });
+
+/** A greenhouse's devices: per compartment its two stations, the fan wall's and the roof's modules, its probes; every fan's relay; the boiler station; the yard's mast. */
+function greenhouse(zone: string, nursery = false): Record<DeviceId, StoryDevice> {
   const g = GH[zone], out: Record<DeviceId, StoryDevice> = {};
   for (const comp of [0, 1] as const) {
     const n = ghSuffix(comp), side = SIDE[comp], place = (en: string, fa: string) => tx(`${en} · ${g.en} ${side.en}`, `${fa} · ${g.fa} ${side.fa}`);
-    out[ghStation(zone, comp)] = station(tx(`${g.en} station · ${side.en}`, `ایستگاه ${g.fa} · ${side.fa}`));
+    out[ghStation(zone, comp)] = station(tx(`${g.en} fan-wall station · ${side.en}`, `ایستگاه دیوار فن ${g.fa} · ${side.fa}`));
+    out[ghRoof(zone, comp)] = station(tx(`${g.en} roof & climate station · ${side.en}`, `ایستگاه سقف و اقلیم ${g.fa} · ${side.fa}`));
     out[`${zone}.pad${n}`] = relay(place("Cooling pad pump", "پمپ پد خنک‌کننده"));
-    out[`${zone}.vents${n}`] = drive(place("Roof vents", "دریچه‌های سقفی"), 38);
-    out[`${zone}.screen${n}`] = relay(place("Shade screen", "پردهٔ سایه"));
-    out[`${zone}.haf${n}`] = relay(place("Circulation fans", "فن‌های گردشی"));
-    out[`${zone}.climateHub${n}`] = hub(place("Climate hub", "هاب اقلیم"));
-    out[`${zone}.lightHub${n}`] = hub(place("Light hub", "هاب نور"));
-    out[`${zone}.co2Hub${n}`] = hub(place("CO2 hub", "هاب دی‌اکسید کربن"));
-    // the west compartment's tomatoes are a little warmer than the east's cucumbers
-    out[`${zone}.climate${n}`] = climate(place("Climate", "اقلیم"), comp ? 25.9 : 27.4, comp ? 63 : 61);
-    out[`${zone}.light${n}`] = light(place("Light", "نور"), comp ? 30.8 : 31.5);
-    out[`${zone}.co2${n}`] = co2(place("CO2", "دی‌اکسید کربن"), comp ? 448 : 436);
+    out[`${zone}.vents${n}`] = drive(place("Roof vents, west section", "دریچه‌های سقفی، بخش غربی"), 38);
+    out[`${zone}.ventsb${n}`] = drive(place("Roof vents, east section", "دریچه‌های سقفی، بخش شرقی"), 38);
+    out[`${zone}.haf${n}`] = drive(place("Circulation fans", "فن‌های گردشی"), 60);
+    if (nursery) {
+      out[`${zone}.curtain${n}`] = motor(place("Shade curtain motor", "موتور پردهٔ سایه"), 0);
+      out[`${zone}.mist${n}`] = relay(place("Mist line valve", "شیر خط مه‌پاش"));
+      out[`${zone}.benchHeat${n}`] = relay(place("Bench heating pump", "پمپ گرمایش میز"));
+    } else {
+      out[`${zone}.screen${n}`] = drive(place("Shade screen", "پردهٔ سایه"), 0);
+      out[`${zone}.fog${n}`] = relay(place("Fog line valve", "شیر خط مه‌پاش"));
+    }
+    // the tomatoes (west) run a little warmer than the cucumbers; the pads cool the air coming in, so it warms on its way to the fans
+    // (the nursery: the seedlings' air over the benches, warm and humid)
+    const t0 = nursery ? (comp ? 25.1 : 25.6) : comp ? 25.9 : 27.4, rh0 = nursery ? (comp ? 80 : 78) : comp ? 63 : 61;
+    const probes: [string, StoryDevice][] = [
+      ["climate", climate(place("Climate · fan end", "اقلیم · انتهای فن"), t0, rh0)],
+      ["climateMid", climate(place("Climate · middle", "اقلیم · میانه"), t0 - 1.1, rh0 + 4)],
+      ["climatePad", climate(place("Climate · pad end", "اقلیم · کنار پد"), t0 - 2.6, rh0 + 11)],
+      ["climateTop", climate(place("Climate · above the screen", "اقلیم · بالای پرده"), t0 + 4.3, rh0 - 17)],
+      ["light", light(place("Light", "نور"), comp ? 30.8 : 31.5)],
+      ["co2", co2(place("CO2", "دی‌اکسید کربن"), comp ? 448 : 436)],
+      ...(comp ? ([["soil", soil1(place("Substrate moisture", "رطوبت بستر"), 9)]] as [string, StoryDevice][]) : []),
+    ];
+    if (nursery) probes.splice(0, probes.length, ...probes.filter(([p]) => !["climateTop", "co2", "soil"].includes(p)));
+    if (nursery) probes.push(["soil", soil1(place("Tray moisture", "رطوبت سینی نشا"), comp ? 6 : 7)]);
+    const HUB: Record<string, [string, string]> = {
+      climate: ["Climate hub · fan end", "هاب اقلیم · انتهای فن"], climateMid: ["Climate hub · middle", "هاب اقلیم · میانه"], climatePad: ["Climate hub · pad end", "هاب اقلیم · کنار پد"],
+      climateTop: ["Climate hub · above the screen", "هاب اقلیم · بالای پرده"], light: ["Light hub", "هاب نور"], co2: ["CO2 hub", "هاب دی‌اکسید کربن"], soil: nursery ? ["Tray moisture hub", "هاب رطوبت سینی"] : ["Substrate hub", "هاب بستر"],
+    };
+    for (const [p, d] of probes) {
+      out[`${zone}.${p}${n}`] = d;
+      out[`${zone}.${p}Hub${n}`] = hub(place(...HUB[p]));
+    }
   }
+  out[`${zone}.doors`] = door(tx(`Roller doors · ${g.en}`, `درهای کرکره‌ای · ${g.fa}`));
   for (const f of fanRelays()) {
     const nn = String(f.n).padStart(2, "0");
     out[fanId(zone, f.n)] = relay(tx(`Fan ${nn} · ${g.en} ${SIDE[f.comp].en}`, `فن ${nn} · ${g.fa} ${SIDE[f.comp].fa}`));
   }
+  // the boiler house: the burner, each compartment's heating mixing valve, and the CO2 dosing valves at the tank
+  out[`${zone}.boiler`] = station(tx(`${g.en} boiler station`, `ایستگاه موتورخانهٔ ${g.fa}`));
+  out[`${zone}.burner`] = relay(tx(`Boiler burner · ${g.en}`, `مشعل دیگ · ${g.fa}`));
+  out[`${zone}.heat`] = drive(tx(`Heating mixing valve · ${g.en} west`, `شیر مخلوط گرمایش · ${g.fa} غربی`), 0);
+  out[`${zone}.heat2`] = drive(tx(`Heating mixing valve · ${g.en} east`, `شیر مخلوط گرمایش · ${g.fa} شرقی`), 0);
+  out[`${zone}.co2v`] = relay(tx(`CO2 dosing valve · ${g.en} west`, `شیر تزریق دی‌اکسید کربن · ${g.fa} غربی`));
+  out[`${zone}.co2v2`] = relay(tx(`CO2 dosing valve · ${g.en} east`, `شیر تزریق دی‌اکسید کربن · ${g.fa} شرقی`));
+  // the fertigation room and the water: its station, the zone valves (latching), the pumps, the feed's flow, the filters' pressure drop, the tanks' levels, the well
+  out[`${zone}.fert`] = station(tx(`${g.en} fertigation station`, `ایستگاه اتاق کودآبیاری ${g.fa}`));
+  for (let i = 1; i <= 8; i++) out[`${zone}.zone${i}`] = latching(tx(`Irrigation zone ${i} · ${g.en}`, `ناحیهٔ آبیاری ${i} · ${g.fa}`));
+  out[`${zone}.irrPump`] = relay(tx(`Irrigation pump 1 · ${g.en}`, `پمپ آبیاری ۱ · ${g.fa}`));
+  out[`${zone}.irrPump2`] = relay(tx(`Irrigation pump 2 · ${g.en}`, `پمپ آبیاری ۲ · ${g.fa}`));
+  out[`${zone}.dosing`] = relay(tx(`Dosing unit · ${g.en}`, `واحد تزریق کود · ${g.fa}`));
+  out[`${zone}.fogPump`] = relay(tx(`Fog pump · ${g.en}`, `پمپ مه‌پاش · ${g.fa}`));
+  out[`${zone}.feedFlow`] = flow(tx(`Feed header flow · ${g.en}`, `دبی خط تغذیه · ${g.fa}`), (s) => ([1, 2].some((k) => s.on[`${zone}.irrPump${k === 1 ? "" : "2"}`]) ? 9.6 : 0), 3184.2);
+  out[`${zone}.feedFlowHub`] = hub(tx(`Feed flow hub · ${g.en}`, `هاب دبی تغذیه · ${g.fa}`));
+  out[`${zone}.filterDp`] = pressure2(tx(`Disc filters, in and out · ${g.en}`, `فیلترهای دیسکی، ورود و خروج · ${g.fa}`), 3.1, (s) => (s.value[`${zone}.filterDp`] ? 0.62 : 0.18));
+  out[`${zone}.filterDpHub`] = hub(tx(`Filter pressure hub · ${g.en}`, `هاب فشار فیلتر · ${g.fa}`));
+  out[`${zone}.stockA`] = tank(tx(`Stock tank A · ${g.en}`, `مخزن محلول A · ${g.fa}`), () => 64.2);
+  out[`${zone}.stockB`] = tank(tx(`Stock tank B · ${g.en}`, `مخزن محلول B · ${g.fa}`), () => 58.7);
+  out[`${zone}.stockAHub`] = hub(tx(`Stock A level hub · ${g.en}`, `هاب سطح مخزن A · ${g.fa}`));
+  out[`${zone}.stockBHub`] = hub(tx(`Stock B level hub · ${g.en}`, `هاب سطح مخزن B · ${g.fa}`));
+  out[`${zone}.rawTank`] = tank(tx(`Raw water tank · ${g.en}`, `مخزن آب خام · ${g.fa}`), (s) => 71.5 + (s.on[`${zone}.wellPump`] ? Math.min(s.onAgo[`${zone}.wellPump`] ?? 0, 600) * 0.01 : 0));
+  out[`${zone}.treatedTank`] = tank(tx(`Treated water tank · ${g.en}`, `مخزن آب تصفیه‌شده · ${g.fa}`), () => 33.8);
+  out[`${zone}.rawTankHub`] = hub(tx(`Raw tank level hub · ${g.en}`, `هاب سطح مخزن خام · ${g.fa}`));
+  out[`${zone}.treatedTankHub`] = hub(tx(`Treated tank level hub · ${g.en}`, `هاب سطح مخزن تصفیه · ${g.fa}`));
+  out[`${zone}.wellPump`] = relay(tx(`Well pump · ${g.en}`, `پمپ چاه · ${g.fa}`));
+  out[`${zone}.wellFlow`] = flow(tx(`Well discharge flow · ${g.en}`, `دبی خروجی چاه · ${g.fa}`), (s) => (s.on[`${zone}.wellPump`] ? 14.2 : 0), 21873);
+  out[`${zone}.wellFlowHub`] = hub(tx(`Well flow hub · ${g.en}`, `هاب دبی چاه · ${g.fa}`));
+  if (nursery) return out;
+  // the yard's mast: the air and the light outside, the reference the house's chains compare with
+  out[`${zone}.outClimate`] = climate(tx(`Outdoor air · ${g.en}`, `هوای بیرون · ${g.fa}`), 31.2, 24);
+  out[`${zone}.outLight`] = light(tx(`Outdoor light · ${g.en}`, `نور بیرون · ${g.fa}`), 41.5);
+  out[`${zone}.outClimateHub`] = hub(tx(`Outdoor air hub · ${g.en}`, `هاب هوای بیرون · ${g.fa}`));
+  out[`${zone}.outLightHub`] = hub(tx(`Outdoor light hub · ${g.en}`, `هاب نور بیرون · ${g.fa}`));
   return out;
 }
 
@@ -132,7 +195,7 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   modem: dev({ en: "4G modem", fa: "مودم 4G" }, P.modem),
   server: dev({ en: "On-site server", fa: "سرور محلی" }, P.server),
   gateway: dev({ en: "Main gateway", fa: "گیت‌وی اصلی" }, P.gateway),
-  phone: dev({ en: "Farm manager", fa: "مدیر مزرعه" }, P.phone),
+  phone: dev({ en: "On-call phone", fa: "تلفن همراه مسئول" }, P.phone),
 
   // the water hub
   "water.station": station({ en: "Water hub station", fa: "ایستگاه تأسیسات آب" }),
@@ -166,10 +229,14 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "maize.climate": climate({ en: "Field B air", fa: "هوای مزرعهٔ ب" }, 29.6, 33),
   "maize.solar": solar({ en: "Solar unit · Field B", fa: "واحد خورشیدی · مزرعهٔ ب" }, 1),
   "maize.soil": soil({ en: "Soil moisture · Field B", fa: "رطوبت خاک · مزرعهٔ ب" }, 24, 33),
+  "maize.soil2": soil({ en: "Soil moisture · Field B, out in the circle", fa: "رطوبت خاک · مزرعهٔ ب، درون دایره" }, 38, 41),
+  "maize.soil2Hub": hub({ en: "Field B circle soil hub", fa: "هاب خاک درون دایرهٔ مزرعهٔ ب" }),
+  "maize.pressure": dev({ en: "Pivot inlet pressure", fa: "فشار ورودی پیوت" }, P.pressure, { structure: 94, row: (time, s) => clean(94, [s.on["maize.pivot"] === false ? 0.4 : 2.7 + wander(time, 5) * 0.04]) }),
+  "maize.pressureHub": hub({ en: "Pivot pressure hub", fa: "هاب فشار پیوت" }),
 
   // the greenhouses: a station per compartment, a relay per fan
   ...greenhouse("ghA"),
-  ...greenhouse("ghB"),
+  ...greenhouse("ghB", true),
   // the stages the platform switches (each its fans' relays together)
   "ghA.fan1": relay({ en: "Greenhouse A fans · stage 1", fa: "فن‌های گلخانهٔ الف · مرحلهٔ ۱" }),
   "ghA.fan2": relay({ en: "Greenhouse A fans · stage 2", fa: "فن‌های گلخانهٔ الف · مرحلهٔ ۲" }),
@@ -195,19 +262,60 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   // the drip main: 1.4 m³/h while a block is open, at the pressure the booster holds
   "orchard.flow": flow({ en: "Drip main flow", fa: "دبی خط قطره‌ای" }, (s) => (dripOpen(s) ? 1.4 : 0), 512.3),
   "orchard.pressure": dev({ en: "Drip main pressure", fa: "فشار خط قطره‌ای" }, P.pressure, { structure: 94, row: (time, s) => clean(94, [s.on["orchard.pump"] ? 2.1 + wander(time, 3) * 0.04 : 0.35]) }),
-  "orchard.soilHub1": hub({ en: "Soil station · main block", fa: "ایستگاه خاک · بلوک اصلی" }),
-  "orchard.soilHub2": hub({ en: "Soil station · Golab block", fa: "ایستگاه خاک · بلوک گلاب" }),
-  "orchard.soil1": soil3({ en: "Soil moisture · main block", fa: "رطوبت خاک · بلوک اصلی" }, 18, 27, 34),
-  "orchard.soil2": soil3({ en: "Soil moisture · Golab block", fa: "رطوبت خاک · بلوک گلاب" }, 22, 31, 38),
+  // a soil station in every block: three depths, wetter where it was watered last
+  ...Object.fromEntries(
+    (
+      [
+        ["1", "main block", "بلوک اصلی", [18, 27, 34]],
+        ["2", "Golab block", "بلوک گلاب", [22, 31, 38]],
+        ["3", "netted block", "بلوک توری", [15, 24, 31]],
+        ["4", "front block", "بلوک جلو", [26, 33, 40]],
+        ["5", "south orchard, west", "باغ جنوبی، غرب", [21, 29, 35]],
+        ["6", "south orchard, east", "باغ جنوبی، شرق", [24, 30, 37]],
+        ["7", "south orchard, back", "باغ جنوبی، عقب", [19, 28, 36]],
+      ] as const
+    ).flatMap(([n, en, fa, [a, b, c]]) => [
+      [`orchard.soilHub${n}`, hub({ en: `Soil station · ${en}`, fa: `ایستگاه خاک · ${fa}` })],
+      [`orchard.soil${n}`, soil3({ en: `Soil moisture · ${en}`, fa: `رطوبت خاک · ${fa}` }, a, b, c)],
+    ]),
+  ),
+  // the canopy's air: under the net it is a little cooler and more humid than in the open; the low corner is coolest at night
+  "orchard.canopyNet": climate({ en: "Canopy air · under the net", fa: "هوای تاج درخت · زیر توری" }, 26.4, 41),
+  "orchard.canopy": climate({ en: "Canopy air · open block", fa: "هوای تاج درخت · بلوک باز" }, 28.1, 34),
+  "orchard.canopyLow": climate({ en: "Canopy air · low corner", fa: "هوای تاج درخت · گوشهٔ گود" }, 26.9, 38),
+  "orchard.canopyNetHub": hub({ en: "Canopy hub · under the net", fa: "هاب تاج درخت · زیر توری" }),
+  "orchard.canopyHub": hub({ en: "Canopy hub · open block", fa: "هاب تاج درخت · بلوک باز" }),
+  "orchard.canopyLowHub": hub({ en: "Canopy hub · low corner", fa: "هاب تاج درخت · گوشهٔ گود" }),
+  "orchard.frost": relay({ en: "Frost fan · north orchard", fa: "فن ضدیخ · باغ شمالی" }),
+  "orchard.frost2": relay({ en: "Frost fan · south orchard", fa: "فن ضدیخ · باغ جنوبی" }),
+  // the cold room: its compressor, its door's contact, its air
+  "orchard.coldComp": relay({ en: "Cold room compressor", fa: "کمپرسور سردخانه" }),
+  "orchard.coldDoor": door({ en: "Cold room door", fa: "در سردخانه" }),
+  "orchard.coldHub": hub({ en: "Cold room air hub", fa: "هاب هوای سردخانه" }),
+  "orchard.cold": climate({ en: "Cold room air", fa: "هوای سردخانه" }, 1.6, 91),
+  "orchard.filterDp": pressure2({ en: "Garden filters, in and out", fa: "فیلترهای باغ، ورود و خروج" }, 2.6, (s) => (s.value["orchard.filterDp"] ? 0.55 : 0.21)),
+  "orchard.filterDpHub": hub({ en: "Garden filter pressure hub", fa: "هاب فشار فیلتر باغ" }),
 
   // the grain store
   "grain.station": station({ en: "Grain store station", fa: "ایستگاه انبار غله" }),
-  "grain.climate": climate({ en: "Grain store air", fa: "هوای انبار غله" }, 23.7, 58),
+  "grain.climate": climate({ en: "Outside air · grain yard", fa: "هوای بیرون · انبار غله" }, 23.7, 41),
   "grain.hub": hub({ en: "Grain store hub", fa: "هاب انبار غله" }),
   "grain.fan": relay({ en: "Bin 1 aeration fan", fa: "فن هوادهی سیلوی ۱" }),
   "grain.fan2": relay({ en: "Bin 2 aeration fan", fa: "فن هوادهی سیلوی ۲" }),
   "grain.fan3": relay({ en: "Bin 3 aeration fan", fa: "فن هوادهی سیلوی ۳" }),
   "grain.fan4": relay({ en: "Bin 4 aeration fan", fa: "فن هوادهی سیلوی ۴" }),
+  // each bin: how full it is, and the air in its headspace (the grain dried in at 13 %; its air is a little damp and warm)
+  ...Object.fromEntries(
+    [1, 2, 3, 4].flatMap((n) => {
+      const fa = "۰۱۲۳۴۵۶۷۸۹"[n];
+      return [
+        [`grain.bin${n}Level`, tank({ en: `Bin ${n} fill`, fa: `پرشدگی سیلوی ${fa}` }, () => [82, 64, 47, 21][n - 1])],
+        [`grain.bin${n}LevelHub`, hub({ en: `Bin ${n} level hub`, fa: `هاب سطح سیلوی ${fa}` })],
+        [`grain.bin${n}Air`, climate({ en: `Bin ${n} headspace air`, fa: `هوای بالای غلهٔ سیلوی ${fa}` }, 27.8 - n * 0.3, 63 + n)],
+        [`grain.bin${n}AirHub`, hub({ en: `Bin ${n} air hub`, fa: `هاب هوای سیلوی ${fa}` })],
+      ];
+    }),
+  ),
 
   // the weather station by the office: its station, its probes, and the wind as its Sensor Hubs read it on their 4–20 mA inputs
   "weather.station": station({ en: "Weather station", fa: "ایستگاه هواشناسی" }),

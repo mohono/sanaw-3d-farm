@@ -9,8 +9,7 @@ import { Frame, Near, type Builders } from "../kit/scene";
 import { signBoard, type SignText } from "../kit/signs";
 import { gatherPaint, siteMaterials, type SiteFinish } from "../kit/site";
 import { Boiler, buildBoiler } from "./Boiler";
-import { Crew } from "./Crew";
-import { Crop } from "./Crop";
+import { Nursery } from "./Nursery";
 import { buildFans, Fans } from "./Fans";
 import { buildRoom, Room } from "./Fertigation";
 import { Fog } from "./Fog";
@@ -101,7 +100,7 @@ export function SecondGreenhouse() {
       ))}
       <Frame matrix={MIRROR}>
         <Structure />
-        <Crop />
+        <Nursery />
         <Fans />
         <PadWall />
         <Vents />
@@ -112,7 +111,6 @@ export function SecondGreenhouse() {
         <Room />
         <Boiler />
         <Packing />
-        <Crew />
       </Frame>
       <Near rect={frontLot} r={110}>
         {boards.map((b, i) => (

@@ -6,7 +6,7 @@ import { SecondGreenhouse } from "./Blocks";
 import { PAINTED, paintMaterial } from "./paint";
 import { refreshShadows, type Tier } from "../perf";
 import { buildBoiler, Boiler, co2Puffs, plumePuffs } from "./Boiler";
-import { gh, jumpClimate, stepClimate } from "./climate";
+import { GATE, gh, jumpClimate, stepClimate } from "./climate";
 import { Crew } from "./Crew";
 import { Crop } from "./Crop";
 import { buildFans, Fans, hazePuffs } from "./Fans";
@@ -71,7 +71,12 @@ export function Greenhouse({ tier }: { tier: Tier }) {
     const first = [...fogPuffs(low), ...hazePuffs(low), ...plumePuffs(low), ...co2Puffs(low), ...wellPuffs(low)];
     // and the second greenhouse's, its mirror image
     const b = blocks[1];
-    const second = first.map((p) => ({ ...p, o: [p.o[0], p.o[1], blockZ(b, p.o[2])] as [number, number, number], v: [p.v[0], p.v[1], -p.v[2]] as [number, number, number] }));
+    // (the nursery's fog lines are its mist lines, low over the benches, switched on their own)
+    const mistOf: Record<number, number> = { [GATE.fog0]: GATE.mist0, [GATE.fog1]: GATE.mist1 };
+    const second = first.map((p) => {
+      const mist = p.gate in mistOf;
+      return { ...p, o: [p.o[0], mist ? p.o[1] - 2.9 : p.o[1], blockZ(b, p.o[2])] as [number, number, number], v: [p.v[0], p.v[1], -p.v[2]] as [number, number, number], gate: mistOf[p.gate] ?? p.gate, ...(mist ? { s0: 0.7, s1: 2.4, life: 3.5 } : {}) };
+    });
     return [...first, ...second];
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => refreshShadows(), []);

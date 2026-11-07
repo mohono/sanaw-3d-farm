@@ -1,3 +1,4 @@
+import { storyOn } from "../story/now";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -417,7 +418,8 @@ export function GrainYard() {
   }, []);
   const fans = useRef<(THREE.Mesh | null)[]>([]);
   useLayoutEffect(() => refreshShadows(), []);
-  useFrame((_, delta) => fans.current.forEach((m, i) => m && (m.rotation.z += Math.min(delta, 0.1) * (11 + i))));
+  // each bin's aeration fan runs, unless the platform story has its relay off (a chain switches them on at dusk)
+  useFrame((_, delta) => fans.current.forEach((m, i) => m && storyOn(i ? `grain.fan${i + 1}` : "grain.fan") !== false && (m.rotation.z += Math.min(delta, 0.1) * (11 + i))));
 
   return (
     <group name="grain-yard">

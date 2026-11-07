@@ -1,15 +1,43 @@
 {
-  "arrival": [
+  "today": [
+    "road2",
     "traffic2",
+    "water"
+  ],
+  "digital": [
+    "railway",
+    "settlements",
     "water"
   ],
   "weather": [
     "birds",
+    "cows",
+    "fences",
     "railway",
     "road",
+    "road2",
     "traffic2",
-    "trees",
     "water"
+  ],
+  "greenhouse": [
+    "birds",
+    "cows",
+    "road2",
+    "settlements",
+    "traffic2",
+    "water"
+  ],
+  "nursery": [
+    "birds",
+    "turbines",
+    "water"
+  ],
+  "garden": [
+    "settlements"
+  ],
+  "fields": [
+    "traffic",
+    "turbines"
   ],
   "grain": [
     "birds",
@@ -24,35 +52,9 @@
     "trees",
     "water"
   ],
-  "greenhouse": [
-    "birds",
-    "cows",
-    "road2",
-    "settlements",
-    "traffic2",
-    "water"
-  ],
-  "orchard": [
-    "cows",
-    "traffic2",
-    "water"
-  ],
-  "pivot": [
-    "traffic"
-  ],
-  "water": [
-    "birds",
-    "forests",
-    "greenhouse",
-    "orchard",
-    "power",
-    "road",
-    "traffic",
-    "trees",
-    "turbines"
-  ],
   "office": [
     "cows",
+    "road2",
     "traffic2",
     "water"
   ]

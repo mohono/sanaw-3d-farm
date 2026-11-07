@@ -1,0 +1,1 @@
+{"duration":14.32,"cues":[{"t":1.4,"name":"run","at":"server"},{"t":2.11,"name":"node","node":"n1","device":"ghA.filterDp","value":"0.62 bar"},{"t":2.11,"name":"data","from":"ghA.filterDp","to":"server","v":"3.12 · 2.50 · 0.62 bar"},{"t":5,"name":"node","node":"n2","value":"ارسال شد"},{"t":5,"name":"sms"},{"t":8.71,"name":"node","node":"n3"}]}

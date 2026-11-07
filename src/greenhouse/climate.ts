@@ -14,7 +14,7 @@ export const PERIOD = 180;
 const ZONES = 8, SHIFT = 12, REST = 24;
 const FAN_TOP = 19;
 
-export const GATE = { fog0: 0, fog1: 1, haze0: 2, haze1: 3, plume: 4, co2: 5, splash: 6, pad: 7 } as const;
+export const GATE = { fog0: 0, fog1: 1, haze0: 2, haze1: 3, plume: 4, co2: 5, splash: 6, pad: 7, mist0: 8, mist1: 9 } as const;
 
 /** The clock as a shader uniform, shared by reference. */
 export const ghTime = { value: 0 };
@@ -29,17 +29,19 @@ export const gh = {
   /** per compartment */
   padWet: [0, 0],
   vent: [0, 0],
-  /** roof vent angle, radians, for the hinge */
-  ventAngle: [0, 0],
-  /** rack travel, metres */
-  ventLift: [0, 0],
+  /** each vent section's opening, 0–1: two per compartment (its west and east four spans), each on its own drive */
+  section: [0, 0, 0, 0],
+  /** roof vent angle, radians, for the hinge, per section */
+  ventAngle: [0, 0, 0, 0],
+  /** rack travel, metres, per section */
+  ventLift: [0, 0, 0, 0],
   haf: [0, 0],
   hafAngle: [0, 0],
   screen: [0, 0],
   /** 0: well motor fan, 1: pumps and mixers, 2: packing and boiler auxiliaries */
   spin: [0, 0, 0],
   /** sprite layers' strength, see GATE */
-  gate: [0, 0, 0, 0, 0.55, 0.5, 1, 0],
+  gate: [0, 0, 0, 0, 0.55, 0.5, 1, 0, 0, 0],
   /** active irrigation zone, -1 between shifts; and the x range it waters */
   zone: -1,
   zoneRange: [0, 0],
@@ -66,18 +68,24 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
     // then the compartment stays in its cooling mode, as it must for its fans to run
     const story = c === 0 ? [1, 2, 3].map((k) => storyOn(`ghA.fan${k}`)) : [];
     // and the compartment's own modules, when a rule chain drives them: the roof vents' drive (a level), the pad pump, the screen's drive
-    const sfx = c ? "2" : "", ventSet = storyLevel(`ghA.vents${sfx}`), padSet = storyOn(`ghA.pad${sfx}`), screenSet = storyLevel(`ghA.screen${sfx}`);
+    const sfx = c ? "2" : "", ventSet = storyLevel(`ghA.vents${sfx}`), ventSetB = storyLevel(`ghA.vents${sfx}b`), padSet = storyOn(`ghA.pad${sfx}`), screenSet = storyLevel(`ghA.screen${sfx}`);
+    const hafSet = storyLevel(`ghA.haf${sfx}`), fogSet = storyOn(`ghA.fog${sfx}`);
     const driven = story.some((x) => x !== undefined) || ventSet !== undefined || padSet !== undefined;
     const cooling = driven ? (ventSet ?? 1) < 0.05 || !!padSet || story.some(Boolean) : (block + c) % 2 === 0;
     gh.mode[c] = cooling ? 0 : 1;
     // vents first: shut before the fans start, open only after they have stopped (a drive moves the rack at its own pace)
     const ventTo = ventSet ?? (cooling ? 0 : tau > 10 ? 0.86 + 0.14 * Math.sin(tau * 0.09) : gh.vent[c]);
     gh.vent[c] = approach(gh.vent[c], ventTo, dt * (ventSet !== undefined ? 0.12 : 0.05));
-    gh.ventAngle[c] = gh.vent[c] * 0.62;
-    gh.ventLift[c] = gh.vent[c] * 1.45;
+    // each section follows its own drive when a chain sets it, else the compartment's opening
+    ([ventSet, ventSetB ?? ventSet] as const).forEach((set, h) => {
+      const k = c * 2 + h;
+      gh.section[k] = set !== undefined ? approach(gh.section[k], set, dt * 0.12) : gh.vent[c];
+      gh.ventAngle[k] = gh.section[k] * 0.62;
+      gh.ventLift[k] = gh.section[k] * 1.45;
+    });
     const wet = padSet ?? (cooling && tau > 4);
     gh.padWet[c] = approach(gh.padWet[c], wet ? 1 : 0, dt * (wet ? 0.05 : 0.018));
-    gh.haf[c] = approach(gh.haf[c], cooling ? 0.25 : 1, dt * 0.4);
+    gh.haf[c] = approach(gh.haf[c], hafSet ?? (cooling ? 0.25 : 1), dt * 0.4);
     gh.hafAngle[c] = (gh.hafAngle[c] + gh.haf[c] * dt * 15) % 6283.185;
     gh.screen[c] = approach(gh.screen[c], screenSet ?? (cooling ? 0.62 : 0), dt / (screenSet !== undefined ? 20 : 45));
     for (let k = 0; k < 3; k++) {
@@ -87,15 +95,26 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
       gh.fanAngle[g] = (gh.fanAngle[g] + gh.fanSpeed[g] * dt) % 6283.185;
       gh.shutter[g] = approach(gh.shutter[g], gh.fanSpeed[g] > 2 ? -1.2 : 0, dt * 1.6);
     }
-    const fog = !cooling && tau > 35 && (tau - 35) % 34 < 15;
+    const fog = fogSet ?? (!cooling && tau > 35 && (tau - 35) % 34 < 15);
     gh.gate[GATE.fog0 + c] = approach(gh.gate[GATE.fog0 + c], fog ? 1 : 0, dt * (fog ? 0.5 : 0.22));
     const running = (gh.fanSpeed[c * 3] + gh.fanSpeed[c * 3 + 1] + gh.fanSpeed[c * 3 + 2]) / (3 * FAN_TOP);
     gh.gate[GATE.haze0 + c] = running * gh.padWet[c];
+    // the nursery's mist lines (Greenhouse B): pulsing through the warm evening, or as a chain switches them
+    const mistSet = storyOn(`ghB.mist${sfx}`);
+    const mist = mistSet ?? (tau + c * 40) % 50 < 9;
+    gh.gate[GATE.mist0 + c] = approach(gh.gate[GATE.mist0 + c], mist ? 1 : 0, dt * (mist ? 0.8 : 0.3));
   }
   gh.gate[GATE.pad] = Math.max(gh.padWet[0], gh.padWet[1]);
+  // the CO2 vaporiser's plume: dosing, unless a chain has shut both compartments' valves
+  const co2 = [storyOn("ghA.co2v"), storyOn("ghA.co2v2")];
+  const dosing = co2.every((x) => x === undefined) ? true : co2.some(Boolean);
+  gh.gate[GATE.co2] = approach(gh.gate[GATE.co2], dosing ? 0.5 : 0, dt * 0.15);
 
   const cycle = ZONES * SHIFT + REST, at = gh.t % cycle;
   gh.zone = at < ZONES * SHIFT ? Math.floor(at / SHIFT) : -1;
+  // a fertigation chain opens the zones' latching valves one at a time: the zone it has open waters
+  const told = Array.from({ length: ZONES }, (_, i) => storyOn(`ghA.zone${i + 1}`));
+  if (told.some((x) => x !== undefined)) gh.zone = told.findIndex(Boolean);
   gh.dosing = gh.zone >= 0;
   if (gh.zone >= 0) {
     const [a, b] = zoneOf(gh.zone);
@@ -103,7 +122,7 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
     gh.zoneRange[1] = b;
   } else gh.zoneRange[0] = gh.zoneRange[1] = 1e6;
 
-  gh.wellOn = gh.t % 300 < 255;
+  gh.wellOn = storyOn("ghA.wellPump") ?? gh.t % 300 < 255;
   gh.gate[GATE.splash] = approach(gh.gate[GATE.splash], gh.wellOn ? 1 : 0, dt * 0.5);
   gh.spin[0] = (gh.spin[0] + (gh.wellOn ? 16 : 0) * dt) % 6283.185;
   gh.spin[1] = (gh.spin[1] + 14 * dt) % 6283.185;

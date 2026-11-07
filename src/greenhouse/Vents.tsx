@@ -12,11 +12,14 @@ import { archY, FINE_DETAIL, house, spanX, ventT } from "./layout";
 // row of film-covered frames hinged at the ridge, one to a bay, closing the opening left in the
 // film. A gear-motor on each span turns a torque tube along the roof; a pinion at every truss
 // drives a toothed rack straight up against the frame's sill. An insect net stays in the opening.
-// All of one compartment's vents move as one, about 35° at most; they are the machine you can
+// Each compartment's vents are two sections, its west and its east four spans, each turned by its
+// own Variable Drive Controller (smart/Network.tsx), about 35° at most; they are the machine you can
 // read best from the hero view.
 
 const { z0, spans, bays, bay, span, ridge, y: Y } = house;
 const SEGS = 3;
+/** A span's vent section: compartment × 2, then its west (0) or east (1) four spans. */
+export const ventSection = (s: number) => (s < 8 ? 0 : 2) + ((s % 8) < 4 ? 0 : 1);
 
 /** The arch from the ridge down to the sill, x offsets from the ridge. */
 function slope() {
@@ -33,7 +36,7 @@ function flaps() {
   const film: THREE.BufferGeometry[] = [], frame: THREE.BufferGeometry[] = [];
   const pts = slope();
   for (let s = 0; s < spans; s++) {
-    const xm = spanX(s) + span / 2, comp = s < 8 ? 0 : 1;
+    const xm = spanX(s) + span / 2, comp = ventSection(s);
     const hy = ridge + Y;
     for (let b = 0; b < bays; b++) {
       const za = z0 + b * bay + 0.03, zb = za + bay - 0.06;
@@ -87,7 +90,7 @@ function racks() {
   const LEN = 1.7;
   const topY = archY(ventT) + Y - 0.02;
   for (let s = 0; s < spans; s++) {
-    const x = spanX(s) + span - sill, comp = s < 8 ? 0 : 1;
+    const x = spanX(s) + span - sill, comp = ventSection(s);
     for (let b = 0; b <= bays; b += 2) {
       const z = Math.min(z0 + b * bay + 0.3, house.z1 - 0.3);
       const rack = box3(x - 0.012, x + 0.012, topY - LEN, topY, z - 0.02, z + 0.02);
@@ -147,7 +150,7 @@ export function Vents() {
     lift.onBeforeCompile = (sh) => {
       sh.uniforms.uLift = { value: gh.ventLift };
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float aGroup;\nattribute vec3 aPivot;\nuniform float uLift[2];")
+        .replace("#include <common>", "#include <common>\nattribute float aGroup;\nattribute vec3 aPivot;\nuniform float uLift[4];")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y += uLift[int(aGroup + 0.5)];");
     };
     lift.customProgramCacheKey = () => "gh-rack";
