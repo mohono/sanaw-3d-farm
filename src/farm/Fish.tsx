@@ -118,6 +118,8 @@ export function Fish({ low }: { low: boolean }) {
     for (const f of population) {
       swim(p, f, now, t, phase);
       const distance = eye.distanceTo(p);
+      // Keep swimmers clear of the underwater inspection lens.
+      if (distance < 1.15) continue;
       swim(q, f, next, t + dt, nextPhase).sub(p);
       const yaw = -Math.atan2(q.z, q.x);
       const depth = surface - p.y;

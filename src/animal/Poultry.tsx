@@ -1,3 +1,4 @@
+import { hen } from "./hen";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -11,6 +12,9 @@ import type { Tier } from "../perf";
 import { beds, feedTruck, cutaways, houses, names, poultry, poultryGate } from "./layout";
 import { feedLines, flocks, henAt } from "./motion";
 import { Instances, oval, Site, Structure, Worker } from "./Site";
+import { Near } from "../kit/scene";
+import { Brooder, Incubator, Ventilation } from "./Hatchery";
+import { EggLine, Feed, SiloGauge } from "./Layers";
 import { vehicle } from "./vehicles";
 
 const floor = groundAt(460, -76) + 0.13;
@@ -77,7 +81,7 @@ function build() {
       );
       p.add("lamp", vcyl(x, z, y + 3.2, y + 3.71, 0.26, 12, 0.04));
     }
-    for (const z of feedLines[i]) {
+    for (const z of feedLines[i].slice(0, 3)) {
       p.add(
         "galv",
         tube(V(cutaway.x0, y + 0.54, z), V(cutaway.x1, y + 0.54, z), 0.048),
@@ -140,41 +144,21 @@ function build() {
 
 const birdsBounds = cutaways.map((b) => new THREE.Sphere(V((b.x0 + b.x1) / 2, floor, (b.z0 + b.z1) / 2), 18));
 const fansBounds = new THREE.Sphere(V(514, floor + 1.6, -82), 60);
+const activeFlocks = flocks.map((flock) => flock.slice(0, 192));
 function Birds({ tier }: { tier: Tier }) {
   const { body, head, shadow, disc, distant, wing } = useMemo(() => {
-    const cream = "#fff2d6",
-      red = "#be3826",
-      gold = "#e8952d";
+    const cream = "#fff2d6";
     return {
-      body: mergeGeometries([
-        tint(oval(0, 0.18, 0, 0.196, 0.136, 0.123, 8), cream),
-        tint(oval(-0.15, 0.27, 0, 0.11, 0.062, 0.08, 7), "#ead8ba"),
-        ...[-1, 1].flatMap((s) => [
-          tint(oval(-0.025, 0.178, s * 0.086, 0.139, 0.09, 0.05, 7), "#f4e3bf"),
-          tint(vcyl(0, s * 0.05, 0, 0.13, 0.013, 5), gold),
-        ]),
-      ]),
-      wing: mergeGeometries([
-        tint(oval(-0.02, 0, 0.12, 0.15, 0.038, 0.165, 8), cream),
-        ...Array.from({ length: 5 }, (_, i) => tint(oval(-0.135 + i * 0.055, 0, 0.265 - i * 0.012, 0.048, 0.02, 0.135, 7), "#e7daba")),
-      ]),
-      head: mergeGeometries([
-        tint(oval(0.038, 0.07, 0, 0.065, 0.11, 0.063, 8), cream),
-        tint(oval(0.086, 0.15, 0, 0.068, 0.064, 0.056, 8), cream),
-        tint(oval(0.08, 0.214, 0, 0.047, 0.026, 0.019, 7), red),
-        tint(oval(0.13, 0.095, 0, 0.02, 0.037, 0.017, 6), red),
-        tint(tube(V(0.13, 0.15, 0), V(0.19, 0.136, 0), 0.029, 6, 0.003), gold),
-        ...[-1, 1].map((s) => tint(oval(0.11, 0.171, 0.05 * s, 0.009, 0.009, 0.009, 5), "#29180d")),
-      ]),
+      ...hen(),
       distant: tint(oval(0, 0.18, 0, 0.22, 0.155, 0.14, 5), cream),
       shadow: shadowPatch(0.54),
       disc: softDisc(),
     };
   }, []);
-  const flyers = useMemo(() => flocks.map((flock) => flock.flatMap((h, i) => (h.canFly ? [i] : []))), []);
-  const poses = useMemo(() => flocks.map((flock) => flock.map((h) => ({ time: NaN, state: henAt(h, 0) }))), []);
+  const flyers = useMemo(() => activeFlocks.map((flock) => flock.flatMap((h, i) => (h.canFly ? [i] : []))), []);
+  const poses = useMemo(() => activeFlocks.map((flock) => flock.map((h) => ({ time: NaN, state: henAt(h, 0) }))), []);
   // Share the models while each house selects its own level of detail.
-  return flocks.map((flock, house) => {
+  return activeFlocks.map((flock, house) => {
     const bounds = birdsBounds[house];
     const common = { count: flock.length, range: tier === "low" ? 90 : 150, bounds };
     function state(i: number, t: number) {
@@ -203,7 +187,14 @@ function Birds({ tier }: { tier: Tier }) {
     }
     return (
       <group key={house} name={`poultry-flock-${house + 1}`}>
-        <Instances bounds={bounds} minRange={common.range} range={440} count={flock.length} geo={distant} pose={(o, i, t) => pose(o, i, t, "body")} />
+        <Instances
+          bounds={bounds}
+          minRange={common.range}
+          range={440}
+          count={flock.length}
+          geo={distant}
+          pose={(o, i, t) => pose(o, i, t, "body")}
+        />
         <Instances {...common} geo={body} pose={(o, i, t) => pose(o, i, t, "body")} />
         <Instances {...common} geo={head} pose={(o, i, t) => pose(o, i, t, "head")} />
         <Instances
@@ -260,6 +251,32 @@ export function Poultry({ tier }: { tier: Tier }) {
         }}
       />
       <Birds tier={tier} />
+      <Near rect={cutaways[0]} r={47}>
+        <group position={[461, floor + 0.026, -124]}>
+          <Brooder />
+          <group position-x={6}>
+            <Incubator />
+          </group>
+          <group position-x={-6}>
+            <Ventilation />
+          </group>
+        </group>
+      </Near>
+      <Near rect={cutaways[1]} r={47}>
+        <group position={[461, floor + 0.026, -76]}>
+          <Feed />
+        </group>
+      </Near>
+      <Near rect={{ x0: 404, x1: 408, z0: -80, z1: -76 }} r={47}>
+        <group position={[406, floor, -78]}>
+          <SiloGauge />
+        </group>
+      </Near>
+      <Near rect={cutaways[2]} r={47}>
+        <group position={[461, floor + 0.026, -28]}>
+          <EggLine />
+        </group>
+      </Near>
     </>
   );
 }

@@ -6,6 +6,7 @@ import type { Tier } from "../perf";
 import { barns, paddocks, dairy, dairyGate, names, parlor, passage, calfPens, trough } from "./layout";
 import { Site, Structure } from "./Site";
 import { Sheep } from "./Sheep";
+import { DairyStations } from "./DairyStations";
 import { Herd } from "./Herd";
 import { vehicle } from "./vehicles";
 
@@ -104,8 +105,10 @@ function build() {
     ),
   );
   for (const z of [z0 + 5, z0 + 12]) {
-    for (const height of [1.16, 2.46]) p.add("galv", tube(V(x0 + 1, y + height, z), V(x1 - 1, y + height, z), 0.067));
-    for (let i = 0; i < 9; i++) {
+    const robotic = z === z0 + 12;
+    for (const height of [1.16, 2.46])
+      p.add("galv", tube(V(x0 + 1, y + height, z), V(robotic && height < 2 ? x1 - 9 : x1 - 1, y + height, z), 0.067));
+    for (let i = 0; i < (robotic ? 6 : 9); i++) {
       const x = x0 + 1.4 + i * 2.9;
       rail(p, [point(x, z - 1.2), point(x + 1.3, z + 1.2)], 1.25, "galvDark");
       p.add("galv", vcyl(x, z, y, y + 2.55, 0.034));
@@ -150,6 +153,7 @@ export function Dairy({ tier }: { tier: Tier }) {
     <>
       <Structure build={build} />
       <Herd tier={tier} />
+      <DairyStations />
       <Sheep tier={tier} />
     </>
   );

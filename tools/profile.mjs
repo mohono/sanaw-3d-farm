@@ -5,7 +5,7 @@
 //   2. each scene part drawn alone into a full-size target: its own cost (overdraw makes these add up
 //      to more than the whole, so read them as a ranking)
 //
-//   node tools/profile.mjs [--gpu intel|nvidia] [--size 1920x1080] [--times 20,95] [--warm 45] [--query "real=1&tour=1"] [--port 5180]
+//   node tools/profile.mjs [--gpu intel|nvidia] [--size 1920x1080] [--steps climate,pond] [--warm 45] [--query "real=1&tour=1"] [--port 5180]
 import puppeteer from "puppeteer-core";
 
 const arg = (name, dflt) => {
@@ -15,7 +15,7 @@ const arg = (name, dflt) => {
 const query = arg("query", "real=1&tour=1");
 const gpu = arg("gpu", "intel");
 const [width, height] = arg("size", "1920x1080").split("x").map(Number);
-const times = arg("times", "95").split(",").map(Number);
+const steps = arg("steps", "climate").split(",");
 const warm = Number(arg("warm", "45"));
 const port = arg("port", "5180");
 const env = { ...process.env };
@@ -38,11 +38,12 @@ try {
     return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "unknown";
   });
   console.log(`GPU ${name} | ${width}x${height}`);
-  await page.evaluate((t) => { window.__tour.setPlaying(false); window.__tour.seek(t); }, times[0]);
+  await page.evaluate((t) => { window.__tour.go(t); window.__tour.hold(); }, steps[0]);
   await sleep(warm);
 
-  for (const t of times) {
-    await page.evaluate((x) => window.__tour.seek(x), t);
+  for (const t of steps) {
+    await page.evaluate((x) => { window.__tour.go(x); window.__tour.hold(); }, t);
+    await page.waitForFunction(id => document.querySelector('[data-step="' + id + '"][data-moving=false]'), {timeout: 120000}, t);
     await sleep(4);
     const r = await page.evaluate(async () => {
       const renderer = window.__gl, gl = renderer.getContext(), THREE = window.__THREE, scene = window.__scene, camera = window.__camera;
@@ -94,8 +95,6 @@ try {
       const top = parts.filter((p) => p.name.startsWith("part:") && p.name !== "part:farm").concat(parts.filter((p) => p.name.startsWith("farm:")));
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
       const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
-      // the tour switches parts on and off every frame: hold it while parts are switched here
-      window.__partsFrozen = true;
       const saved = new Map();
       scene.traverse((o) => saved.set(o, o.visible));
       const timeAlone = async () => {
@@ -134,11 +133,10 @@ try {
       scene.background = bg;
       each["background is"] = bg ? 1 : 0;
       for (const [o, v] of saved) o.visible = v;
-      window.__partsFrozen = false;
       rt.dispose();
       return { frame, each };
     });
-    console.log(`\n── tour ${t} s ──  whole frame on the GPU: ${r.frame.total.toFixed(1)} ms (at most ${(1000 / r.frame.total).toFixed(0)} fps), ${r.frame.calls.toFixed(0)} render calls`);
+    console.log(`\n── tour ${t} ──  whole frame on the GPU: ${r.frame.total.toFixed(1)} ms (at most ${(1000 / r.frame.total).toFixed(0)} fps), ${r.frame.calls.toFixed(0)} render calls`);
     for (const [k, v] of Object.entries(r.frame)) if (k !== "total" && k !== "calls") console.log(`   ${k.padEnd(22)} ${v.toFixed(1).padStart(6)} ms`);
     console.log("   parts drawn alone:");
     for (const [k, v] of Object.entries(r.each).sort((a, b) => b[1] - a[1])) if (v >= 0.3) console.log(`   ${k.padEnd(22)} ${v.toFixed(1).padStart(6)} ms`);

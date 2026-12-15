@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { storyLevel, storyOn } from "../story/now";
 import { farmClock } from "../kit/clock";
 import { hoop, vcyl } from "../kit/build";
 import { box3, Parts, tube, V } from "../kit/geo";
@@ -112,7 +113,7 @@ export class DeviceSet {
     if (!SPEC[kind].name) {
       // no plate: its lamp only
       const led = V(w / 2 - 0.03, -h / 2 + 0.025, d + 0.004).applyMatrix4(m);
-      this.lamp(led);
+      this.lamp(led, id);
       if (id) this.leds.set(id, led);
       return;
     }
@@ -124,7 +125,7 @@ export class DeviceSet {
     this.plates.push(plate.applyMatrix4(m));
     // the lamp: bottom right of the lid
     const led = V(w / 2 - 0.03, -h / 2 + 0.03, d + 0.004).applyMatrix4(m);
-    this.lamp(led);
+    this.lamp(led, id);
     if (id) this.leds.set(id, led);
   }
 
@@ -152,8 +153,14 @@ export class DeviceSet {
     this.p.add("dark", tube(V(cx, y + h / 2, cz), V(foot.x + ox * (r + 0.02), foot.y + 6.2, foot.z + oz * (r + 0.02)), 0.012, 5));
   }
 
-  lamp(at: THREE.Vector3) {
-    this.lamps.push({ at: [at.x, at.y, at.z], color: LED, on: blinking(), size: 0.008 });
+  lamp(at: THREE.Vector3, id?: string) {
+    const blink = blinking();
+    const status = () => {
+      if (!id) return blink();
+      const level = storyLevel(id);
+      return storyOn(id) ?? (level === undefined ? blink() : level > 0);
+    };
+    this.lamps.push({ at: [at.x, at.y, at.z], color: LED, on: status, size: 0.008 });
   }
 
   /** The Climate Probe, hung by its top at (x, y, z): its black head over a stack of white vented plates (the shield keeps the sun off the sensor). */
@@ -176,7 +183,7 @@ export class DeviceSet {
     this.p.add("dark", new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.2, 18).rotateZ(Math.PI / 2).translate(x, y, z));
     this.p.add("dark", box3(x - 0.06, x + 0.06, y + r + 0.03, y + r + 0.11, z - 0.05, z + 0.05));
     const led = V(x + 0.03, y + r + 0.07, z + 0.054);
-    this.lamp(led);
+    this.lamp(led, id);
     if (id) {
       this.named(id, "flow", V(x, y + r + 0.11, z));
       this.leds.set(id, led);
@@ -199,7 +206,7 @@ export class DeviceSet {
       q.add("dark", vcyl(0, 0, -0.01, 0, 0.012, 6));
     });
     const led = V(0.04, -0.16, 0.04).applyMatrix4(m);
-    this.lamp(led);
+    this.lamp(led, id);
     if (id) {
       this.named(id, "co2", V(0, -0.18, 0).applyMatrix4(m));
       this.leds.set(id, led);
@@ -212,7 +219,7 @@ export class DeviceSet {
     this.p.add("dark", vcyl(x, z, y + 0.06, y + 0.2, 0.03, 12));
     this.p.add("frame", vcyl(x, z, y + 0.2, y + 0.23, 0.033, 12));
     const led = V(x, y + 0.15, z + 0.031);
-    this.lamp(led);
+    this.lamp(led, id);
     if (id) {
       this.named(id, "pressure", V(x, y + 0.24, z));
       this.leds.set(id, led);
@@ -225,7 +232,7 @@ export class DeviceSet {
     this.p.add("dark", vcyl(x, z, g + 0.25, g + 0.36, 0.028, 12));
     this.p.add("frame", vcyl(x, z, g + 0.36, g + 0.38, 0.03, 12));
     const led = V(x, g + 0.32, z + 0.029);
-    this.lamp(led);
+    this.lamp(led, id);
     if (id) {
       this.named(id, "soil", V(x, g + 0.4, z));
       this.leds.set(id, led);

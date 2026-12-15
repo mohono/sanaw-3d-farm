@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { tint, tube, V } from "../kit/geo";
+import { box3, tint, tube, V } from "../kit/geo";
 import { shadowPatch, softDisc } from "../kit/glow";
 import { groundAt } from "../land/terrain";
 import { cowAt, herd } from "./motion";
@@ -15,7 +15,7 @@ const skin = (g: THREE.BufferGeometry, c = ivory) => tint(g, c);
 const ellipsoid = (x: number, y: number, z: number, rx: number, ry: number, rz: number, c = ivory) => skin(oval(x, y, z, rx, ry, rz), c);
 
 // Give each coat a continuous, irregular pattern across the flanks and shoulders.
-function torso(coat: string, phase: number) {
+export function torso(coat: string, phase: number) {
   const g = skin(oval(0, 1.08, 0, 1.04, 0.5, 0.43, 36));
   const pos = g.getAttribute("position"),
     color = g.getAttribute("color"),
@@ -37,9 +37,12 @@ function torso(coat: string, phase: number) {
   ]);
 }
 
-function face() {
+export function face() {
   const parts = [
     skin(tube(V(0, 0, 0), V(0.63, 0.065, 0), 0.29, 12, 0.16), black),
+    skin(tube(V(0.235, 0.024, 0), V(0.327, 0.034, 0), 0.269, 16, 0.255), "#117777"),
+    skin(box3(0.216, 0.342, -0.314, -0.203, -0.078, 0.078), "#294655"),
+    skin(box3(0.225, 0.335, -0.277, -0.247, -0.082, 0.082), "#70e1d7"),
     ellipsoid(0.67, 0.047, 0, 0.228, 0.228, 0.18, black),
     ellipsoid(0.79, 0.05, 0, 0.15, 0.212, 0.086),
     skin(tube(V(0.71, 0.06, 0), V(0.93, -0.175, 0), 0.154, 12, 0.12)),
@@ -48,7 +51,9 @@ function face() {
   for (const s of [-1, 1]) {
     parts.push(
       ellipsoid(0.58, 0.15, s * 0.238, 0.08, 0.052, 0.155, black),
-      ellipsoid(0.6, 0.119, s * 0.32, 0.038, 0.058, 0.022, "#f7be37"),
+      skin(box3(0.555, 0.638, 0.03, 0.151, s * 0.331 - 0.014, s * 0.331 + 0.014), "#ffbf34"),
+      ellipsoid(0.598, 0.123, s * 0.346, 0.021, 0.021, 0.008, black),
+      skin(box3(0.57, 0.625, 0.053, 0.063, s * 0.347 - 0.002, s * 0.347 + 0.002), "#5d3525"),
       ellipsoid(0.77, 0.088, s * 0.158, 0.029, 0.034, 0.024, "#110f0d"),
       ellipsoid(1.047, -0.152, s * 0.07, 0.024, 0.023, 0.023, black),
     );
@@ -56,7 +61,7 @@ function face() {
   return mergeGeometries(parts);
 }
 
-function leg(hind: boolean) {
+export function leg(hind: boolean) {
   const knee = V(hind ? -0.106 : 0, -0.47, 0);
   return mergeGeometries([
     skin(tube(V(0, 0, 0), knee, hind ? 0.166 : 0.115, 8, 0.063), black),

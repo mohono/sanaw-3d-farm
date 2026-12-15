@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { slabM, vcyl } from "../kit/build";
 import { box3, plain, tube, uvMeters, V } from "../kit/geo";
+import { PackingLine, Reefer } from "../showcase/PackingLine";
 import { gh } from "./climate";
 import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { hall as H, house } from "./layout";
@@ -55,17 +56,6 @@ export function buildPacking({ p, flat }: Builders) {
   for (const dz of [-1.4, 1.4]) p.add("dark", box3(x1 + 0.9, x1 + 1.02, Y + 0.32, Y + 0.72, dockZ + dz - 0.1, dockZ + dz + 0.1));
   p.add("galvDark", box3(x1 - 0.2, x1 - 0.1, Y + 3.8, Y + 4.2, dockZ - 2.4, dockZ + 2.4));
 
-  // the refrigerated truck backed onto the dock: a white box, reefer unit, teal cab
-  const tz = dockZ, tb = x1 + 1.05, tl = 9.4;
-  p.add("white", box3(tb, tb + tl, Y + 1.15, Y + 3.75, tz - 1.25, tz + 1.25));
-  p.add("galv", box3(tb + tl - 0.14, tb + tl - 0.02, Y + 2.2, Y + 3.45, tz - 0.75, tz + 0.75));
-  p.add("dark", box3(tb, tb + tl, Y + 0.85, Y + 1.14, tz - 0.55, tz - 0.32), box3(tb, tb + tl, Y + 0.85, Y + 1.14, tz + 0.32, tz + 0.55));
-  const cab = tb + tl + 0.2;
-  p.add("green", box3(cab, cab + 2.4, Y + 1.0, Y + 3.1, tz - 1.2, tz + 1.2));
-  p.add("glass", box3(cab + 2.38, cab + 2.42, Y + 2.0, Y + 2.95, tz - 1.1, tz + 1.1), box3(cab + 0.6, cab + 2.2, Y + 2.1, Y + 2.9, tz + 1.2, tz + 1.21), box3(cab + 0.6, cab + 2.2, Y + 2.1, Y + 2.9, tz - 1.21, tz - 1.2));
-  p.add("dark", box3(cab - 0.2, cab + 2.45, Y + 0.72, Y + 1.0, tz - 1, tz + 1));
-  for (const wx of [tb + 2.2, tb + 3.5, cab + 1.45]) for (const s of [-1, 1]) p.add("dark", new THREE.CylinderGeometry(0.52, 0.52, 0.34, 18).rotateX(Math.PI / 2).translate(wx, Y + 0.52, tz + s * 1.05));
-
   // the line's frames and tables stay fixed (the belts and crates move, see below)
   for (const z of LINE_Z) {
     for (let x = LX0; x <= LX1; x += 3.5) for (const s of [-0.45, 0.45]) p.add("galv", vcyl(x, z + s, Y + 0.08, Y + 0.9, 0.035, 6));
@@ -73,8 +63,8 @@ export function buildPacking({ p, flat }: Builders) {
   }
   // the washer tunnel and the optical grader over the first line
   const lz = LINE_Z[0];
-  p.add("galv", box3(LX1 - 8, LX1 - 3.5, Y + 0.9, Y + 2.3, lz - 0.7, lz + 0.7));
-  p.add("blue", box3(LX1 - 13, LX1 - 10, Y + 0.95, Y + 2.1, lz - 0.68, lz + 0.68));
+  p.add("galv", box3(LX1 - 8, LX1 - 3.5, Y + 2.02, Y + 2.3, lz - 0.7, lz + 0.7));
+  p.add("blue", box3(LX1 - 13, LX1 - 10, Y + 1.96, Y + 2.1, lz - 0.68, lz + 0.68));
   p.add("dark", box3(LX1 - 12.4, LX1 - 10.6, Y + 2.1, Y + 2.35, lz - 0.45, lz + 0.45));
   // the sorting cross-belt and bins to the packing table
   p.add("galv", box3(LX1 - 16.5, LX1 - 15, Y + 0.84, Y + 0.92, lz, LINE_Z[1]));
@@ -154,7 +144,7 @@ export function Packing() {
     const len = LX1 - LX0;
     for (let i = 0; i < CRATES; i++) {
       const line = i % 2;
-      const s = ((gh.belt + i * 1.38) % len) / len;
+      const s = ((gh.belt + i * len / CRATES) % len) / len;
       // both lines run from the dock end toward the cold room
       o.position.set(LX1 - s * len, Y + 0.92, LINE_Z[line]);
       o.updateMatrix();
@@ -174,10 +164,12 @@ export function Packing() {
   );
   return (
     <group name="gh-packing">
+      <Reefer />
       <Near rect={{ x0, x1, z0, z1 }} r={120}>
         <mesh geometry={condenser} material={fanMat} frustumCulled={false} />
       </Near>
       <Near rect={{ x0, x1, z0, z1 }} r={70}>
+        <PackingLine />
         <mesh geometry={belt} material={beltMat} />
         <instancedMesh ref={crates} args={[crate, crateMat, CRATES]} frustumCulled={false} />
         <instancedMesh ref={fruit} args={[fruitGeo, fruitMat, CRATES]} frustumCulled={false} />

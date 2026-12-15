@@ -1,3 +1,5 @@
+import { Meter } from "../tour/Meter";
+import { storyOn } from "../story/now";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -218,7 +220,7 @@ export function Yard({ boards }: { boards: { geo: THREE.BufferGeometry; tex: THR
   const door = useRef<THREE.Mesh>(null);
   const doorMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#e6e4dc", roughness: 0.5 }), []);
   useFrame(() => {
-    fanAngle[0] = orch.spin[1];
+    if (storyOn("orchard.coldComp") !== false) fanAngle[0] = orch.spin[1];
     if (door.current) door.current.position.z = coldRoom.doorZ - orch.door * (coldRoom.doorW + 0.1);
   });
   const nearRect = { x0: yard.x0, x1: yard.x1, z0: yard.z0, z1: yard.z1 };
@@ -238,6 +240,12 @@ export function Yard({ boards }: { boards: { geo: THREE.BufferGeometry; tex: THR
       </Near>
       <Near rect={nearRect} r={60}>
         <GradingLine />
+        <Meter position={[-200.74,2.59,103.14]} yaw={Math.PI/2} width={1.59}
+          title={["کنترل سردخانه","Cold room"]}
+          rows={t=>{
+            const on=storyOn("orchard.coldComp") ?? (t%12>6);
+            return [on?"5.1 °C  82 %":"4.6 °C  84 %","M1  "+Number(on)+"   300 s","D1  "+Number(orch.door>.05)];
+          }}/>
       </Near>
     </group>
   );

@@ -1,3 +1,4 @@
+import { PondLab } from "./PondLab";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -174,6 +175,7 @@ export function Aquaculture({ base, tier }: { base: number; tier: Tier }) {
       {[...parts].map(([key, g]) => <mesh key={key} geometry={g} material={materials[key]} castShadow receiveShadow />)}
       {aerators.map((_, i) => <Paddle key={i} index={i} wheel={wheel} low={tier === "low"} />)}
       <PondScreen position={[screen, deck + 1.49, dock.z - 1.01]} />
+      <PondLab base={base} />
       <Fish low={tier === "low"} />
     </group>
   );

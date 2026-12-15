@@ -1,5 +1,3 @@
-import { TOUR } from "../tour/flag";
-
 // The estate. Its outline, its roads and its gates.
 // Metres; +x right, +z toward the hero camera.
 //
@@ -12,9 +10,8 @@ import { TOUR } from "../tour/flag";
 // One main road at x = 95 runs from the gate on the front edge to the back of the estate; a cross
 // road joins the west side to it, and a ring road runs round the inside of the fence.
 //
-// The guided route keeps its recorded footprint. In free exploration the old
-// eastern lane stays in place as the service road between wheat and livestock.
-export const expansion = !TOUR;
+// Both camera modes use the full estate.
+export const expansion = true;
 export const farmRoadX = 340;
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number };

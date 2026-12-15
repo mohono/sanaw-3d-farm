@@ -4,11 +4,11 @@ import { greenhouseLot } from "../greenhouse/layout";
 import type { Rect } from "../kit/scene";
 import type { Tx } from "./lang";
 
-// The farm's production areas, outlined during the Farms & agronomy chapter.
+// The farm’s mapped agricultural plots.
 
 export type Land = { id: string; name: Tx; rect: Rect };
 
-export const ESTATE: Rect = { x0: -279, x1: 349, z0: -215, z1: 319 };
+export { estate as ESTATE } from "../estate/layout";
 
 export const SECTIONS: Land[] = [
   { id: "land.A", name: { en: "Field A · wheat", fa: "مزرعهٔ الف · گندم" }, rect: { x0: 105, x1: 328, z0: -134, z1: 138 } },

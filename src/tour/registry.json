@@ -1,0 +1,557 @@
+[
+  {
+    "id": 9,
+    "label": {
+      "fa": "تنسیومتر خاک تکی نسخه ۲",
+      "en": "Soil Tensiometer Single V2"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Depth Tension -bar",
+        "label": {
+          "fa": "کشش در عمق",
+          "en": "Depth Tension"
+        },
+        "unit": "kPa",
+        "value": 24
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "label": {
+      "fa": "تنسیومتر خاک سه‌گانه نسخه ۲",
+      "en": "Soil Tensiometer Triple V2"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Depth Tension 1 -bar",
+        "label": {
+          "fa": "کشش در عمق ۱",
+          "en": "Depth Tension 1"
+        },
+        "unit": "kPa",
+        "value": 24
+      },
+      {
+        "name": "Depth Tension 2 -bar",
+        "label": {
+          "fa": "کشش در عمق ۲",
+          "en": "Depth Tension 2"
+        },
+        "unit": "kPa",
+        "value": 31
+      },
+      {
+        "name": "Depth Tension 3 -bar",
+        "label": {
+          "fa": "کشش در عمق ۳",
+          "en": "Depth Tension 3"
+        },
+        "unit": "kPa",
+        "value": 36
+      }
+    ]
+  },
+  {
+    "id": 84,
+    "label": {
+      "fa": "ساختار ارتباطی گیت وی نسخه ۲",
+      "en": "Gateway Communication Structure V2"
+    },
+    "command": "search_receive",
+    "cmdId": 4,
+    "fields": [
+      {
+        "name": "subDeviceCount",
+        "label": {
+          "fa": "تعداد زیرمجموعه",
+          "en": "Sub-Device Count"
+        },
+        "unit": "1",
+        "value": 3
+      }
+    ]
+  },
+  {
+    "id": 85,
+    "label": {
+      "fa": "ساختار ارتباطی اکسس پوینت نسخه ۲",
+      "en": "Access Point Communication Structure V2"
+    },
+    "command": "informationMessage_receive",
+    "cmdId": 1,
+    "fields": [
+      {
+        "name": "messageNumber",
+        "label": {
+          "fa": "شماره پیام",
+          "en": "Message Number"
+        },
+        "unit": "1",
+        "value": null
+      }
+    ]
+  },
+  {
+    "id": 86,
+    "label": {
+      "fa": "منبع تغذیه سوئیچینگ نسخه ۲",
+      "en": "SMPS V2"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Solar Power",
+        "label": {
+          "fa": "توان خورشیدی",
+          "en": "Solar Power"
+        },
+        "unit": "W",
+        "value": 39
+      },
+      {
+        "name": "Battery Voltage",
+        "label": {
+          "fa": "ولتاژ باتری",
+          "en": "Battery Voltage"
+        },
+        "unit": "V",
+        "value": 12.6
+      },
+      {
+        "name": "Battery Percentage",
+        "label": {
+          "fa": "درصد باتری",
+          "en": "Battery Percentage"
+        },
+        "unit": "%",
+        "value": 81
+      }
+    ]
+  },
+  {
+    "id": 87,
+    "label": {
+      "fa": "بدون پراب",
+      "en": "Non-Prob"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Limit Switch 1",
+        "label": {
+          "fa": "کلید حد ۱",
+          "en": "Limit Switch 1"
+        },
+        "unit": "1",
+        "value": 1
+      },
+      {
+        "name": "Digital Input AC/DC 1",
+        "label": {
+          "fa": "ورودی دیجیتال AC/DC ۱",
+          "en": "Digital Input AC/DC 1"
+        },
+        "unit": "1",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": 88,
+    "label": {
+      "fa": "عملگر تکی ثابت نسخهٔ ۲",
+      "en": "Actuator Single Fixed V2"
+    },
+    "command": "sendData",
+    "cmdId": 3,
+    "fields": [
+      {
+        "name": "relay state1",
+        "label": {
+          "fa": "وضعیت رله ۱",
+          "en": "Relay State 1"
+        },
+        "unit": "1",
+        "value": 1
+      },
+      {
+        "name": "time",
+        "label": {
+          "fa": "زمان",
+          "en": "Time"
+        },
+        "unit": "s",
+        "value": 180
+      },
+      {
+        "name": "relay state2",
+        "label": {
+          "fa": "وضعیت رله ۲",
+          "en": "Relay State 2"
+        },
+        "unit": "1",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": 90,
+    "label": {
+      "fa": "عملگر دوتایی چیرپ نسخهٔ ۲",
+      "en": "Actuator Double Chirp V2"
+    },
+    "command": "sendData",
+    "cmdId": 3,
+    "fields": [
+      {
+        "name": "relay state1",
+        "label": {
+          "fa": "وضعیت رله ۱",
+          "en": "Relay State 1"
+        },
+        "unit": "1",
+        "value": 1
+      },
+      {
+        "name": "time",
+        "label": {
+          "fa": "زمان",
+          "en": "Time"
+        },
+        "unit": "s",
+        "value": 1
+      },
+      {
+        "name": "relay state2",
+        "label": {
+          "fa": "وضعیت رله ۲",
+          "en": "Relay State 2"
+        },
+        "unit": "1",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": 91,
+    "label": {
+      "fa": "توان راه‌انداز عملگر",
+      "en": "Actuator Drive Power"
+    },
+    "command": "sendData",
+    "cmdId": 3,
+    "fields": [
+      {
+        "name": "Percent First",
+        "label": {
+          "fa": "درصد اول",
+          "en": "Percent First"
+        },
+        "unit": "%",
+        "value": 70
+      },
+      {
+        "name": "Time",
+        "label": {
+          "fa": "زمان",
+          "en": "Time"
+        },
+        "unit": "s",
+        "value": 60
+      },
+      {
+        "name": "Percent Second",
+        "label": {
+          "fa": "درصد دوم",
+          "en": "Percent Second"
+        },
+        "unit": "%",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": 95,
+    "label": {
+      "fa": "فشار دوبل نسخه ۲",
+      "en": "Double Pressure V2"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Pressure 1-bar",
+        "label": {
+          "fa": "فشار ۱ (بار)",
+          "en": "Pressure 1 (bar)"
+        },
+        "unit": "bar",
+        "value": 3.12
+      },
+      {
+        "name": "Pressure 2-bar",
+        "label": {
+          "fa": "فشار ۲ (بار)",
+          "en": "Pressure 2 (bar)"
+        },
+        "unit": "bar",
+        "value": 2.5
+      },
+      {
+        "name": "Pressure Difference-bar",
+        "label": {
+          "fa": "اختلاف فشار (بار)",
+          "en": "Pressure Difference (bar)"
+        },
+        "unit": "bar",
+        "value": 0.62
+      }
+    ]
+  },
+  {
+    "id": 96,
+    "label": {
+      "fa": "سنسور دما و رطوبت DHT22 نسخه ۲",
+      "en": "DHT22 V2"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Temperature -°C",
+        "label": {
+          "fa": "دما (درجه سانتیگراد)",
+          "en": "Temperature (°C)"
+        },
+        "unit": "Cel",
+        "value": 28.3
+      },
+      {
+        "name": "Relative Humidity",
+        "label": {
+          "fa": "رطوبت نسبی",
+          "en": "Relative Humidity"
+        },
+        "unit": "%",
+        "value": 58
+      }
+    ]
+  },
+  {
+    "id": 98,
+    "label": {
+      "fa": "سنسور لوکس",
+      "en": "Lux sensor"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "lux",
+        "label": {
+          "fa": "لوکس",
+          "en": "lux"
+        },
+        "unit": "klx",
+        "value": 31.5
+      }
+    ]
+  },
+  {
+    "id": 99,
+    "label": {
+      "fa": "حسگر کربن دی اکسید",
+      "en": "Carbon Dioxide Sensor"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Carbon Dioxide",
+        "label": {
+          "fa": "کربن دی اکسید",
+          "en": "Carbon Dioxide"
+        },
+        "unit": "[ppm]",
+        "value": 436
+      }
+    ]
+  },
+  {
+    "id": 101,
+    "label": {
+      "fa": "دبی سنج - YF-DN50-S",
+      "en": "Flowmeter - YF-DN50-S"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Instantaneous Flow",
+        "label": {
+          "fa": "جریان لحظه‌ای (متر مکعب بر ساعت)",
+          "en": "Instantaneous Flow (m³/h)"
+        },
+        "unit": "m3/h",
+        "value": 12.4
+      },
+      {
+        "name": "Last Volume",
+        "label": {
+          "fa": "آخرین حجم",
+          "en": "Last Volume"
+        },
+        "unit": "m3",
+        "value": 3185
+      }
+    ]
+  },
+  {
+    "id": 102,
+    "label": {
+      "fa": "حسگر اندازه گیری سطح (متر)",
+      "en": "Level measurement sensor (m)"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Distance",
+        "label": {
+          "fa": "فاصله",
+          "en": "Distance"
+        },
+        "unit": "m",
+        "value": 1.32
+      }
+    ]
+  },
+  {
+    "id": 104,
+    "label": {
+      "fa": "سنسور تابش خورشیدی",
+      "en": "Solar radiation Sensor"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "solar radiation",
+        "label": {
+          "fa": "تابش خورشیدی",
+          "en": "Solar radiation"
+        },
+        "unit": "W/m2",
+        "value": 560
+      }
+    ]
+  },
+  {
+    "id": 105,
+    "label": {
+      "fa": "سنسور سرعت باد",
+      "en": "Wind speed Sensor"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "wind speed",
+        "label": {
+          "fa": "سرعت باد",
+          "en": "Wind speed"
+        },
+        "unit": "m/s",
+        "value": 5
+      }
+    ]
+  },
+  {
+    "id": 106,
+    "label": {
+      "fa": "سنسور جهت باد",
+      "en": "Wind direction Sensor"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "wind direction",
+        "label": {
+          "fa": "جهت باد",
+          "en": "Wind direction"
+        },
+        "unit": "[degR]",
+        "value": 290
+      }
+    ]
+  },
+  {
+    "id": 107,
+    "label": {
+      "fa": "سنسور باران",
+      "en": "Rain Sensor"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "rain sensor",
+        "label": {
+          "fa": "باران",
+          "en": "Rain Sensor"
+        },
+        "unit": "mm",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": 109,
+    "label": {
+      "fa": "دما",
+      "en": "Tempreture"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "temperature",
+        "label": {
+          "fa": "دما",
+          "en": "Temperature"
+        },
+        "unit": "Cel",
+        "value": 4.6
+      }
+    ]
+  },
+  {
+    "id": 30603,
+    "label": {
+      "fa": "ساختار ارتباطی اکسس پوینت GSM",
+      "en": "GSM Access Point Communication Structure"
+    },
+    "command": "search_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "subDeviceCount",
+        "label": {
+          "fa": "تعداد زیرمجموعه",
+          "en": "Sub-Device Count"
+        },
+        "unit": "1",
+        "value": 2
+      }
+    ]
+  }
+]

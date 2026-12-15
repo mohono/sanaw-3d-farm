@@ -11,6 +11,7 @@ import { rng } from "../land/Wheat";
 import { apiary, apiaryGate, hiveBanks, hiveRows, hives, names } from "./layout";
 import { beeAt } from "./motion";
 import { Instances, oval, Site, Structure, Worker } from "./Site";
+import { HiveStations } from "./HiveStations";
 import type { Tier } from "../perf";
 
 const palette = ["#edad32", "#72bfc2", "#e9dfbc", "#cf6343", "#6c9aba", "#8cbb68"];
@@ -53,7 +54,8 @@ function build() {
   hives.forEach((hive, i) => {
     const [x, z] = hive,
       y = base;
-    for (const s of [-1, 1]) p.add("wood", box3(x + s * 0.2 - 0.05, x + s * 0.2 + 0.05, y - 0.04, y + 0.26, z - 0.27, z + 0.26));
+    if (i !== hives.length - 15)
+      for (const s of [-1, 1]) p.add("wood", box3(x + s * 0.2 - 0.05, x + s * 0.2 + 0.05, y - 0.04, y + 0.26, z - 0.27, z + 0.26));
     p.add("wood", box3(x - 0.33, x + 0.33, y + 0.26, y + 0.31, z - 0.35, z + 0.49));
     p.add("dark", box3(x - 0.28, x + 0.28, y + 0.31, y + 0.36, z - 0.3, z + 0.32));
     const color = palette[(i * 5 + Math.floor(i / 10) * 3) % palette.length];
@@ -135,6 +137,9 @@ export function Apiary({ tier }: { tier: Tier }) {
       <Structure build={build} />
       <Near rect={apiary} r={120}>
         <Flowers />
+      </Near>
+      <Near rect={apiary} r={47}>
+        <HiveStations x={hx} y={base} z={hz} />
       </Near>
       <Worker keeper x={hx - 0.67} z={hz} />
       <Instances

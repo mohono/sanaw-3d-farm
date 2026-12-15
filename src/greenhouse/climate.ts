@@ -115,7 +115,7 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
   // a fertigation chain opens the zones' latching valves one at a time: the zone it has open waters
   const told = Array.from({ length: ZONES }, (_, i) => storyOn(`ghA.zone${i + 1}`));
   if (told.some((x) => x !== undefined)) gh.zone = told.findIndex(Boolean);
-  gh.dosing = gh.zone >= 0;
+  gh.dosing = storyOn("ghA.dosing") ?? gh.zone >= 0;
   if (gh.zone >= 0) {
     const [a, b] = zoneOf(gh.zone);
     gh.zoneRange[0] = a;

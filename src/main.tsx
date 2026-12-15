@@ -1,24 +1,23 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
 import { REAL } from "./real/flag";
 import { TOUR } from "./tour/flag";
 import { wantsLite } from "./tour/lite";
+import { LANG, RTL } from "./story/lang";
 import "./styles.css";
 
 async function start() {
-  // phones, tablets and integrated graphics get the filmed tour, before any model is downloaded
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = RTL ? "rtl" : "ltr";
+  const root = createRoot(document.getElementById("root")!);
+  // Don't pull in WebGL, the terrain or model assets for the illustrated route.
   if (TOUR && wantsLite()) {
-    const { LiteTour } = await import("./tour/LiteTour");
-    createRoot(document.getElementById("root")!).render(<LiteTour />);
+    const { Presentation } = await import("./tour/Presentation");
+    root.render(<main className="presentation"><Presentation ready illustrated /></main>);
     return;
   }
-  // the realistic version's models are read before the scene mounts: its builders stay synchronous
+  const { App } = await import("./App");
   if (REAL) await (await import("./real/assets")).preloadReal();
-  createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
+  root.render(<StrictMode><App /></StrictMode>);
 }
 start();

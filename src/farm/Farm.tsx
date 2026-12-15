@@ -21,6 +21,7 @@ import { FarmFences } from "./FarmFences";
 import { WeatherStation } from "./WeatherStation";
 import { WheatCanopy } from "./WheatCanopy";
 import { farmClock, tickFarm } from "../kit/clock";
+import { demonstration } from "../story/now";
 import { harvest, syncHarvest } from "./harvest";
 import { combineAt } from "./route";
 import { balerAt } from "./baler";
@@ -35,7 +36,7 @@ farmClock.t = OPENING_T;
 /** Advances the farm clock and works out where everything is, before anything draws. */
 function Ticker() {
   useFrame((_, delta) => {
-    tickFarm(delta);
+    if (!demonstration.paused) tickFarm(delta);
     const st = (farm.combine = combineAt(farmClock.t));
     farm.logistics = logisticsAt(farmClock.t);
     farm.baler = balerAt(farmClock.t);

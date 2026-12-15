@@ -1,4 +1,9 @@
-// The guided tour is opt-in while it is being built: add &tour=1 to the address.
-// Kept free of other imports, like real/flag.ts.
-
 export const TOUR = typeof location !== "undefined" && new URLSearchParams(location.search).get("tour") === "1";
+
+export function tourLink(enabled: boolean) {
+  const url = new URL(location.href);
+  if (enabled) url.searchParams.set("tour", "1");
+  else url.searchParams.delete("tour");
+  url.searchParams.delete("at");
+  return url.href;
+}

@@ -1,6 +1,5 @@
 import { farmRoadX, type Pt, type Rect } from "../estate/layout";
 
-// The new yards and their approaches only exist in the explorable farm.
 export { expansion } from "../estate/layout";
 // Five rows of three banks. The aisles stay clear for the beekeeper.
 export const apiary = { x0: 430, x1: 490, z0: 32, z1: 62 };

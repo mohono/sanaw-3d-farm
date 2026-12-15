@@ -25,7 +25,6 @@ import { Settlements } from "./land/Settlements";
 import { Birds } from "./land/Birds";
 import { Water } from "./land/Water";
 import { Railway } from "./land/Railway";
-import { Cows } from "./land/Cows";
 import { Apiary } from "./animal/Apiary";
 import { Poultry } from "./animal/Poultry";
 import { Dairy } from "./animal/Dairy";
@@ -36,11 +35,9 @@ import { Estate } from "./estate/Estate";
 import { Smart } from "./smart/Smart";
 import { detectTier, refreshShadows, tickShadows, tierLocked, useOneMatrixUpdate, type Tier } from "./perf";
 import { MAX_DPR, MAX_QUALITY, REAL } from "./real/flag";
-import { TOUR } from "./tour/flag";
+import { Showcase } from "./showcase/Showcase";
 import { TourRig } from "./tour/TourRig";
-import { LoadGate } from "./tour/LoadGate";
 import { Part } from "./tour/Part";
-import { Story } from "./story/Story";
 import { STILL, TopDown } from "./tour/TopDown";
 
 // the realistic version's own parts load only when it is on: the normal page doesn't carry them
@@ -145,7 +142,7 @@ const LOW_BOUNDS: [number, number] = [9, 14];
 const MAX_DROPS = 2;
 
 /** The hero shot: real photographed sky and horizon, matched sun and haze, the land, and a camera-feed finish. */
-export function Stage({ onReady }: { onReady?: () => void }) {
+export function Stage({ onReady, touring }: { onReady?: () => void; touring: boolean }) {
   const chroma = useMemo(() => new THREE.Vector2(0.0006, 0.0004), []);
   const [tier, setTier] = useState<Tier>(detectTier);
   const [dpr, setDpr] = useState(1);
@@ -154,7 +151,7 @@ export function Stage({ onReady }: { onReady?: () => void }) {
   return (
     <Canvas
       shadows
-      dpr={MAX_QUALITY ? MAX_DPR : TOUR ? TOUR_SCALE : dpr}
+      dpr={MAX_QUALITY ? MAX_DPR : touring ? Math.min(TOUR_SCALE, dpr) : dpr}
       frameloop={low ? "demand" : "always"}
       gl={{ antialias: false, powerPreference: "high-performance" }}
       camera={{ position: camera.position, fov: camera.fov, near: 0.5, far: 12000 }}
@@ -202,6 +199,7 @@ export function Stage({ onReady }: { onReady?: () => void }) {
         <Part name="orchard"><Orchard /></Part>
         <Part name="greenhouse"><Greenhouse tier={tier} /></Part>
         <Part name="estate"><Estate /></Part>
+        <Part name="showcase"><Showcase /></Part>
         <Part name="smart"><Smart /></Part>
         <Part name="road"><Road /></Part>
         <Part name="traffic"><Traffic lead /></Part>
@@ -209,9 +207,9 @@ export function Stage({ onReady }: { onReady?: () => void }) {
         <Part name="traffic2"><Traffic line={road2} /></Part>
         <Part name="water"><Water /></Part>
         <Part name="railway"><Railway /></Part>
-        {TOUR ? <Part name="cows"><Cows /></Part> : <Part name="livestock"><Dairy tier={tier} /></Part>}
-        {!TOUR && <Part name="beekeeping"><Apiary tier={tier} /></Part>}
-        {!TOUR && <Part name="poultry"><Poultry tier={tier} /></Part>}
+        <Part name="livestock"><Dairy tier={tier} /></Part>
+        <Part name="beekeeping"><Apiary tier={tier} /></Part>
+        <Part name="poultry"><Poultry tier={tier} /></Part>
         <Part name="turbines"><WindTurbines /></Part>
         <Part name="settlements"><Settlements /></Part>
         <Part name="birds"><Birds /></Part>
@@ -241,11 +239,8 @@ export function Stage({ onReady }: { onReady?: () => void }) {
             <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.1} />
           </EffectComposer>
         )}
-        {/* last in the boundary: it mounts once everything above it has, and then warms the tour up */}
-        {TOUR && !STILL && <LoadGate />}
       </Suspense>
-      {STILL ? <TopDown /> : TOUR ? <TourRig /> : <CameraRig />}
-      {TOUR && <Story />}
+      {STILL ? <TopDown /> : touring ? <TourRig ready={!onReady} /> : <CameraRig />}
     </Canvas>
   );
 }

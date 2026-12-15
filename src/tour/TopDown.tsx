@@ -29,6 +29,7 @@ function StillView({ pose }: { pose: number[] }) {
     camera.near = 0.5;
     camera.updateProjectionMatrix();
     set({ controls: controls as never });
+    if (import.meta.env.DEV) Object.assign(window, { __stillTarget: controls.target });
   }, [camera, set, controls, px, py, pz, lx, ly, lz, fov]);
   return null;
 }

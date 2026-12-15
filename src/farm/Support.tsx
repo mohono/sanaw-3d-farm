@@ -22,7 +22,7 @@ const TANK_TONGUE = 3.4;
 
 /** Who stands where: position, the way they face (radians in the ground plane), pose, look; and how high their floor is above the ground (a slab). */
 const CREW: { at: Pt; f: number; pose: Pose; look: Look; y?: number }[] = [
-  { at: [dock.x + 7.6, dock.z + 0.35], f: 0.18, pose: "tablet", look: STAFF.tech, y: reservoir.crest + 0.21 },
+  { at: [dock.x + 9.1, dock.z + 0.35], f: 0.18, pose: "tablet", look: STAFF.tech, y: reservoir.crest + 0.21 },
   // by the field pickup and the service truck, watching the combine
   { at: [101.0, -112.6], f: 0.15, pose: "tablet", look: STAFF.manager },
   { at: [100.2, -113.6], f: -0.25, pose: "hips", look: STAFF.mechanic },

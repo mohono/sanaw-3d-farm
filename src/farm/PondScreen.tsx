@@ -2,9 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { local, RTL } from "../story/lang";
-import { TOUR } from "../tour/flag";
-import { tour } from "../tour/state";
-import { pondTime, touringPond } from "./pondClock";
+import { pondTime } from "./pondClock";
 import { pondAt } from "./pondSim";
 
 const title = RTL ? "پرورش ماهی" : "Aquaculture";
@@ -71,22 +69,18 @@ export function PondScreen({ position }: { position: [number, number, number] })
 export function PondReadings() {
   const [time, setTime] = useState<number | null>(null);
   useEffect(() => {
-    if (!focus && !TOUR) return;
+    if (!focus) return;
     const update = () => {
-      const active = TOUR ? tour.ready && touringPond() : focus;
-      setTime(active ? Math.floor(pondTime() * 2) / 2 : null);
+      setTime(Math.floor(pondTime() * 2) / 2);
     };
     update();
     const timer = setInterval(update, 150);
     return () => clearInterval(timer);
   }, []);
   if (time === null) return null;
-  const phase = time < 6 ? local("1.5 ha") : time < 12 ? (RTL ? "هوادهی" : "Aeration")
-    : time < 19 ? (RTL ? "غذادهی" : "Feeding") : time < 26 ? (RTL ? "کیفیت آب" : "Water quality")
-    : (RTL ? "آبیاری مستقل" : "Separate irrigation");
   return <aside className="pond-readings" dir={RTL ? "rtl" : "ltr"}>
-    <details key={TOUR ? phase : "focus"} open={!TOUR}>
-      <summary><strong>{title}</strong> · {TOUR ? phase : local("1.5 ha")}<small>{label}</small></summary>
+    <details open>
+      <summary><strong>{title}</strong> · {local("1.5 ha")}<small>{label}</small></summary>
       <dl>{readings(time).map(([name, value]) => <div key={name}><dt>{name}</dt><dd dir="ltr">{value}</dd></div>)}</dl>
     </details>
   </aside>;

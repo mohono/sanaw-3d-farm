@@ -1,3 +1,4 @@
+import { Guidance } from "../showcase/Guidance";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -71,6 +72,7 @@ function Outfit({ team, t, pl }: { team: number; t: ReturnType<typeof buildRowTr
 
   return (
     <group ref={root} name={`plough-${team}`}>
+      <Guidance/>
       <Merged parts={t.parts} />
       {[[0, R.rear.r, R.rear.z], [0, R.rear.r, -R.rear.z], [R.wheelbase, R.front.r, R.front.z], [R.wheelbase, R.front.r, -R.front.z]].map(([x, y, z], i) => (
         <group key={i} position={[x, y, z]} rotation={[z < 0 ? Math.PI : 0, 0, 0]}>

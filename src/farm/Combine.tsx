@@ -1,3 +1,4 @@
+import { Guidance } from "../showcase/Guidance";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -127,6 +128,7 @@ export function Combine() {
 
   return (
     <group ref={root} name="combine">
+      <Guidance combine/>
       <MachineBeam at={[2.46, 3.84, 0]} pitch={0.3} len={13} r0={0.75} r1={5.2} />
       <Glare spots={GLARE} />
       <Merged parts={model.parts} />
