@@ -30,7 +30,7 @@ const ZS = -48.3;
 const VALVE = (i: number) => V(x0 + 2.2 + i * 0.75, Y + 1.5, z0 + 0.32);
 export const ROOM_PANEL = { x: x0 + 8.8, y: Y + 1.8, z: z0 + 0.36 };
 
-export function buildRoom({ p, flat }: Builders) {
+export function buildRoom({ p, flat }: Builders, treatsWater = true) {
   flat.add("concrete", slabM(x0 - 0.5, x1 + 0.5, -0.3, Y + 0.09, z0, z1 + 0.5));
   building(p, x0, x1, z0, zRoom, Y, eave, 0.95, true);
   // the canopy over the stock tanks: steel posts and purlins (its translucent sheet is drawn apart)
@@ -81,15 +81,17 @@ export function buildRoom({ p, flat }: Builders) {
     p.add("blue", new THREE.CylinderGeometry(0.2, 0.2, 0.15, 14).rotateX(Math.PI / 2).translate(px, Y + 0.5, pz + 0.32));
     p.add("galv", tube(V(px, Y + 0.72, pz + 0.32), V(px, Y + 1.2, z0 + 1.28), 0.05, 8));
   }
-  // the RO rack: a steel frame with six white membranes, blue cartridge filters at its end
-  const rx = x1 - 3.4, rz = z0 + 1.3;
-  for (const x of [rx - 0.2, rx + 3.0]) for (const z of [rz - 0.35, rz + 0.35]) p.add("frame", vcyl(x, z, Y + 0.09, Y + 2.2, 0.03, 6));
-  for (const y of [0.25, 2.2]) p.add("frame", box3(rx - 0.2, rx + 3, Y + y - 0.03, Y + y, rz - 0.38, rz + 0.38));
-  for (let i = 0; i < 6; i++) {
-    const y = Y + 0.65 + (i % 3) * 0.55, z = rz + (i < 3 ? -0.18 : 0.18);
-    p.add("white", tube(V(rx - 0.15, y, z), V(rx + 2.95, y, z), 0.09, 12));
+  if (treatsWater) {
+    // the RO rack: a steel frame with six white membranes, blue cartridge filters at its end
+    const rx = x1 - 3.4, rz = z0 + 1.3;
+    for (const x of [rx - 0.2, rx + 3.0]) for (const z of [rz - 0.35, rz + 0.35]) p.add("frame", vcyl(x, z, Y + 0.09, Y + 2.2, 0.03, 6));
+    for (const y of [0.25, 2.2]) p.add("frame", box3(rx - 0.2, rx + 3, Y + y - 0.03, Y + y, rz - 0.38, rz + 0.38));
+    for (let i = 0; i < 6; i++) {
+      const y = Y + 0.65 + (i % 3) * 0.55, z = rz + (i < 3 ? -0.18 : 0.18);
+      p.add("white", tube(V(rx - 0.15, y, z), V(rx + 2.95, y, z), 0.09, 12));
+    }
+    p.add("blue", vcyl(rx + 0.2, rz + 0.8, Y + 0.25, Y + 1.0, 0.1, 10), vcyl(rx + 0.6, rz + 0.8, Y + 0.25, Y + 1.0, 0.1, 10));
   }
-  p.add("blue", vcyl(rx + 0.2, rz + 0.8, Y + 0.25, Y + 1.0, 0.1, 10), vcyl(rx + 0.6, rz + 0.8, Y + 0.25, Y + 1.0, 0.1, 10));
   // the fog's high-pressure pump: motor, plunger head, pulsation vessel
   const hx = x0 + 1.6, hz = z0 + 3.4;
   p.add("galv", box3(hx - 0.8, hx + 0.8, Y + 0.09, Y + 0.28, hz - 0.5, hz + 0.5));
@@ -109,10 +111,6 @@ export function buildRoom({ p, flat }: Builders) {
   // the cabinets: MCC, and the climate computer in the middle
   p.add("white", box3(x0 + 7.9, x0 + 11, Y + 0.09, Y + 2.3, z0 + 0.12, z0 + 0.42));
   p.add("dark", box3(x0 + 8.9, x0 + 8.91, Y + 0.2, Y + 2.2, z0 + 0.42, z0 + 0.43));
-
-  // the service drop from the transformer pole to the room
-  p.add("dark", tube(V(65, Y + 8.6, -40), V(64, Y + eave, zRoom - 2), 0.012, 4));
-  p.add("galvDark", vcyl(63.8, zRoom - 2, Y + eave, Y + eave + 1.2, 0.03, 6));
 
   // the pipe bridge over the concrete strip to the house
   for (const z of [z0 - 5, z0 - 11, z0 - 16.5]) {

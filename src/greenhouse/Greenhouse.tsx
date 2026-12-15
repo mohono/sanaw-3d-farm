@@ -68,7 +68,7 @@ export function Greenhouse({ tier }: { tier: Tier }) {
   const sm = siteMaterials();
   // (chosen once: rebuilding on a tier change would restart every puff)
   const puffs = useMemo(() => {
-    const first = [...fogPuffs(low), ...hazePuffs(low), ...plumePuffs(low), ...co2Puffs(low), ...wellPuffs(low)];
+    const first = [...fogPuffs(low), ...hazePuffs(low), ...plumePuffs(low), ...co2Puffs(low)];
     // and the second greenhouse's, its mirror image
     const b = blocks[1];
     // (the nursery's fog lines are its mist lines, low over the benches, switched on their own)
@@ -77,7 +77,7 @@ export function Greenhouse({ tier }: { tier: Tier }) {
       const mist = p.gate in mistOf;
       return { ...p, o: [p.o[0], mist ? p.o[1] - 2.9 : p.o[1], blockZ(b, p.o[2])] as [number, number, number], v: [p.v[0], p.v[1], -p.v[2]] as [number, number, number], gate: mistOf[p.gate] ?? p.gate, ...(mist ? { s0: 0.7, s1: 2.4, life: 3.5 } : {}) };
     });
-    return [...first, ...second];
+    return [...first, ...second, ...wellPuffs(low)];
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => refreshShadows(), []);
 

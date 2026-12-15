@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { blocks, blockZ, house, room } from "../greenhouse/layout";
 import { box3, Parts, tube, V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
 import { PoleLines, type PoleLine } from "../land/PowerLine";
@@ -21,12 +22,27 @@ function cables() {
   // the HQ office, at its north-west corner, into a meter box on the gable
   const o = hq.office, oy = groundAt(o.x0, o.z0) + 0.14;
   p.add("galvDark", box3(o.x0 - 0.12, o.x0, oy + 1.2, oy + 2, o.z0 + 0.5, o.z0 + 1.1));
-  drop(power.taps[0][power.taps[0].length - 1], V(o.x0 - 0.06, oy + 3.6, o.z0 + 0.8));
+  drop(power.taps.office.at(-1)!, V(o.x0 - 0.06, oy + 3.6, o.z0 + 0.8));
   p.add("dark", tube(V(o.x0 - 0.06, oy + 3.6, o.z0 + 0.8), V(o.x0 - 0.06, oy + 2, o.z0 + 0.8), 0.025, 6));
   // the orchard's well
-  const orchardTap = power.taps[power.taps.length - 1];
-  const end = orchardTap[orchardTap.length - 1];
-  drop(end, V(ORCHARD_PANEL.x, groundAt(ORCHARD_PANEL.x, ORCHARD_PANEL.z) + 1.5, ORCHARD_PANEL.z));
+  drop(power.taps.orchard.at(-1)!, V(ORCHARD_PANEL.x, groundAt(ORCHARD_PANEL.x, ORCHARD_PANEL.z) + 1.5, ORCHARD_PANEL.z));
+
+  const transformer = power.taps.greenhouse.at(-1)!;
+  const [tx, tz] = transformer;
+  const aZ = room.zRoom - 2;
+  drop(transformer, V(room.x1, house.y + room.eave, aZ));
+  // The nursery's service crosses below the road and comes up its fertigation room's east wall.
+  const bZ = blockZ(blocks[1], aZ), wallX = room.x1 + 0.08, buried = -0.65;
+  const service = [
+    V(tx + 0.16, groundAt(tx, tz) + 6.4, tz),
+    V(tx + 0.16, buried, tz),
+    V(tx + 0.16, buried, bZ),
+    V(wallX, buried, bZ),
+    V(wallX, house.y + 1.2, bZ),
+    V(room.x1, house.y + 1.2, bZ),
+  ];
+  for (let i = 1; i < service.length; i++) p.add("dark", tube(service[i - 1], service[i], 0.025, 6));
+  p.add("galvDark", box3(room.x1, room.x1 + 0.12, house.y + 1.1, house.y + 1.5, bZ - 0.15, bZ + 0.15));
   return p.build();
 }
 
@@ -35,7 +51,7 @@ export function Power() {
     () => [
       { line: power.feed, transformers: [power.feed[power.feed.length - 1]] },
       { line: power.main, transformers: [power.yardTx], skipFirst: true },
-      ...power.taps.map((line) => ({ line, transformers: [line[line.length - 1]], skipFirst: true })),
+      ...Object.values(power.taps).map((line) => ({ line, transformers: [line[line.length - 1]], skipFirst: true })),
     ],
     [],
   );

@@ -22,12 +22,9 @@ import { SensorField } from "./Sensors";
 import { buildHouseTrim, lampSpots, SIGNS } from "./Site";
 import { buildStructure, Structure } from "./Structure";
 import { Vents } from "./Vents";
-import { buildWell, Well } from "./Well";
 
-// The second greenhouse: the whole of the first, mirrored across the cross road, so the two stand
-// face to face with their fans and service yards on the road between them. Its house, its packing
-// hall, fertigation room, tanks, well and boiler, and its crew and tugs at work, are the first's own
-// systems drawn again in a mirrored frame; both run on the one climate controller.
+// The nursery faces Greenhouse A across the cross road. Its house and local equipment use
+// mirrored geometry, while the two houses share the water yard and transformer in A's lot.
 
 const B = blocks[1];
 const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1).setPosition(0, 0, B.dz);
@@ -56,8 +53,7 @@ function build() {
   buildFans(zone);
   buildPadWall(zone);
   buildHouseTrim(zone);
-  buildWell(zone);
-  buildRoom(zone);
+  buildRoom(zone, false);
   buildBoiler(zone);
   buildPacking(zone);
   const parts = new Map([...zone.p.build()].map(([k, g]) => [k, mirrored(g)] as const));
@@ -72,7 +68,7 @@ function build() {
   gate(site, V(F.gate - half, Y, F.z0), 5.2, Math.PI / 2 + 0.1, 1.8);
   gate(site, V(F.gate + half, Y, F.z0), 5.2, Math.PI / 2 - 0.1, 1.8);
   for (const [x, z] of lampSpots) lampPost(site, x, blockZ(B, z), Y, -1);
-  const boards = SIGNS.map((s) => {
+  const boards = SIGNS.filter((s) => !s.shared).map((s) => {
     // the first greenhouse's two house numbers become this one's
     const n = s.t.en.match(/^HOUSE (\d)/);
     const t: SignText = n ? { ...s.t, fa: s.t.fa.replace(/[۰-۹]/, DIGITS[+n[1] + 2]), en: s.t.en.replace(/\d/, String(+n[1] + 2)) } : s.t;
@@ -107,7 +103,6 @@ export function SecondGreenhouse() {
         <Screens />
         <Fog />
         <SensorField />
-        <Well />
         <Room />
         <Boiler />
         <Packing />

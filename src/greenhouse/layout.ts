@@ -85,7 +85,7 @@ export const zoneRange = (zone: number): [number, number] => [spanX(zone * 2), s
 /** The film's opening for each roof vent: the east slope, from the ridge down to this point of the arch. */
 export const ventT = 0.5;
 
-/** The lean water and service yard, front-east, around the transformer pole at (65, −40). */
+/** Both houses' water supply, in Greenhouse A's service yard. */
 export const water = {
   well: { x: 52, z: -38 },
   raw: { x: 40.5, z: -41, r: 4.5, h: 5, level: 4.1 },

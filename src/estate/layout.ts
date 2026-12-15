@@ -65,20 +65,18 @@ export const power = {
   main: [[W, 314], [W, 258], [W, 198], [W, 151], [W, -17.5], [W, -143], [330, -143]] as Pt[],
   /** the grain yard's transformer: on the pole nearest the elevator leg */
   yardTx: [176, -143] as Pt,
-  taps: [
+  taps: {
     /** the farm office, at the crossroads (its pole at the office's north-west corner) */
-    [[W, 151], [108, 151]],
+    office: [[W, 151], [108, 151]],
     /** the solar plant's inverter station */
-    [[W, 198], [242, 198]],
+    solar: [[W, 198], [242, 198]],
     /** the water hub's pump panel, out across Field B's east strip (farm/layout's hub, pole at its north-west corner) */
-    [[W, 198], [18, 198], [18, 211]],
-    /** the first greenhouse's service yard (its transformer pole, greenhouse/layout) */
-    [[W, -17.5], [65, -40]],
-    /** the second greenhouse's, its mirror image across the cross road */
-    [[W, -17.5], [65, -4]],
+    hub: [[W, 198], [18, 198], [18, 211]],
+    /** the shared greenhouse transformer in Greenhouse A's service yard */
+    greenhouse: [[W, -17.5], [65, -40]],
     /** along the cross road and the west track to the orchard's well head (orchard/layout) */
-    [[W, -17.5], [-95, -17.5], [-95.5, -40]],
-  ] as Pt[][],
+    orchard: [[W, -17.5], [-95, -17.5], [-95.5, -40]],
+  } satisfies Record<string, Pt[]>,
 };
 
 /**

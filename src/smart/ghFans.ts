@@ -67,8 +67,11 @@ export function ghParents(zone: string, nursery = false): Record<string, string>
   for (const m of ["burner", "heat", "heat2", "co2v", "co2v2"]) out[`${zone}.${m}`] = `${zone}.boiler`;
   // the fertigation room and the water
   out[`${zone}.fert`] = "gateway";
-  for (const m of ["irrPump", "irrPump2", "dosing", "fogPump", "wellPump", ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `zone${i}`)]) out[`${zone}.${m}`] = `${zone}.fert`;
-  for (const p of ["feedFlow", "filterDp", "stockA", "stockB", "rawTank", "treatedTank", "wellFlow"]) {
+  for (const m of ["irrPump", "irrPump2", "dosing", "fogPump", ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `zone${i}`)]) out[`${zone}.${m}`] = `${zone}.fert`;
+  if (!nursery) out[`${zone}.wellPump`] = `${zone}.fert`;
+  const fertProbes = ["feedFlow", "filterDp", "stockA", "stockB"];
+  if (!nursery) fertProbes.push("rawTank", "treatedTank", "wellFlow");
+  for (const p of fertProbes) {
     out[`${zone}.${p}Hub`] = `${zone}.fert`;
     out[`${zone}.${p}`] = `${zone}.${p}Hub`;
   }

@@ -32,12 +32,8 @@ function pole(line: Pt[], [x, z]: Pt) {
   return polePlaces(line).reduce((b, q) => (Math.hypot(q.p.x - x, q.p.z - z) < Math.hypot(b.p.x - x, b.p.z - z) ? q : b)).p;
 }
 
-/** A tap's last pole. (The taps, in estate/layout's order.) */
-const tap = (i: number) => {
-  const line = power.taps[i];
-  return pole(line, line[line.length - 1]);
-};
-const TAP = { hub: 2, greenhouse: [3, 4], orchard: 5 };
+/** A tap's last pole. */
+const tap = (line: Pt[]) => pole(line, line[line.length - 1]);
 
 /** A station's rack beside a field: two posts, its box, the Solar Power Unit that keeps it running off grid, two Sensor Hubs (each takes one probe: the air's, the soil's) and the Climate Probe, and the panel on top, turned to the sun. */
 function stationRack(s: DeviceSet, [x, z]: Pt, kind: Kind, zone: string) {
@@ -115,7 +111,7 @@ function officeKit(s: DeviceSet) {
   const tip = V(mx, ridge + 2.28, apexZ);
   s.wire("modem", [G("modem"), V(c, G("modem").y, 151.5), V(c, y1 + 0.06, 151.5), V(X - 0.05, g + o.eave - 0.2, 151.5), V(X - 0.05, ridge - 0.3, apexZ - 0.4), V(mx, ridge - 0.3, apexZ), tip]);
   // the stations' line: down from the office's pole into the rack's top, to the switch and on to the gateway
-  const p0 = tap(0), pg = groundAt(p0.x, p0.z);
+  const p0 = tap(power.taps.office), pg = groundAt(p0.x, p0.z);
   const entry = V(X - 0.2, y1 + 0.03, 152.45);
   const intoSwitch = [entry, V(X - 0.2, G("switch").y, 152.45), V(X - 0.12, G("switch").y - 0.02, 152.2), G("switch"), V(c, G("switch").y - 0.04, 152.6), G("gateway")];
   const drop = [V(p0.x, pg + 6, p0.z), V(p0.x + 1.2, pg + 5.2, p0.z + 0.3), V(X - 0.2, g + 3.4, 152.45)];
@@ -414,7 +410,7 @@ function places(): Place[] {
   // the water hub: its station on the pole, the pumps' controllers on their panels, the flow and the level
   const padY = groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2) + 0.15, skid = padY + 0.15;
   place("hub", { x0: pumpPad.x0 - 6, x1: pumpPad.x1, z0: pumpPad.z0 - 8, z1: pumpPad.z1 }, 90, (s) => {
-    const tp = tap(TAP.hub);
+    const tp = tap(power.taps.hub);
     s.onPole("station", tp, 0, "water.station");
     s.mount("relay", WELL_PANEL.x + 0.36, skid + 1.0, WELL_PANEL.z + 0.575, 0, "water.pump");
     const { x: bx, z: bz } = booster;
@@ -475,23 +471,24 @@ function places(): Place[] {
     }
   });
   // the garden: its well head, and out in the orchard its valve boxes and soil stations, all on one bus
-  place("orchard", { x0: -232, x1: -94, z0: -152, z1: 70 }, 80, (s) => orchardKit(s, tap(TAP.orchard)));
+  place("orchard", { x0: -232, x1: -94, z0: -152, z1: 70 }, 80, (s) => orchardKit(s, tap(power.taps.orchard)));
 
   // each greenhouse: its station, the fan wall's relays, probes in both compartments
-  blocks.forEach((b, i) => {
+  const greenhousePole = tap(power.taps.greenhouse);
+  blocks.forEach((b) => {
     const zs = [blockZ(b, house.z0 - 30), blockZ(b, -30)];
     const zone = `gh${b.name}`;
     place(`greenhouse-${b.name}`, { x0: house.x0, x1: house.x1, z0: Math.min(...zs), z1: Math.max(...zs) }, 70, (s) => {
       // Greenhouse A grows the crop, Greenhouse B is the nursery; the yard's outdoor mast is Greenhouse A's
-      greenhouseKit(s, b, zone, tap(TAP.greenhouse[i]), b.flip);
+      greenhouseKit(s, b, zone, greenhousePole, b.flip);
       if (!b.flip) ghMast(s, b, zone);
     });
     // its boiler house, behind it: the heating's and the CO2's station
     const bz = [blockZ(b, -172), blockZ(b, -150)];
-    place(`boiler-${b.name}`, { x0: 52, x1: 84, z0: Math.min(...bz), z1: Math.max(...bz) }, 70, (s) => boilerKit(s, b, zone, tap(TAP.greenhouse[i])));
+    place(`boiler-${b.name}`, { x0: 52, x1: 84, z0: Math.min(...bz), z1: Math.max(...bz) }, 70, (s) => boilerKit(s, b, zone, greenhousePole));
     // its fertigation room and water yard, front-east
-    const fz = [blockZ(b, -62), blockZ(b, -34)];
-    place(`fertigation-${b.name}`, { x0: 24, x1: 66, z0: Math.min(...fz), z1: Math.max(...fz) }, 70, (s) => fertigationKit(s, b, zone, tap(TAP.greenhouse[i])));
+    const fz = [blockZ(b, -62), blockZ(b, b.flip ? -44 : -34)];
+    place(`fertigation-${b.name}`, { x0: b.flip ? 44 : 24, x1: 66, z0: Math.min(...fz), z1: Math.max(...fz) }, 70, (s) => fertigationKit(s, b, zone, greenhousePole));
   });
 
   // Field B: the Cellular Station's rack at the pivot's centre, beside its panel, the pivot's relay wired into the panel

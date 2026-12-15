@@ -16,11 +16,11 @@ import { doorHeight, fanWallSlots, fenceLine as F, hall, house, room, spanX, wat
 const Y = house.y;
 const { doors } = fanWallSlots();
 
-export const SIGNS: { at: Pt; facing: number; t: SignText; w?: number; h?: number; low?: number }[] = [
+export const SIGNS: { at: Pt; facing: number; t: SignText; w?: number; h?: number; low?: number; shared?: true }[] = [
   { at: [10.5, -32.6], facing: Math.PI / 2, t: { fa: "مجتمع گلخانه‌ای", en: "GREENHOUSE COMPLEX", faLines: ["گوجه و خیار · ۲ هکتار", "ورود با مجوز · ضدعفونی کفش الزامی"], enLines: ["Tomato & cucumber · 2 ha", "Permit only · disinfect footwear"] } },
   { at: [-12, -74.4], facing: Math.PI / 2, t: { fa: "سالن ۱ · گوجه", en: "HOUSE 1 · TOMATO", faLines: ["درها را بسته نگه دارید"], enLines: ["Keep the doors shut"] }, w: 2.2, h: 1.6, low: 0.8 },
   { at: [14, -74.4], facing: Math.PI / 2, t: { fa: "سالن ۲ · خیار", en: "HOUSE 2 · CUCUMBER", faLines: ["درها را بسته نگه دارید"], enLines: ["Keep the doors shut"] }, w: 2.2, h: 1.6, low: 0.8 },
-  { at: [water.well.x + 2.6, water.well.z + 1.7], facing: Math.PI / 2, t: { fa: "چاه عمیق", en: "DEEP WELL", faLines: ["پمپ توربینی · برق فشار قوی"], enLines: ["Turbine pump · high voltage"] }, w: 1.8, h: 1.35, low: 0.7 },
+  { at: [water.well.x + 2.6, water.well.z + 1.7], facing: Math.PI / 2, t: { fa: "آبرسانی مشترک", en: "SHARED WATER SUPPLY", faLines: ["گلخانه‌های الف و ب", "چاه عمیق · برق فشار قوی"], enLines: ["Greenhouses A and B", "Deep well · high voltage"] }, w: 2.2, h: 1.5, low: 0.7, shared: true },
   { at: [room.x0 - 1.2, room.z1 + 1.2], facing: Math.PI / 2, t: { fa: "اتاق تغذیه", en: "FERTIGATION ROOM", faLines: ["مواد شیمیایی · فقط افراد مجاز"], enLines: ["Chemicals · authorised only"] }, w: 2, h: 1.5, low: 0.7 },
   { at: [hall.x1 + 2.2, hall.z1 + 2], facing: Math.PI / 2, t: { fa: "سالن بسته‌بندی", en: "PACKING HALL", faLines: ["بارانداز · تحویل محصول"], enLines: ["Dock · produce dispatch"] }, w: 2.2, h: 1.65, low: 0.8 },
   { at: [55, -150.4], facing: Math.PI / 2, t: { fa: "موتورخانه و دی‌اکسید کربن", en: "BOILER HOUSE · CO2", faLines: ["گاز تحت فشار · سیگار ممنوع"], enLines: ["Gas under pressure · no smoking"] }, w: 2.2, h: 1.65, low: 0.8 },

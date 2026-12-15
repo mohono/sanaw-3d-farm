@@ -257,8 +257,8 @@ export function boilerKit(s: DeviceSet, b: Block, zone: string, pole: THREE.Vect
  * eight zone valves, the two irrigation pumps', the dosing unit's and the fog pump's relays; on the
  * back wall by the disc filters, the hubs of the feed header's Flow Probe and of the Pressure Probe
  * whose two heads read either side of the filters (the difference says when they need washing); Level
- * Probes on the A and B stock tanks and on the raw and treated water tanks; at the well head, the
- * pump's relay on its panel and the Flow Probe on its discharge. Its cable leaves for the yard's pole.
+ * Probes on both stock tanks. Greenhouse A's station also monitors the shared water tanks and
+ * well. Both stations' cables leave for the same transformer pole.
  */
 export function fertigationKit(s: DeviceSet, b: Block, zone: string, pole: THREE.Vector3) {
   const Z = (z: number) => blockZ(b, z), F = (yaw: number) => (b.flip ? Math.PI - yaw : yaw);
@@ -313,7 +313,11 @@ export function fertigationKit(s: DeviceSet, b: Block, zone: string, pole: THREE
     s.wire(id(`stock${k}`), [V(px, top + 0.1, ZS), V(px + 0.4, top, Z(-48.3 + 0.9)), V(g.x, g.y + 0.2, hz), g.clone()], 0.004);
     s.wire(id(`stock${k}Hub`), home([g.clone(), V(g.x, Y + 0.05, hz), V(g.x, Y + 0.05, Z(zRoom + 0.3)), V(cx, Y + 0.05, Z(zRoom + 0.3))], Y + 0.05), 0.005);
   }
-  // the raw and treated water tanks: a Level Probe from the rim (raw, open) or the roof (treated), the hub low on the side facing the room
+  // the station's own cable: along the floor to the room's east end, out and buried to the pole
+  leadOut(s, id("fert"), [V(cx, Y + 0.05, ws), V(cx, Y + 0.05, Z(zRoom + 0.4)), V(room.x1 - 0.3, Y + 0.05, Z(zRoom + 0.4)), V(room.x1 + 0.6, groundAt(room.x1 + 0.6, Z(zRoom + 0.4)) - 0.05, Z(zRoom + 0.4))], pole, -0.18);
+  if (b.flip) return;
+
+  // the shared tanks: a Level Probe from the rim (raw, open) or the roof (treated), the hub low on the side facing the room
   const { raw: R, treated: T, well: W } = water;
   const toRoom = (g: THREE.Vector3) => [g.clone(), V(g.x, Y + 0.04, g.z), V(g.x, Y + 0.04, Z(-50.6)), V(x0 - 0.3, Y + 0.04, Z(-50.6)), V(x0 - 0.3, Y + 0.04, Z(-57.6)), V(cx, Y + 0.1, Z(-57.6))];
   for (const [k, tank, open] of [["raw", R, true], ["treated", T, false]] as const) {
@@ -328,15 +332,13 @@ export function fertigationKit(s: DeviceSet, b: Block, zone: string, pole: THREE
     s.wire(id(`${k}TankHub`), home(toRoom(g)), 0.005);
   }
   // the well: its pump's relay on the starter panel's door, the Flow Probe on its discharge, the probe's hub low on the panel's frame
-  const wg = groundAt(W.x, W.z), vx = W.x + 1.2, vz = Z(W.z - 1.5) + (b.flip ? -0.33 : 0.33);
-  s.mount("relay", vx + 0.22, wg + 1.05, vz, F(0), id("wellPump"));
-  s.flowProbe(W.x - 2.0, wg + 0.42, Z(W.z), 0.075, id("wellFlow"));
-  s.mount("hub", vx - 0.22, wg + 1.05, vz, F(0), id("wellFlowHub"));
-  s.wire(id("wellFlow"), [V(W.x - 2.0, wg + 0.6, Z(W.z)), V(W.x - 2.0, wg + 0.03, Z(W.z) + (b.flip ? -0.3 : 0.3)), V(vx - 0.22, wg + 0.03, vz + (b.flip ? -0.1 : 0.1)), G(id("wellFlowHub")).clone()], 0.004);
+  const wg = groundAt(W.x, W.z), vx = W.x + 1.2, vz = W.z - 1.5 + 0.33;
+  s.mount("relay", vx + 0.22, wg + 1.05, vz, 0, id("wellPump"));
+  s.flowProbe(W.x - 2.0, wg + 0.42, W.z, 0.075, id("wellFlow"));
+  s.mount("hub", vx - 0.22, wg + 1.05, vz, 0, id("wellFlowHub"));
+  s.wire(id("wellFlow"), [V(W.x - 2.0, wg + 0.6, W.z), V(W.x - 2.0, wg + 0.03, W.z + 0.3), V(vx - 0.22, wg + 0.03, vz + 0.1), G(id("wellFlowHub")).clone()], 0.004);
   for (const m of ["wellPump", "wellFlowHub"]) {
     const g = G(id(m));
     s.wire(id(m), home([g.clone(), V(g.x, wg + 0.03, g.z), V(g.x, wg + 0.03, Z(-44.6)), V(x0 - 0.3, Y + 0.04, Z(-44.6)), V(x0 - 0.3, Y + 0.04, Z(-57.4)), V(cx, Y + 0.1, Z(-57.4))]), 0.005);
   }
-  // the station's own cable: along the floor to the room's east end, out and buried to the pole
-  leadOut(s, id("fert"), [V(cx, Y + 0.05, ws), V(cx, Y + 0.05, Z(zRoom + 0.4)), V(room.x1 - 0.3, Y + 0.05, Z(zRoom + 0.4)), V(room.x1 + 0.6, groundAt(room.x1 + 0.6, Z(zRoom + 0.4)) - 0.05, Z(zRoom + 0.4))], pole, -0.18);
 }

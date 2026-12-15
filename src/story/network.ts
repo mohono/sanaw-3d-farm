@@ -76,21 +76,22 @@ function under(station: DeviceId, modules: DeviceId[]) {
 const VIA: Record<DeviceId, DeviceId> = {};
 
 /** Which pole line each Field Station's cable takes back to the HQ: the last pole of a tap, or a pole of the main line. */
-const STATION_LINE: Record<DeviceId, { tap: number } | { main: true } | { ground: true }> = {
-  "water.station": { tap: 2 },
-  "ghA.station": { tap: 3 },
-  "ghA.station2": { tap: 3 },
-  "ghB.station": { tap: 4 },
-  "ghB.station2": { tap: 4 },
-  "ghA.roof": { tap: 3 },
-  "ghA.roof2": { tap: 3 },
-  "ghA.boiler": { tap: 3 },
-  "ghA.fert": { tap: 3 },
-  "ghB.fert": { tap: 4 },
-  "ghB.roof": { tap: 4 },
-  "ghB.roof2": { tap: 4 },
-  "ghB.boiler": { tap: 4 },
-  "orchard.station": { tap: 5 },
+const greenhouseLine = { tap: power.taps.greenhouse };
+const STATION_LINE: Record<DeviceId, { tap: Pt[] } | { main: true } | { ground: true }> = {
+  "water.station": { tap: power.taps.hub },
+  "ghA.station": greenhouseLine,
+  "ghA.station2": greenhouseLine,
+  "ghB.station": greenhouseLine,
+  "ghB.station2": greenhouseLine,
+  "ghA.roof": greenhouseLine,
+  "ghA.roof2": greenhouseLine,
+  "ghA.boiler": greenhouseLine,
+  "ghA.fert": greenhouseLine,
+  "ghB.fert": greenhouseLine,
+  "ghB.roof": greenhouseLine,
+  "ghB.roof2": greenhouseLine,
+  "ghB.boiler": greenhouseLine,
+  "orchard.station": { tap: power.taps.orchard },
   "wheat.station": { main: true },
   "grain.station": { main: true },
   // the weather station, beside the office: a cable under the grass to the gateway
@@ -136,13 +137,9 @@ function alongPoles(line: Pt[], from: Pt, to: Pt) {
 const drop = (a: THREE.Vector3) => [a.clone(), at(a.x, a.z, ON_GROUND)];
 
 const main = power.main;
-/** Where each tap leaves the main line. */
-const tapStart = (i: number) => power.taps[i][0];
-const tapEnd = (i: number) => power.taps[i][power.taps[i].length - 1];
-
-/** From a station on the last pole of tap `i` to the gateway on the HQ office: back along its tap, up the main line, along the office's tap. */
-function stationOnTap(i: number, station: THREE.Vector3, gateway: THREE.Vector3) {
-  return [station.clone(), ...alongPoles(power.taps[i], tapEnd(i), tapStart(i)), ...mainToGateway(tapStart(i), gateway)];
+/** From a station's tap to the office, along the main line. */
+function tapToGateway(tap: Pt[], gateway: THREE.Vector3) {
+  return [...alongPoles(tap, tap.at(-1)!, tap[0]), ...mainToGateway(tap[0], gateway)];
 }
 
 /** From a station by the main line: across to its nearest pole, then up the main line to the HQ. */
@@ -152,11 +149,11 @@ function stationOnMain(station: THREE.Vector3, gateway: THREE.Vector3) {
 
 /** Along the main line from its pole nearest `from` to the office's tap, along that, and down into the office's cabinet: the switch, then the gateway. */
 function mainToGateway(from: Pt, gateway: THREE.Vector3) {
-  const office = tapEnd(0);
+  const tap = power.taps.office, office = tap.at(-1)!;
   const into = cables().get("@office.in");
   return [
-    ...alongPoles(main, from, tapStart(0)),
-    ...alongPoles(power.taps[0], tapStart(0), office),
+    ...alongPoles(main, from, tap[0]),
+    ...alongPoles(tap, tap[0], office),
     ...(into ? into.map((p) => p.clone()) : [V(gateway.x - 0.1, groundAt(office[0], office[1]) + ON_POLES - 1.5, gateway.z), gateway.clone()]),
   ];
 }
@@ -179,12 +176,11 @@ export function route(child: DeviceId, cloud: THREE.Vector3): THREE.Vector3[] | 
   if (!b) return null;
   // where the kit lays a real cable, the link is that cable (a station's runs to the foot of the line)
   const line = STATION_LINE[child];
-  if (cable && line && "tap" in line) return [...cable, ...alongPoles(power.taps[line.tap], tapEnd(line.tap), tapStart(line.tap)), ...mainToGateway(tapStart(line.tap), b)];
+  if (line && "tap" in line) return [...(cable ?? [a.clone()]), ...tapToGateway(line.tap, b)];
   if (cable && !line) return cable.map((p) => p.clone());
 
   // a Field Station, wired to the gateway along the pole lines
   if (line) {
-    if ("tap" in line) return stationOnTap(line.tap, a, b);
     if ("main" in line) return stationOnMain(a, b);
     // under the grass to the foot of the office's cabinet, and up into it
     const into = cables().get("@office.ground");

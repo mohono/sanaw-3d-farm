@@ -166,14 +166,15 @@ function greenhouse(zone: string, nursery = false): Record<DeviceId, StoryDevice
   out[`${zone}.stockB`] = tank(tx(`Stock tank B · ${g.en}`, `مخزن محلول B · ${g.fa}`), () => 58.7);
   out[`${zone}.stockAHub`] = hub(tx(`Stock A level hub · ${g.en}`, `هاب سطح مخزن A · ${g.fa}`));
   out[`${zone}.stockBHub`] = hub(tx(`Stock B level hub · ${g.en}`, `هاب سطح مخزن B · ${g.fa}`));
-  out[`${zone}.rawTank`] = tank(tx(`Raw water tank · ${g.en}`, `مخزن آب خام · ${g.fa}`), (s) => 71.5 + (s.on[`${zone}.wellPump`] ? Math.min(s.onAgo[`${zone}.wellPump`] ?? 0, 600) * 0.01 : 0));
-  out[`${zone}.treatedTank`] = tank(tx(`Treated water tank · ${g.en}`, `مخزن آب تصفیه‌شده · ${g.fa}`), () => 33.8);
-  out[`${zone}.rawTankHub`] = hub(tx(`Raw tank level hub · ${g.en}`, `هاب سطح مخزن خام · ${g.fa}`));
-  out[`${zone}.treatedTankHub`] = hub(tx(`Treated tank level hub · ${g.en}`, `هاب سطح مخزن تصفیه · ${g.fa}`));
-  out[`${zone}.wellPump`] = relay(tx(`Well pump · ${g.en}`, `پمپ چاه · ${g.fa}`));
-  out[`${zone}.wellFlow`] = flow(tx(`Well discharge flow · ${g.en}`, `دبی خروجی چاه · ${g.fa}`), (s) => (s.on[`${zone}.wellPump`] ? 14.2 : 0), 21873);
-  out[`${zone}.wellFlowHub`] = hub(tx(`Well flow hub · ${g.en}`, `هاب دبی چاه · ${g.fa}`));
   if (nursery) return out;
+  // Both houses draw from the water yard monitored by Greenhouse A's station.
+  out[`${zone}.rawTank`] = tank(tx("Shared raw water tank", "مخزن مشترک آب خام"), (s) => 71.5 + (s.on[`${zone}.wellPump`] ? Math.min(s.onAgo[`${zone}.wellPump`] ?? 0, 600) * 0.01 : 0));
+  out[`${zone}.treatedTank`] = tank(tx("Shared treated water tank", "مخزن مشترک آب تصفیه‌شده"), () => 33.8);
+  out[`${zone}.rawTankHub`] = hub(tx("Shared raw tank level hub", "هاب سطح مخزن مشترک آب خام"));
+  out[`${zone}.treatedTankHub`] = hub(tx("Shared treated tank level hub", "هاب سطح مخزن مشترک آب تصفیه‌شده"));
+  out[`${zone}.wellPump`] = relay(tx("Shared well pump", "پمپ چاه مشترک"));
+  out[`${zone}.wellFlow`] = flow(tx("Shared well discharge flow", "دبی خروجی چاه مشترک"), (s) => (s.on[`${zone}.wellPump`] ? 14.2 : 0), 21873);
+  out[`${zone}.wellFlowHub`] = hub(tx("Shared well flow hub", "هاب دبی چاه مشترک"));
   // the yard's mast: the air and the light outside, the reference the house's chains compare with
   out[`${zone}.outClimate`] = climate(tx(`Outdoor air · ${g.en}`, `هوای بیرون · ${g.fa}`), 31.2, 24);
   out[`${zone}.outLight`] = light(tx(`Outdoor light · ${g.en}`, `نور بیرون · ${g.fa}`), 41.5);

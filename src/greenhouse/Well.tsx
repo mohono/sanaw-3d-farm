@@ -6,10 +6,10 @@ import { box3, tube, V } from "../kit/geo";
 import { rippleNormals } from "../land/Water";
 import { GATE, gh } from "./climate";
 import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
-import { house, water } from "./layout";
+import { blocks, blockZ, house, room, water } from "./layout";
 import type { Puff } from "./Sprites";
 
-// The greenhouse's own water, separate from the farm's reservoir: a licensed deep well with a
+// Both greenhouses share this water yard: a deep well with a
 // vertical-turbine pump, through a sand filter pair and a flow meter into the open raw-water tank
 // (you can watch it pour in from the hero view), and from there through the RO in the fertigation
 // room to the covered treated-water tank. The aquifer here is good but hard, with a lot of
@@ -118,10 +118,24 @@ export function buildWell(b: Builders) {
   p.add("white", tube(V(46, Y + T.h + 0.25, -47.8), V(46.1, Y + 3.6, -47.8), 0.04, 8));
   for (let k = 0; k < 3; k++) p.add("galvDark", box3(R.x + 2.5 + k * 2, R.x + 2.62 + k * 2, Y, low, -47.5, -46.9));
   for (const zz of [-47.8]) p.add("galvDark", tube(V(T.x + 8, Y, zz), V(T.x + 8, Y + T.h + 0.22, zz), 0.04, 6));
-  // the treated-water pump and its small house
+  // The treated-water pump sends water to both fertigation rooms through a buried main.
+  const pumpZ = -47.2, pumpY = Y + 0.45, buried = -0.65, mainX = T.x + 8;
   p.add("concrete", slabM(T.x + 4.2, T.x + 6.2, -0.3, Y + 0.14, -48.4, -46));
-  p.add("blue", tube(V(T.x + 4.5, Y + 0.45, -47.2), V(T.x + 5.2, Y + 0.45, -47.2), 0.13, 12));
-  p.add("blue", new THREE.CylinderGeometry(0.17, 0.17, 0.14, 16).rotateZ(Math.PI / 2).translate(T.x + 5.35, Y + 0.45, -47.2));
+  p.add("blue", tube(V(T.x + 4.5, pumpY, pumpZ), V(T.x + 5.35, pumpY, pumpZ), 0.13, 12));
+  p.add("blue", new THREE.CylinderGeometry(0.17, 0.17, 0.14, 16).rotateZ(Math.PI / 2).translate(T.x + 5.35, pumpY, pumpZ));
+  const suctionX = T.x + 2.2;
+  const suction = V(suctionX, pumpY, T.z - Math.sqrt(T.r ** 2 - (suctionX - T.x) ** 2));
+  p.add("blue", tube(suction, V(suctionX, pumpY, pumpZ), 0.08), tube(V(suctionX, pumpY, pumpZ), V(T.x + 4.5, pumpY, pumpZ), 0.08));
+  p.add("blue", tube(V(T.x + 5.35, pumpY, pumpZ), V(mainX, pumpY, pumpZ), 0.08), tube(V(mainX, pumpY, pumpZ), V(mainX, buried, pumpZ), 0.08));
+  for (const block of blocks) {
+    const z = blockZ(block, room.z0 + 3.4), x = room.x0 - 0.4, y = Y + 0.55;
+    p.add("blue",
+      tube(V(mainX, buried, pumpZ), V(mainX, buried, z), 0.08),
+      tube(V(mainX, buried, z), V(x, buried, z), 0.08),
+      tube(V(x, buried, z), V(x, y, z), 0.08),
+      tube(V(x, y, z), V(room.x0 + 0.9, y, z), 0.08),
+    );
+  }
 }
 
 export function wellPuffs(low: boolean): Puff[] {
