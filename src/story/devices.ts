@@ -90,7 +90,7 @@ const dripOpen = (s: StoryState) => ["N0", "N1", "N2", "N3", "S0", "S1", "S2", "
 /** A Sensor Hub on its 4–20 mA input, reading a transmitter over its span (the wind's). */
 const input = (name: Tx, mA: () => number) => dev(name, P.hub, { structure: 87, row: () => inputRow(mA()) });
 
-const GH: Record<string, Tx> = { ghA: { en: "Greenhouse A", fa: "گلخانهٔ الف" }, ghB: { en: "Greenhouse B", fa: "گلخانهٔ ب" } };
+const GH: Record<string, Tx> = { ghA: { en: "Greenhouse", fa: "گلخانه" }, ghB: { en: "Nursery", fa: "نشاپروری" } };
 const SIDE: Tx[] = [{ en: "west", fa: "غربی" }, { en: "east", fa: "شرقی" }];
 const tx = (en: string, fa: string): Tx => ({ en, fa });
 
@@ -144,6 +144,7 @@ function greenhouse(zone: string, nursery = false): Record<DeviceId, StoryDevice
     const nn = String(f.n).padStart(2, "0");
     out[fanId(zone, f.n)] = relay(tx(`Fan ${nn} · ${g.en} ${SIDE[f.comp].en}`, `فن ${nn} · ${g.fa} ${SIDE[f.comp].fa}`));
   }
+  if (nursery) return out;
   // the boiler house: the burner, each compartment's heating mixing valve, and the CO2 dosing valves at the tank
   out[`${zone}.boiler`] = station(tx(`${g.en} boiler station`, `ایستگاه موتورخانهٔ ${g.fa}`));
   out[`${zone}.burner`] = relay(tx(`Boiler burner · ${g.en}`, `مشعل دیگ · ${g.fa}`));
@@ -166,8 +167,7 @@ function greenhouse(zone: string, nursery = false): Record<DeviceId, StoryDevice
   out[`${zone}.stockB`] = tank(tx(`Stock tank B · ${g.en}`, `مخزن محلول B · ${g.fa}`), () => 58.7);
   out[`${zone}.stockAHub`] = hub(tx(`Stock A level hub · ${g.en}`, `هاب سطح مخزن A · ${g.fa}`));
   out[`${zone}.stockBHub`] = hub(tx(`Stock B level hub · ${g.en}`, `هاب سطح مخزن B · ${g.fa}`));
-  if (nursery) return out;
-  // Both houses draw from the water yard monitored by Greenhouse A's station.
+  // Both wings draw from the shared water yard.
   out[`${zone}.rawTank`] = tank(tx("Shared raw water tank", "مخزن مشترک آب خام"), (s) => 71.5 + (s.on[`${zone}.wellPump`] ? Math.min(s.onAgo[`${zone}.wellPump`] ?? 0, 600) * 0.01 : 0));
   out[`${zone}.treatedTank`] = tank(tx("Shared treated water tank", "مخزن مشترک آب تصفیه‌شده"), () => 33.8);
   out[`${zone}.rawTankHub`] = hub(tx("Shared raw tank level hub", "هاب سطح مخزن مشترک آب خام"));
@@ -235,27 +235,27 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "maize.pressure": dev({ en: "Pivot inlet pressure", fa: "فشار ورودی پیوت" }, P.pressure, { structure: 94, row: (time, s) => clean(94, [s.on["maize.pivot"] === false ? 0.4 : 2.7 + wander(time, 5) * 0.04]) }),
   "maize.pressureHub": hub({ en: "Pivot pressure hub", fa: "هاب فشار پیوت" }),
 
-  // the greenhouses: a station per compartment, a relay per fan
+  // the greenhouse: a station per compartment, a relay per fan
   ...greenhouse("ghA"),
   ...greenhouse("ghB", true),
   // the stages the platform switches (each its fans' relays together)
-  "ghA.fan1": relay({ en: "Greenhouse A fans · stage 1", fa: "فن‌های گلخانهٔ الف · مرحلهٔ ۱" }),
-  "ghA.fan2": relay({ en: "Greenhouse A fans · stage 2", fa: "فن‌های گلخانهٔ الف · مرحلهٔ ۲" }),
-  "ghA.fan3": relay({ en: "Greenhouse A fans · stage 3", fa: "فن‌های گلخانهٔ الف · مرحلهٔ ۳" }),
+  "ghA.fan1": relay({ en: "Greenhouse fans · stage 1", fa: "فن‌های گلخانه · مرحلهٔ ۱" }),
+  "ghA.fan2": relay({ en: "Greenhouse fans · stage 2", fa: "فن‌های گلخانه · مرحلهٔ ۲" }),
+  "ghA.fan3": relay({ en: "Greenhouse fans · stage 3", fa: "فن‌های گلخانه · مرحلهٔ ۳" }),
 
   // the orchard's well head
   "orchard.station": station({ en: "Orchard station", fa: "ایستگاه باغ" }),
   "orchard.pump": relay({ en: "Orchard well pump", fa: "پمپ چاه باغ" }),
   "orchard.booster": drive({ en: "Garden booster pump", fa: "پمپ تقویت فشار باغ" }, 70),
-  // a relay at each valve box: the north block's four zones on the main, the south orchard's four on its sub-main
+  // a relay at each valve box: the north block's four zones on the main, the south block's four on its sub-main
   "orchard.vN0": latching({ en: "Drip valve · net block, back", fa: "شیر قطره‌ای · بلوک توری، عقب" }),
   "orchard.vN1": latching({ en: "Drip valve · net block, front", fa: "شیر قطره‌ای · بلوک توری، جلو" }),
   "orchard.vN2": latching({ en: "Drip valve · main block", fa: "شیر قطره‌ای · بلوک اصلی" }),
   "orchard.vN3": latching({ en: "Drip valve · Golab block", fa: "شیر قطره‌ای · بلوک گلاب" }),
-  "orchard.vS0": latching({ en: "Drip valve · south orchard, zone 1", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۱" }),
-  "orchard.vS1": latching({ en: "Drip valve · south orchard, zone 2", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۲" }),
-  "orchard.vS2": latching({ en: "Drip valve · south orchard, zone 3", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۳" }),
-  "orchard.vS3": latching({ en: "Drip valve · south orchard, zone 4", fa: "شیر قطره‌ای · باغ جنوبی، ناحیهٔ ۴" }),
+  "orchard.vS0": latching({ en: "Drip valve · south block, zone 1", fa: "شیر قطره‌ای · بلوک جنوبی، ناحیهٔ ۱" }),
+  "orchard.vS1": latching({ en: "Drip valve · south block, zone 2", fa: "شیر قطره‌ای · بلوک جنوبی، ناحیهٔ ۲" }),
+  "orchard.vS2": latching({ en: "Drip valve · south block, zone 3", fa: "شیر قطره‌ای · بلوک جنوبی، ناحیهٔ ۳" }),
+  "orchard.vS3": latching({ en: "Drip valve · south block, zone 4", fa: "شیر قطره‌ای · بلوک جنوبی، ناحیهٔ ۴" }),
   "orchard.flowHub": hub({ en: "Drip main flow hub", fa: "هاب دبی خط قطره‌ای" }),
   "orchard.pressureHub": hub({ en: "Drip main pressure hub", fa: "هاب فشار خط قطره‌ای" }),
   "orchard.tankHub": hub({ en: "Buffer tank hub", fa: "هاب مخزن" }),
@@ -271,9 +271,9 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
         ["2", "Golab block", "بلوک گلاب", [22, 31, 38]],
         ["3", "netted block", "بلوک توری", [15, 24, 31]],
         ["4", "front block", "بلوک جلو", [26, 33, 40]],
-        ["5", "south orchard, west", "باغ جنوبی، غرب", [21, 29, 35]],
-        ["6", "south orchard, east", "باغ جنوبی، شرق", [24, 30, 37]],
-        ["7", "south orchard, back", "باغ جنوبی، عقب", [19, 28, 36]],
+        ["5", "south block, west", "بلوک جنوبی، غرب", [21, 29, 35]],
+        ["6", "south block, east", "بلوک جنوبی، شرق", [24, 30, 37]],
+        ["7", "south block, back", "بلوک جنوبی، عقب", [19, 28, 36]],
       ] as const
     ).flatMap(([n, en, fa, [a, b, c]]) => [
       [`orchard.soilHub${n}`, hub({ en: `Soil station · ${en}`, fa: `ایستگاه خاک · ${fa}` })],
@@ -287,8 +287,8 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "orchard.canopyNetHub": hub({ en: "Canopy hub · under the net", fa: "هاب تاج درخت · زیر توری" }),
   "orchard.canopyHub": hub({ en: "Canopy hub · open block", fa: "هاب تاج درخت · بلوک باز" }),
   "orchard.canopyLowHub": hub({ en: "Canopy hub · low corner", fa: "هاب تاج درخت · گوشهٔ گود" }),
-  "orchard.frost": relay({ en: "Frost fan · north orchard", fa: "فن ضدیخ · باغ شمالی" }),
-  "orchard.frost2": relay({ en: "Frost fan · south orchard", fa: "فن ضدیخ · باغ جنوبی" }),
+  "orchard.frost": relay({ en: "Frost fan · north block", fa: "فن ضدیخ · بلوک شمالی" }),
+  "orchard.frost2": relay({ en: "Frost fan · south block", fa: "فن ضدیخ · بلوک جنوبی" }),
   // the cold room: its compressor, its door's contact, its air
   "orchard.coldComp": relay({ en: "Cold room compressor", fa: "کمپرسور سردخانه" }),
   "orchard.coldDoor": door({ en: "Cold room door", fa: "در سردخانه" }),

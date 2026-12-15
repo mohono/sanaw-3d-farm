@@ -1,5 +1,7 @@
 // Everything about the land in one place. Units are metres; +x right, +z toward the viewer, y up.
 
+import { greenhouseLot } from "../greenhouse/layout";
+import { lot as orchardLot } from "../orchard/layout";
 import { REAL } from "../real/flag";
 
 /** The whole modelled ground; beyond it the photographed horizon takes over. */
@@ -71,7 +73,7 @@ const droneCamera = {
 };
 
 /** Hero camera: a drone high in front of the estate, the whole of it in frame, the back row's buildings toward the top. */
-export const camera = REAL ? droneCamera : {
+const defaultCamera = REAL ? droneCamera : {
   position: [38, 290, 740] as [number, number, number],
   target: [38, 0, 20] as [number, number, number],
   fov: 40,
@@ -81,6 +83,17 @@ export const camera = REAL ? droneCamera : {
   pitch: [1.05, 1.38] as [number, number],
   distance: [170, 400] as [number, number],
 };
+
+/** Show a full growing area with its front yard and the neighbouring lot. */
+const focus = typeof location !== "undefined" ? new URLSearchParams(location.search).get("focus") : null;
+const focusLot = focus === "greenhouse" ? greenhouseLot : focus === "garden" ? orchardLot : null;
+const focusX = focusLot ? (focusLot.x0 + focusLot.x1) / 2 : 0;
+export const camera = focusLot ? {
+  ...defaultCamera,
+  position: [focusX + (focus === "garden" ? -154 : 154), 208, 211] as [number, number, number],
+  target: [focusX, 0, 9] as [number, number, number],
+  fov: 49,
+} : defaultCamera;
 
 export const light = {
   sunColor: REAL ? "#ffe4c2" : "#ffdcae",

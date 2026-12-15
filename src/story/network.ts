@@ -35,7 +35,7 @@ export const PARENT: Record<DeviceId, DeviceId> = {
   ...under("water.station", ["water.pump", "water.booster", "water.valve", "water.flowHub", "water.pressureHub", "water.tankHub", "water.tank2Hub"]),
   ...under("wheat.station", ["wheat.climateHub", "wheat.soilHub", "wheat.solar"]),
   ...under("maize.station", ["maize.pivot", "maize.climateHub", "maize.soilHub", "maize.solar", "maize.pressureHub", "maize.soil2Hub"]),
-  // the greenhouses: a station per compartment, a relay per fan (smart/ghFans)
+  // the greenhouse: a station per compartment, a relay per fan (smart/ghFans)
   ...ghParents("ghA"),
   ...ghParents("ghB", true),
   // the garden: the well pump, the booster, a relay at each valve box, the drip main's hub, the tank's, two soil stations
@@ -87,10 +87,8 @@ const STATION_LINE: Record<DeviceId, { tap: Pt[] } | { main: true } | { ground: 
   "ghA.roof2": greenhouseLine,
   "ghA.boiler": greenhouseLine,
   "ghA.fert": greenhouseLine,
-  "ghB.fert": greenhouseLine,
   "ghB.roof": greenhouseLine,
   "ghB.roof2": greenhouseLine,
-  "ghB.boiler": greenhouseLine,
   "orchard.station": { tap: power.taps.orchard },
   "wheat.station": { main: true },
   "grain.station": { main: true },

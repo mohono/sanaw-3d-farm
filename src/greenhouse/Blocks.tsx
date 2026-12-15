@@ -1,119 +1,86 @@
 import { useMemo } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { gate } from "../kit/build";
-import { fenceMaterials, fenceStrips, securityFence } from "../kit/fence";
-import { lampPost } from "../kit/furniture";
-import { Parts, V, type Pt } from "../kit/geo";
-import { Frame, Near, type Builders } from "../kit/scene";
-import { signBoard, type SignText } from "../kit/signs";
+import { Parts } from "../kit/geo";
+import { Frame, type Builders } from "../kit/scene";
 import { gatherPaint, siteMaterials, type SiteFinish } from "../kit/site";
 import { Boiler, buildBoiler } from "./Boiler";
+import { Crew } from "./Crew";
+import { Crop } from "./Crop";
 import { Nursery } from "./Nursery";
 import { buildFans, Fans } from "./Fans";
 import { buildRoom, Room } from "./Fertigation";
 import { Fog } from "./Fog";
-import { blocks, blockZ, frontFence as F, frontLot, house } from "./layout";
+import { house, sectionOffsets, type Block } from "./layout";
 import { buildPacking, Packing } from "./Packing";
 import { buildPadWall, PadWall } from "./PadWall";
 import { PAINTED, paintMaterial } from "./paint";
 import { Screens } from "./Screens";
-import { SensorField } from "./Sensors";
-import { buildHouseTrim, lampSpots, SIGNS } from "./Site";
+import { ClimatePanel, SensorField } from "./Sensors";
+import { buildHouseTrim } from "./Site";
 import { buildStructure, Structure } from "./Structure";
 import { Vents } from "./Vents";
+import { buildWell, Well } from "./Well";
 
-// The nursery faces Greenhouse A across the cross road. Its house and local equipment use
-// mirrored geometry, while the two houses share the water yard and transformer in A's lot.
-
-const B = blocks[1];
-const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1).setPosition(0, 0, B.dz);
-
-/** A merged geometry mirrored: its corners swap order so its faces still face outward. */
-function mirrored(geo: THREE.BufferGeometry) {
-  const g = geo.clone().applyMatrix4(MIRROR);
-  for (const a of Object.values(g.attributes)) {
-    const n = a.itemSize, arr = a.array as Float32Array;
-    for (let i = 0; i + 2 < a.count; i += 3)
-      for (let k = 0; k < n; k++) {
-        const p = (i + 1) * n + k, q = (i + 2) * n + k, t = arr[p];
-        arr[p] = arr[q];
-        arr[q] = t;
-      }
-  }
-  return g;
-}
-
-const DIGITS = "۰۱۲۳۴۵۶۷۸۹";
-
-function build() {
-  // everything that stands still in the first greenhouse's zone, mirrored
+// Both wings use local coordinates, with their pad walls facing the common intake.
+function build(block: Block) {
   const zone: Builders = { p: new Parts<SiteFinish>(), flat: new Parts<SiteFinish>() };
-  buildStructure(zone);
+  buildStructure(zone, block);
   buildFans(zone);
-  buildPadWall(zone);
+  buildPadWall(zone, block.padZ - house.z0);
   buildHouseTrim(zone);
-  buildRoom(zone, false);
-  buildBoiler(zone);
-  buildPacking(zone);
-  const parts = new Map([...zone.p.build()].map(([k, g]) => [k, mirrored(g)] as const));
-  const flat = new Map([...zone.flat.build()].map(([k, g]) => [k, mirrored(g)] as const));
-
-  // its lot's fence, gate, lamps and signs, built where they stand (so the writing reads the right way)
-  const site = new Parts<SiteFinish>();
-  const strips = fenceStrips();
-  const line: Pt[] = [[F.gate, F.z0], [F.x1, F.z0], [F.x1, F.z1], [F.x0, F.z1], [F.x0, F.z0], [F.gate, F.z0]];
-  securityFence(site, strips, line, [[[F.gate, F.z0], F.gateWidth]]);
-  const Y = house.y, half = F.gateWidth / 2;
-  gate(site, V(F.gate - half, Y, F.z0), 5.2, Math.PI / 2 + 0.1, 1.8);
-  gate(site, V(F.gate + half, Y, F.z0), 5.2, Math.PI / 2 - 0.1, 1.8);
-  for (const [x, z] of lampSpots) lampPost(site, x, blockZ(B, z), Y, -1);
-  const boards = SIGNS.filter((s) => !s.shared).map((s) => {
-    // the first greenhouse's two house numbers become this one's
-    const n = s.t.en.match(/^HOUSE (\d)/);
-    const t: SignText = n ? { ...s.t, fa: s.t.fa.replace(/[۰-۹]/, DIGITS[+n[1] + 2]), en: s.t.en.replace(/\d/, String(+n[1] + 2)) } : s.t;
-    return signBoard(site, s.at[0], blockZ(B, s.at[1]), -s.facing, t, s.w, s.h, s.low);
-  });
-  for (const [k, g] of site.build()) parts.set(k, parts.has(k) ? mergeGeometries([parts.get(k)!, g]) : g);
+  if (!block.flip) {
+    buildWell(zone);
+    buildRoom(zone);
+    buildBoiler(zone);
+    buildPacking(zone);
+  }
+  const parts = zone.p.build();
   const paint = gatherPaint(parts, PAINTED);
-  return { parts, paint, flat, chain: strips.chain, boards };
+  return { parts, paint, flat: zone.flat.build() };
 }
 
-export function SecondGreenhouse() {
-  const { parts, paint, flat, chain, boards } = useMemo(build, []);
+export function Wing({ block, off }: { block: Block; off: Set<string> }) {
+  const nursery = block.flip;
+  // Each Frame supplies the local camera to its detail meshes as well as placing them.
+  const sections = useMemo(() => sectionOffsets(block).map((offset) => {
+    const sign = block.flip ? -1 : 1;
+    return new THREE.Matrix4().makeScale(1, 1, sign).setPosition(0, 0, block.dz + sign * offset);
+  }), [block]);
+  const { parts, paint, flat } = useMemo(() => build(block), [block]);
   const sm = siteMaterials();
   return (
-    <group name="gh-second">
-      {[...parts].map(([k, g]) => (
-        <mesh key={k} geometry={g} material={sm[k]} castShadow receiveShadow />
-      ))}
-      <mesh geometry={paint} material={paintMaterial} castShadow receiveShadow />
-      {[...flat].map(([k, g]) => (
-        <mesh key={k} geometry={g} material={sm[k]} receiveShadow />
-      ))}
-      {chain.map((g, i) => (
-        <mesh key={i} geometry={g} material={fenceMaterials().chain} />
-      ))}
-      <Frame matrix={MIRROR}>
-        <Structure />
-        <Nursery />
-        <Fans />
-        <PadWall />
-        <Vents />
-        <Screens />
-        <Fog />
-        <SensorField />
-        <Room />
-        <Boiler />
-        <Packing />
+    <>
+      <Frame matrix={sections[0]}>
+        {!off.has("static") && (
+          <group>
+            {[...parts].map(([k, g]) => (
+              <mesh key={k} geometry={g} material={sm[k]} castShadow receiveShadow />
+            ))}
+            <mesh geometry={paint} material={paintMaterial} castShadow receiveShadow />
+            {[...flat].map(([k, g]) => (
+              <mesh key={k} geometry={g} material={sm[k]} receiveShadow />
+            ))}
+          </group>
+        )}
+        {!off.has("structure") && <Structure padZ={block.padZ} />}
+        {!off.has("fans") && <Fans />}
+        {!nursery && !off.has("room") && <Room />}
+        {!nursery && !off.has("boiler") && <Boiler />}
+        {!nursery && !off.has("well") && <Well />}
+        {!nursery && !off.has("panel") && <ClimatePanel />}
+        {!nursery && !off.has("crew") && <Crew />}
+        {!nursery && !off.has("packing") && <Packing />}
       </Frame>
-      <Near rect={frontLot} r={110}>
-        {boards.map((b, i) => (
-          <mesh key={i} geometry={b.geo}>
-            <meshStandardMaterial map={b.tex} roughness={0.6} />
-          </mesh>
-        ))}
-      </Near>
-    </group>
+      {sections.map((matrix, i) => (
+        <Frame key={i} matrix={matrix}>
+          {!off.has("crop") && (nursery ? <Nursery /> : <Crop />)}
+          {i === sections.length - 1 && !off.has("pad") && <PadWall />}
+          {!off.has("vents") && <Vents />}
+          {!off.has("screens") && <Screens />}
+          {!off.has("fog") && <Fog nursery={nursery} />}
+          {!off.has("sensors") && <SensorField />}
+        </Frame>
+      ))}
+    </>
   );
 }

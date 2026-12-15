@@ -232,8 +232,8 @@ const COPY = {
 
 const PLACE = {
   whole: { en: "The whole farm", fa: "کل مزرعه" },
-  gh: { en: "Greenhouse A", fa: "گلخانهٔ الف" },
-  nursery: { en: "Greenhouse B · nursery", fa: "گلخانهٔ ب · نشاپروری" },
+  gh: { en: "Greenhouse", fa: "گلخانه" },
+  nursery: { en: "Greenhouse · nursery", fa: "گلخانه · نشاپروری" },
   garden: { en: "The garden", fa: "باغ" },
   weather: { en: "Weather station", fa: "ایستگاه هواشناسی" },
   fieldB: { en: "Field B", fa: "مزرعهٔ ب" },
@@ -254,7 +254,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     cloud: SKY_OFFICE,
   }),
 
-  // ── Greenhouse A ──
+  // ── Greenhouse ──
   ghMonitor: moment("ghMonitor", {
     kind: "monitor",
     place: PLACE.gh,
@@ -377,7 +377,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
     drives: ["ghA.wellPump"],
   }),
 
-  // ── Greenhouse B, the nursery ──
+  // ── Nursery ──
   nurseryMonitor: moment("nurseryMonitor", {
     kind: "monitor",
     place: PLACE.nursery,

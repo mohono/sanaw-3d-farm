@@ -14,6 +14,8 @@
 // that suits the height, so the camera never rushes. Keys with a `moment` are holds while that
 // platform recording plays in the dock; keys with a `caption` show the old way in words.
 
+import { blockZ, blocks, type Block } from "../greenhouse/layout";
+import { coldRoom, head } from "../orchard/layout";
 import type { CaptionId } from "../story/captions";
 import { momentLength, type MomentId } from "../story/moments";
 
@@ -45,12 +47,18 @@ const fly = (p: V3, l: V3, more: Partial<Key> = {}): Key => ({ d: NaN, p, l, ...
 /** A moment's hold: the first part of its recording `d` seconds, the rest given by `rest`. */
 const L = momentLength;
 
+/** Close-ups follow the same local coordinates as each wing's equipment. */
+function wingKeys(wing: Block, keys: Key[]) {
+  const position = ([x, y, z]: V3): V3 => [x, y, blockZ(wing, z)];
+  return keys.map((k) => ({ ...k, p: position(k.p), l: position(k.l) }));
+}
+
 export const chapters: Chapter[] = [
   {
     id: "today",
     title: "Today",
     keys: [
-      // high over the south-east corner, along the farm's east side, over the wheat, the greenhouses and the garden
+      // high over the south-east corner, along the farm's east side, over the wheat, the greenhouse and the garden
       { d: 0, p: [430, 175, 520], l: [130, 0, 150], fov: 46 },
       fly([300, 125, 250], [180, 0, -40], { caption: "today1" }),
       fly([175, 110, -70], [40, 0, -140], { caption: "today1" }),
@@ -88,8 +96,8 @@ export const chapters: Chapter[] = [
   {
     id: "greenhouse",
     title: "Greenhouse",
-    keys: [
-      // down to Greenhouse A's south face: the fan wall, the yard, the crew at work
+    keys: wingKeys(blocks[0], [
+      // down to the greenhouse’s south face: the fan wall, the yard, the crew at work
       fly([40, 26, -30], [-10, 3, -85]),
       { d: 6, caption: "ghBefore", rest: true, p: [30, 15, -42], l: [-12, 3, -86] },
       // the yard's mast: the air and the light outside; then in, along a row to the pad end, and to the fan end's measuring point
@@ -110,15 +118,15 @@ export const chapters: Chapter[] = [
       // up through the roof: the west compartment from above, where a probe goes quiet
       { d: 6, moment: "ghAlert", p: [22, 38, -22], l: [-28, 0, -95], fov: 46 },
       { d: L("ghAlert") - 6, moment: "ghAlert", p: [25, 40, -18], l: [-28, 0, -95] },
-      // over the house to the boiler yard behind it: the CO2 tank and its dosing valves
-      fly([66, 24, -128], [78, 2, -155]),
-      fly([74.2, 3.3, -147.2], [78.8, 1.9, -154.4], { fov: 50, rest: true }),
-      { d: L("ghCo2"), moment: "ghCo2", p: [73.8, 3.2, -147.6], l: [78.6, 1.8, -154.6] },
+      // over the loading apron to the boiler yard: the CO2 tank and its dosing valves
+      fly([82, 20, -34], [78, 2, -5]),
+      fly([74.2, 3.3, 2.8], [78.8, 1.9, -4.4], { fov: 50, rest: true }),
+      { d: L("ghCo2"), moment: "ghCo2", p: [73.8, 3.2, 2.4], l: [78.6, 1.8, -4.6] },
       // the boiler station on the boiler house's wall, armed for the night
-      fly([59.8, 2.4, -154.4], [59.3, 1.8, -158], { rest: true }),
-      { d: L("ghHeat"), moment: "ghHeat", p: [59.6, 2.35, -154.6], l: [59.3, 1.75, -158] },
-      // round the house's east end to the fertigation room: the station, the zone valves' relays, the filters
-      fly([70, 20, -90], [52, 2, -56]),
+      fly([59.8, 2.4, -4.4], [59.3, 1.8, -8], { rest: true }),
+      { d: L("ghHeat"), moment: "ghHeat", p: [59.6, 2.35, -4.6], l: [59.3, 1.75, -8] },
+      // across the yard to the fertigation room: the station, the zone valves' relays, the filters
+      fly([71, 16, -35], [52, 2, -56]),
       fly([53.2, 2.6, -52.6], [48.6, 1.8, -59.6], { rest: true }),
       { d: 16, moment: "ghFert", p: [53.0, 2.6, -53.0], l: [48.4, 1.8, -59.6] },
       { d: L("ghFert") - 16, moment: "ghFert", p: [55.4, 2.4, -54.2], l: [58.4, 1.2, -58.8] },
@@ -126,50 +134,56 @@ export const chapters: Chapter[] = [
       // out to the well head and the raw tank
       fly([57, 6.8, -30], [46, 1.5, -40], { rest: true }),
       { d: L("ghRefill"), moment: "ghRefill", p: [56.6, 6.6, -30.4], l: [46, 1.6, -40] },
-    ],
+    ]),
   },
   {
     id: "nursery",
     title: "Nursery",
-    keys: [
-      // across the cross road to Greenhouse B, in at its fan wall: the benches of seedlings
-      fly([24, 22, 4], [-12, 2, 40]),
-      fly([-44.6, 2.3, 40.2], [-40.6, 1.3, 49], { fov: 50, rest: true }),
-      { d: 6, moment: "nurseryMonitor", p: [-44.4, 2.25, 40.4], l: [-40.6, 1.3, 49] },
-      { d: L("nurseryMonitor") - 6, moment: "nurseryMonitor", p: [-44.2, 2.1, 56], l: [-41, 1.3, 68] },
+    keys: wingKeys(blocks[1], [
+      // over the continuous roof to the nursery: the benches of seedlings
+      fly([55, 96, -205], [0, 3, -178]),
+      fly([24, 22, -58], [-12, 2, -84]),
+      fly([-44.6, 2.3, -84.2], [-40.6, 1.3, -93], { fov: 50, rest: true }),
+      { d: 6, moment: "nurseryMonitor", p: [-44.4, 2.25, -84.4], l: [-40.6, 1.3, -93] },
+      { d: L("nurseryMonitor") - 6, moment: "nurseryMonitor", p: [-44.2, 2.1, -100], l: [-41, 1.3, -112] },
       // along the benches as the mist comes on
-      { d: 8, moment: "nurseryMist", p: [-31, 2.7, 45], l: [-39, 1.6, 74] },
-      { d: L("nurseryMist") - 8, moment: "nurseryMist", p: [-30.5, 2.6, 47], l: [-40, 1.5, 78] },
+      { d: 8, moment: "nurseryMist", p: [-31, 2.7, -89], l: [-39, 1.6, -118] },
+      { d: L("nurseryMist") - 8, moment: "nurseryMist", p: [-30.5, 2.6, -91], l: [-40, 1.5, -122] },
       // back to the fan wall: the doors and their contacts' hub on the station's panel
-      fly([-1.8, 2.6, 39.4], [-4.5, 2.2, 34.4], { rest: true }),
-      { d: L("nurseryDoor"), moment: "nurseryDoor", p: [-1.6, 2.6, 39.6], l: [-4.5, 2.2, 34.4] },
-    ],
+      fly([-1.8, 2.6, -83.4], [-4.5, 2.2, -78.4], { rest: true }),
+      { d: L("nurseryDoor"), moment: "nurseryDoor", p: [-1.6, 2.6, -83.6], l: [-4.5, 2.2, -78.4] },
+    ]),
   },
   {
     id: "garden",
     title: "Garden",
     keys: [
       // across to the orchard, down over the wide alley between its blocks
-      fly([-150, 30, -40], [-182, 2, -120]),
+      fly([-96, 142, 175], [-182, 0, -30]),
       fly([-182, 11, -44], [-182, 2, -120]),
       { d: 6, caption: "orBefore", rest: true, p: [-182, 8, -56], l: [-182, 2.2, -130] },
       // the night drip: the main block's soil station first, the well head's pump and booster, the block's valve box
       fly([-138.3, 1.9, -152.6], [-138.7, 0.8, -146.4], { rest: true }),
       { d: 7, moment: "orEt", p: [-138.3, 1.9, -152.4], l: [-138.7, 0.8, -146.4] },
-      { d: 9, moment: "orEt", p: [-116.1, 4.1, -30.3], l: [-103.2, 1.4, -40.0] },
-      { d: 10, moment: "orEt", p: [-131, 7.5, -93], l: [-140, 0.8, -105.2] },
+      { d: 4.5, moment: "orEt", p: [-107, 60, -8], l: [-123, 1, 60] },
+      { d: 4.5, moment: "orEt", p: [-116.1, 4.1, head.z1 + 5.7], l: [-103.2, 1.4, head.pump.z + 0.4] },
+      { d: 5, moment: "orEt", p: [-116, 52, 18], l: [-147, 0, -49] },
+      { d: 5, moment: "orEt", p: [-131, 7.5, -93], l: [-140, 0.8, -105.2] },
       { d: L("orEt") - 26, moment: "orEt", p: [-132, 7.2, -94], l: [-140, 0.8, -105.2] },
       // back at the head: the drip main's probes, the filters' two-headed one; then the net's canopy probe
-      fly([-113.6, 3.4, -31.6], [-102.4, 1.8, -40.2], { rest: true }),
-      { d: 8, moment: "orMonitor", p: [-113.8, 3.4, -31.4], l: [-102.4, 1.8, -40.2] },
-      { d: 7, moment: "orMonitor", p: [-102.8, 2.7, -35.6], l: [-105.8, 1.2, -39.8] },
-      { d: L("orMonitor") - 15, moment: "orMonitor", p: [-229.0, 2.4, -157.6], l: [-232.4, 1.6, -152.4] },
+      fly([-114, 55, 22], [-115, 0, 94]),
+      fly([-113.6, 3.4, head.z1 + 4.4], [-102.4, 1.8, head.pump.z + 0.2], { rest: true }),
+      { d: 8, moment: "orMonitor", p: [-113.8, 3.4, head.z1 + 4.6], l: [-102.4, 1.8, head.pump.z + 0.2] },
+      { d: 7, moment: "orMonitor", p: [-102.8, 2.7, head.z1 + 0.4], l: [-105.8, 1.2, head.filter.z + 0.6] },
+      { d: 5, moment: "orMonitor", p: [-167, 72, -4], l: [-212, 0, -78] },
+      { d: L("orMonitor") - 20, moment: "orMonitor", p: [-229.0, 2.4, -157.6], l: [-232.4, 1.6, -152.4] },
       // the frost fan where the alleys cross, armed and waiting
       fly([-176.2, 3.4, -101.2], [-181, 3.6, -107.6], { rest: true }),
       { d: L("orFrost"), moment: "orFrost", p: [-176.0, 3.4, -101.6], l: [-181, 3.8, -107.6] },
       // the cold room in the yard, its door and its compressor's relay
-      fly([-196.4, 2.4, -42.2], [-201, 1.8, -44.6], { rest: true }),
-      { d: L("orCold"), moment: "orCold", p: [-196.2, 2.4, -42.6], l: [-201, 1.8, -44.6] },
+      fly([-182, 50, 36], [-204, 2, 110]),
+      fly([-196.4, 2.4, coldRoom.doorZ - 0.2], [-201, 1.8, coldRoom.doorZ - 2.6], { rest: true }),
+      { d: L("orCold"), moment: "orCold", p: [-196.2, 2.4, coldRoom.doorZ - 0.6], l: [-201, 1.8, coldRoom.doorZ - 2.6] },
       // up and back: the garden and the office both in view as the internet drops
       { d: 7, moment: "orOffline", p: [-170, 80, -120], l: [20, 0, 90], fov: 46 },
       { d: L("orOffline") - 7, moment: "orOffline", p: [-160, 76, -112], l: [25, 0, 95] },

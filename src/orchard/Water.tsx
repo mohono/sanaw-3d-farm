@@ -6,7 +6,7 @@ import { hoop, ladder, slabM, vcyl } from "../kit/build";
 import { bar, box3, tube, V } from "../kit/geo";
 import { Bars, Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
 import { groundAt } from "../land/terrain";
-import { crossAlley, head, headland, lot, lotAll, runs, southSections, valves } from "./layout";
+import { head, lot, mains, runs, valves, type RowRun } from "./layout";
 import { storyOn } from "../story/now";
 import { EMIT, orch, wr } from "./work";
 import { FAN_LAMP } from "./FrostFan";
@@ -15,16 +15,12 @@ import type { PuffSpec } from "./Puffs";
 // The orchard's own water, drip being what a dry-summer block on a well can afford. The well lifts
 // into a corrugated buffer tank; the booster draws from it through two sand filters and a disc
 // filter (which backflush in the rest between shifts), past the fertigation skid with its three
-// stock tanks and venturi injectors, into a main along the cross alley. Four valves on the main
+// stock tanks and venturi injectors, into a main along the cross alley. Two banks of four valves
 // take the zones in turn, with nutrients dosed in the middle of a shift and plain water flushing
 // the lines at its end. Close up, a damp strip spreads under the row being watered.
 
 const g = groundAt((head.x0 + head.x1) / 2, (head.z0 + head.z1) / 2);
-const { well: W, tank: T } = head;
-const FILTER = { x: -106.5, z: -40.4 };
-const PUMP = { x: -101.5, z: -40.4 };
-const SKID = { x: -112.5, z: -40.2 };
-const MAIN_Z = crossAlley.z1 - 0.7;
+const { well: W, tank: T, filter: FILTER, pump: PUMP, skid: SKID } = head;
 
 /** A surface turned to face the other way: an open cylinder seen from within. */
 function insideOut(geo: THREE.BufferGeometry) {
@@ -109,13 +105,14 @@ export function buildWater({ p, flat }: Builders) {
   p.add("galv", tube(V(f.x - 2, g + 0.3, f.z + 0.6), V(s.x + 1.4, g + 0.8, s.z + 1.52), 0.05, 8));
   p.add("blue", tube(V(s.x - 1.8, g + 0.8, s.z + 1.52), V(s.x - 2.2, g + 0.1, s.z + 2.4), 0.06, 8));
   p.add("blue", tube(V(s.x - 2.2, g + 0.1, s.z + 2.4), V(s.x - 2.8, g - 0.1, s.z + 2.4), 0.055, 8));
-  // the riser, from the end of the buried run, and the main along the cross alley
-  p.add("dark", tube(V(-116.5, g + 0.06, headland.front), V(-116.5, g + 0.06, MAIN_Z), 0.055, 8));
-  p.add("dark", tube(V(lot.x0 + 8, g + 0.08, MAIN_Z), V(-102, g + 0.08, MAIN_Z), 0.06, 8));
-  // and on, buried under the cross road, down the east margin to the south orchard's alley
-  const zS = southSections[1].z0 - 0.7;
-  p.add("dark", tube(V(lot.x0 + 8, g + 0.08, zS), V(-99.5, g + 0.08, zS), 0.06, 8));
-  p.add("dark", tube(V(-99.5, g + 0.08, -13), V(-99.5, g + 0.08, zS), 0.06, 8));
+  // One buried main along the east edge supplies both cross alleys.
+  const outlet = V(s.x - 2.8, g - 0.1, s.z + 2.4);
+  const elbow = V(mains.x, g - 0.5, outlet.z);
+  p.add("dark", tube(outlet, elbow, 0.06, 8), tube(elbow, V(mains.x, g - 0.5, mains.north), 0.06, 8));
+  for (const mz of [mains.north, mains.south]) {
+    const riser = V(mains.x, g + 0.08, mz);
+    p.add("dark", tube(V(mains.x, g - 0.5, mz), riser, 0.06, 8), tube(riser, V(lot.x0 + 6, g + 0.08, mz), 0.06, 8));
+  }
   // the valve boxes
   for (const v of valves) {
     p.add("concrete", slabM(v.x - 0.6, v.x + 0.6, g, g + 0.08, v.z - 0.45, v.z + 0.45));
@@ -136,14 +133,15 @@ function fanGeo() {
 function subMains() {
   const list: THREE.Matrix4[] = [], colors: THREE.Color[] = [];
   const c = new THREE.Color("#141516");
-  const zs = [...new Set(runs.map((r) => (r.z1 <= crossAlley.z0 ? r.z1 + 0.5 : r.z0 - 0.5)))];
-  for (const z of zs) {
-    const on = runs.filter((r) => (r.z1 <= crossAlley.z0 ? r.z1 + 0.5 : r.z0 - 0.5) === z);
+  // Each pair of planting zones takes water at the adjacent tractor lane.
+  const headerZ = (r: RowRun) => r.zone % 2 === 0 ? r.z1 + 0.5 : r.z0 - 0.5;
+  for (const z of new Set(runs.map(headerZ))) {
+    const on = runs.filter((r) => headerZ(r) === z);
     const y = groundAt(on[0].x, z) + 0.05;
     list.push(bar(V(on[0].x, y, z), V(on[on.length - 1].x, y, z), 0.05));
     colors.push(c);
     for (const r of on) {
-      list.push(bar(V(r.x + 0.04, y, z), V(r.x + 0.04, y + 0.38, r.z1 <= crossAlley.z0 ? r.z1 : r.z0), 0.02));
+      list.push(bar(V(r.x + 0.04, y, z), V(r.x + 0.04, y + 0.38, r.zone % 2 === 0 ? r.z1 : r.z0), 0.02));
       colors.push(c);
     }
   }
@@ -242,7 +240,7 @@ export function Water() {
       <Near rect={head} r={60}>
         <mesh geometry={fan} material={fanMat} frustumCulled={false} />
       </Near>
-      <Near rect={lotAll} r={70}>
+      <Near rect={lot} r={70}>
         <Bars list={subs.list} colors={subs.colors} material={subMat} />
         <mesh geometry={wet} material={wetMat} frustumCulled={false} renderOrder={1} />
         <Lamps list={lamps} />

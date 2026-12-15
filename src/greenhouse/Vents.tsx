@@ -155,7 +155,7 @@ export function Vents() {
     };
     lift.customProgramCacheKey = () => "gh-rack";
     return {
-      flap: rotPatch(filmMaterial(0.08, 0.36), "z", gh.ventAngle, "vent"),
+      flap: rotPatch(filmMaterial(0.38, 0.66), "z", gh.ventAngle, "vent"),
       frame: rotPatch(new THREE.MeshStandardMaterial({ color: "#c2c7ca", metalness: 0.6, roughness: 0.42 }), "z", gh.ventAngle, "vent"),
       net: new THREE.MeshStandardMaterial({ color: "#3b3f42", transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, roughness: 0.85 }),
       lift,

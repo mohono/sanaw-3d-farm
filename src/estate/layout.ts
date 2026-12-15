@@ -1,14 +1,14 @@
 // The estate: the one property the four zones belong to. Its outline, its roads and its gates.
 // Metres; +x right, +z toward the hero camera.
 //
-//   west side  the orchard and the greenhouse, each doubled across the cross road, and in front of
+//   west side  the orchard and the greenhouse complex, and in front of
 //              them Field B's maize pivot, turning in its field
 //   east side  the grain yard and Field A's wheat, and in front of them the office at the crossroads
 //              of the main road and the pivot road, and the HQ corner (the house, the solar plant)
 //   in front   Field B's pivot, with the water hub on its east side and the weather station on its west
 //
-// One main road at x = 95 runs from the gate on the front edge to the back of the estate; two cross
-// roads join the west side to it, and a ring road runs round the inside of the fence.
+// One main road at x = 95 runs from the gate on the front edge to the back of the estate; a cross
+// road joins the west side to it, and a ring road runs round the inside of the fence.
 //
 // Kept free of other imports: the layout, the terrain and the field map all read it.
 
@@ -22,9 +22,7 @@ export const ring: Rect = { x0: -270, x1: 340, z0: -206, z1: 310 };
 
 /** The main road's centre line (x), from the regional road through the main gate to the back of the estate. */
 export const mainRoadX = 95;
-/** The cross road's centre line (z), along the front of the orchard and the greenhouse. */
-export const crossRoadZ = -22;
-/** The second cross road (z), between the doubled orchard and greenhouse and the pivot field. */
+/** The cross road between the orchard and greenhouse complex and the pivot field. */
 export const pivotRoadZ = 138;
 
 /** The way in: the main gate on the front edge, and the lorry gate on the farm road at the back (kept shut). */
@@ -62,7 +60,7 @@ export const hedgeLoop: Pt[] = fenceLoop.map(([x, z]) => [
 const W = mainRoadX - 4.5;
 export const power = {
   feed: [[W, 532], [W, 314]] as Pt[],
-  main: [[W, 314], [W, 258], [W, 198], [W, 151], [W, -17.5], [W, -143], [330, -143]] as Pt[],
+  main: [[W, 314], [W, 258], [W, 198], [W, 151], [W, 133], [W, 78], [W, -143], [330, -143]] as Pt[],
   /** the grain yard's transformer: on the pole nearest the elevator leg */
   yardTx: [176, -143] as Pt,
   taps: {
@@ -72,10 +70,10 @@ export const power = {
     solar: [[W, 198], [242, 198]],
     /** the water hub's pump panel, out across Field B's east strip (farm/layout's hub, pole at its north-west corner) */
     hub: [[W, 198], [18, 198], [18, 211]],
-    /** the shared greenhouse transformer in Greenhouse A's service yard */
-    greenhouse: [[W, -17.5], [65, -40]],
-    /** along the cross road and the west track to the orchard's well head (orchard/layout) */
-    orchard: [[W, -17.5], [-95, -17.5], [-95.5, -40]],
+    /** the shared greenhouse transformer in the front service yard */
+    greenhouse: [[W, 78], [65, 78]],
+    /** along the pivot road and along the west track to the orchard's well head (orchard/layout) */
+    orchard: [[W, 133], [-95, 133], [-95.5, 124]],
   } satisfies Record<string, Pt[]>,
 };
 
@@ -110,6 +108,6 @@ export const estatePads: (Rect & { blend: number })[] = [
   { ...hq.pad, blend: 25 },
   { ...hq.officePad, blend: 12 },
   { x0: solar.x0, x1: solar.x1, z0: solar.z0, z1: solar.z1, blend: 15 },
-  // the second greenhouse's lot
-  { x0: -82, x1: 86, z0: -14, z1: 130, blend: 8 },
+  // the greenhouse complex
+  { x0: -82, x1: 86, z0: -190, z1: 130, blend: 8 },
 ];

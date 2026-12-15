@@ -1,9 +1,9 @@
 import { FARM_NAME, faNum, paintedTexture, TEAL } from "../kit/signs";
 import { fieldA, fieldB, maizeRadius, pivot, pumpPad, reservoir, reservoir2, weatherPlot, yard } from "../farm/layout";
-import { greenhouseLot } from "../land/layout";
-import { blocks, blockZ, frontLot, house } from "../greenhouse/layout";
-import { lot as orchardLot, lotSouth } from "../orchard/layout";
-import { crossRoadZ, estate, hq, mainGate, mainRoadX, pivotRoadZ, ring, solar } from "./layout";
+import { tracks } from "../land/layout";
+import { greenhouseLot, shell } from "../greenhouse/layout";
+import { lot as orchardLot, yard as orchardYard } from "../orchard/layout";
+import { estate, hq, mainGate, mainRoadX, ring, solar } from "./layout";
 
 // The farm map at the main gate, drawn from the estate's own layout so it is always true to it:
 // north up (as you stand at the gate, looking in), the four zones, the HQ corner, the roads, and
@@ -43,21 +43,15 @@ export function mapTexture() {
         g.strokeRect(X(r.x0), Y(r.z0), (r.x1 - r.x0) * s, (r.z1 - r.z0) * s);
       }
     };
-    const bounds = (pts: [number, number][]) => ({ x0: Math.min(...pts.map((p) => p[0])), x1: Math.max(...pts.map((p) => p[0])), z0: Math.min(...pts.map((p) => p[1])), z1: Math.max(...pts.map((p) => p[1])) });
-
     // the land inside the hedge, the hedge, then the zones
     rect(estate, "#dfe3c9");
     g.strokeStyle = "#3f5a2e";
     g.lineWidth = 7;
     g.strokeRect(X(estate.x0), Y(estate.z0), (estate.x1 - estate.x0) * s, (estate.z1 - estate.z0) * s);
     rect(orchardLot, "#7fa45a", "#4d6b35");
-    rect(lotSouth, "#7fa45a", "#4d6b35");
-    rect(bounds(greenhouseLot), "#cfd6dc", "#8a959c");
-    rect(frontLot, "#cfd6dc", "#8a959c");
-    for (const b of blocks) {
-      const a = blockZ(b, house.z0), c = blockZ(b, house.z1);
-      rect({ x0: house.x0, x1: house.x1, z0: Math.min(a, c), z1: Math.max(a, c) }, "#aebcc4", "#7f8d95");
-    }
+    rect(orchardYard, "#c9c6bd", "#8f8b80");
+    rect(greenhouseLot, "#cfd6dc", "#8a959c");
+    rect(shell, "#aebcc4", "#7f8d95");
     rect({ x0: fieldA.x0, x1: fieldA.x1, z0: fieldA.z0, z1: fieldA.z1 }, "#e3c77e", "#b39550");
     rect(yard, "#c9c6bd", "#8f8b80");
     rect(fieldB, "#d9cfa6", "#b0a378");
@@ -91,12 +85,10 @@ export function mapTexture() {
     g.beginPath();
     g.moveTo(X(mainRoadX), Y(estate.z1));
     g.lineTo(X(mainRoadX), Y(ring.z0));
-    g.moveTo(X(ring.x0), Y(crossRoadZ));
-    g.lineTo(X(mainRoadX), Y(crossRoadZ));
-    g.moveTo(X(ring.x0), Y(pivotRoadZ));
-    g.lineTo(X(mainRoadX), Y(pivotRoadZ));
-    g.moveTo(X(-91), Y(ring.z0));
-    g.lineTo(X(-91), Y(pivotRoadZ));
+    for (const [start, end] of [tracks.orchard, tracks.greenhouse, tracks.pivotRoad, tracks.west]) {
+      g.moveTo(X(start[0]), Y(start[1]));
+      g.lineTo(X(end[0]), Y(end[1]));
+    }
     g.stroke();
 
     // the labels: Persian over English, centred on each place
@@ -113,9 +105,7 @@ export function mapTexture() {
     };
     const mid = (r: { x0: number; x1: number; z0: number; z1: number }) => [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2] as const;
     label("باغ سیب", "APPLE ORCHARD", ...mid(orchardLot));
-    label("باغ سیب", "APPLE ORCHARD", ...mid(lotSouth));
-    label("گلخانه", "GREENHOUSE", ...mid(bounds(greenhouseLot)));
-    label("گلخانه", "GREENHOUSE", ...mid(frontLot));
+    label("مجتمع گلخانه‌ای", "GREENHOUSE", ...mid(greenhouseLot));
     label("انبار غله", "GRAIN YARD", ...mid(yard));
     label("مزرعه الف · گندم", "FIELD A · WHEAT", (fieldA.x0 + fieldA.x1) / 2, (fieldA.z0 + fieldA.z1) / 2);
     label("مزرعه ب · ذرت", "FIELD B · MAIZE", pivot.x, pivot.z, true);

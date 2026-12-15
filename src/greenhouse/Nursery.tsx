@@ -5,13 +5,11 @@ import { box3, plain, tube, V } from "../kit/geo";
 import { Near } from "../kit/scene";
 import { siteMaterials } from "../kit/site";
 import { rng } from "../land/Wheat";
-import { house, rowZ, spanX } from "./layout";
+import { benchZ, house, spanX } from "./layout";
 
-// Greenhouse B is the farm's nursery: it raises the seedlings that go out to Greenhouse A and the
-// fields. Instead of a high-wire crop it has rolling benches, waist high, three to a span, carrying
-// trays of young plants; under each bench a pair of hot-water pipes warms the roots (the bench
-// heating), and over them the mist lines keep the air moist for cuttings and germination. Drawn in
-// the first greenhouse's coordinates and placed by the second's mirroring frame (Blocks.tsx).
+// The nursery raises seedlings for the production wing and the fields. Each span has
+// three rolling benches with heating pipes underneath and mist lines overhead.
+// Blocks.tsx places a copy of these benches in each nursery section.
 
 const Y = house.y;
 const BENCH_W = 1.75, BENCH_Y = 0.82;
@@ -22,7 +20,7 @@ export const benchX = (() => {
   return out;
 })();
 /** Benches run the house's length, stopping short of the pad wall and the cross aisle; each is a run of 2.4 m sections. */
-const Z0 = rowZ.z0 + 0.6, Z1 = rowZ.z1 - 0.8, SECTION = 2.4;
+const { z0: Z0, z1: Z1 } = benchZ, SECTION = 2.4;
 
 /** The seedlings' tile: rows of young plants in their cells, seen from above. */
 function traysTexture() {

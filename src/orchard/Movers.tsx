@@ -8,9 +8,9 @@ import { shadowPatch, softDisc } from "../kit/glow";
 import { weathered } from "../kit/weather";
 import { sunDirection } from "../land/SkyDome";
 import { groundAt } from "../land/terrain";
-import { alleyX, BIN, grading, lot, mixPad } from "./layout";
+import { alleyX, BIN, grading, head, headland, lot, mixPad } from "./layout";
 import { BIN_TRAILER, binModel, binTexture, binTrailerModel, farFigure, FORK, forkliftModel, fruitTopModel, mowerModel, narrowTractor, PLATFORM, platformModel, SPRAYER, sprayerModel, TRACTOR, wheelUnit } from "./models";
-import { binRound, binsAt, EMIT, emitFwd, emitPos, FORK_REACH, forkAt, inOpen, loopAt, mowerSouth, mower, orch, platformAt, platformLine, sprayer, trackAt, TRAILER_L, wr, type BinDraw } from "./work";
+import { binRound, binsAt, EMIT, emitFwd, emitPos, FORK_REACH, forkAt, inOpen, loopAt, mower, orch, platformAt, platformLine, sprayer, trackAt, TRAILER_L, wr, type BinDraw } from "./work";
 import { BIN_SPOTS } from "./Yard";
 
 // Everything that moves in the orchard, in one frame loop, so that all of it together costs about a
@@ -50,13 +50,13 @@ const picker = (kind: 0 | 1 | 2, x: number, z0: number, range: number, side: num
 });
 
 const FOLK: Folk[] = [
-  picker(0, a0, -63, -6, 1, 0.1),
-  picker(1, a0, -71, -6, -1, 0.4),
-  picker(0, a1, -62, -6, -1, 0.7),
-  picker(1, a1, -69, -6, 1, 0.9),
+  picker(0, a0, headland.front - 2.5, -6, 1, 0.1),
+  picker(1, a0, headland.front - 10.5, -6, -1, 0.4),
+  picker(0, a1, headland.front - 1.5, -6, -1, 0.7),
+  picker(1, a1, headland.front - 8.5, -6, 1, 0.9),
   // on their three-legged ladders, standing still to reach the tops
-  fixed(0, a0 - 0.45, -78, Math.PI, 1.05),
-  fixed(1, a1 + 0.45, -80, 0, 1.05),
+  fixed(0, a0 - 0.45, headland.front - 17.5, Math.PI, 1.05),
+  fixed(1, a1 + 0.45, headland.front - 19.5, 0, 1.05),
   // on the platform: tying branches either side (their places set in the loop below)
   { kind: 1, at: (t) => ({ x: platformLine.x + 0.42, y: groundAt(platformLine.x, -90) + PLATFORM.deckY, z: platformAt(t).z - 0.9, yaw: 0 }) },
   { kind: 0, at: (t) => ({ x: platformLine.x - 0.42, y: groundAt(platformLine.x, -90) + PLATFORM.deckY, z: platformAt(t).z + 0.2, yaw: Math.PI }) },
@@ -66,7 +66,7 @@ const FOLK: Folk[] = [
   fixed(2, grading.x0 + 8, grading.z0 + 8.4, -Math.PI / 2),
   fixed(2, grading.x0 + 7.2, grading.z0 + 8.6, -Math.PI / 2),
   fixed(2, mixPad.x1 - 2.2, mixPad.z0 + 2.6, Math.PI),
-  fixed(2, -108, -44.6, Math.PI),
+  fixed(2, -108, head.z1 - 8.6, Math.PI),
 ];
 
 // ── static geometry ─────────────────────────────────────────────────────────────────────────
@@ -129,7 +129,6 @@ export function Movers() {
     wheel: useRef<THREE.InstancedMesh>(null),
     sprayer: useRef<THREE.Mesh>(null),
     mower: useRef<THREE.Mesh>(null),
-    mowerSouth: useRef<THREE.Mesh>(null),
     binT: useRef<THREE.Mesh>(null),
     fork: useRef<THREE.Mesh>(null),
     platform: useRef<THREE.Mesh>(null),
@@ -229,25 +228,20 @@ export function Movers() {
     emitPos[EMIT.spray].set(sTl.x + sTl.fx * SPRAYER.fanX, groundAt(sTl.x, sTl.z), sTl.z + sTl.fz * SPRAYER.fanX);
     emitFwd[EMIT.spray].set(sTl.fx, 0, sTl.fz, sp.v);
 
-    // ── the mowers ──
-    const mowing = (track: typeof mower, mesh: THREE.Mesh, index: number, offset: number) => {
-      const mw = trackAt(track, t + offset);
-      const mTr = loopAt(track.path, mw.s);
-      place(mTr.x, mTr.z, mTr.fx, mTr.fz);
-      r.tractor.current!.setMatrixAt(index, tmp.m);
-      mesh.matrix.copy(tmp.m);
-      mesh.matrixWorld.copy(tmp.m);
-      for (const s of [-1, 1]) {
-        wheel(0, Rw.r, Rw.w, s * Rw.z, mw.s);
-        wheel(WB, Fw.r, Fw.w, s * Fw.z, mw.s);
-      }
-      tmp.p.set(-0.1, 2.28, 0.3).applyMatrix4(tmp.m);
-      boxes.push({ m: new THREE.Matrix4().makeTranslation(tmp.p.x, tmp.p.y, tmp.p.z).multiply(new THREE.Matrix4().makeScale(0.1, 0.12, 0.1)), c: Math.cos(t * 6.3 + 2) > 0.7 ? "#ffb347" : "#7a4a10" });
-      shadow(mTr.x + mTr.fx * 0.2, mTr.z + mTr.fz * 0.2, mTr.fx, mTr.fz, 5, 2.1, 2.2);
-      return { mw, mTr };
-    };
-    mowing(mowerSouth, r.mowerSouth.current!, 3, 90);
-    const { mw, mTr } = mowing(mower, r.mower.current!, 1, 0);
+    // ── the mower ──
+    const mw = trackAt(mower, t);
+    const mTr = loopAt(mower.path, mw.s);
+    place(mTr.x, mTr.z, mTr.fx, mTr.fz);
+    r.tractor.current!.setMatrixAt(1, tmp.m);
+    r.mower.current!.matrix.copy(tmp.m);
+    r.mower.current!.matrixWorld.copy(tmp.m);
+    for (const s of [-1, 1]) {
+      wheel(0, Rw.r, Rw.w, s * Rw.z, mw.s);
+      wheel(WB, Fw.r, Fw.w, s * Fw.z, mw.s);
+    }
+    tmp.p.set(-0.1, 2.28, 0.3).applyMatrix4(tmp.m);
+    boxes.push({ m: new THREE.Matrix4().makeTranslation(tmp.p.x, tmp.p.y, tmp.p.z).multiply(new THREE.Matrix4().makeScale(0.1, 0.12, 0.1)), c: Math.cos(t * 6.3 + 2) > 0.7 ? "#ffb347" : "#7a4a10" });
+    shadow(mTr.x + mTr.fx * 0.2, mTr.z + mTr.fz * 0.2, mTr.fx, mTr.fz, 5, 2.1, 2.2);
     orch.gate[EMIT.mow] += ((mw.working ? 1 : 0) - orch.gate[EMIT.mow]) * 0.08;
     emitPos[EMIT.mow].set(mTr.x - mTr.fx * 1.7, groundAt(mTr.x, mTr.z), mTr.z - mTr.fz * 1.7);
     emitFwd[EMIT.mow].set(mTr.fx, 0, mTr.fz, mw.v);
@@ -305,7 +299,7 @@ export function Movers() {
     binsAt(t, bTl, f, tmpBins);
     const binM = r.bin.current!, fruit = r.fruit.current!;
     let nf = 0;
-    const gb = groundAt(-124, -45);
+    const gb = groundAt(grading.x1, grading.z0);
     for (const b of tmpBins) {
       const y = gb + b.y;
       tmp.q2.setFromAxisAngle(UP, b.yaw);
@@ -369,11 +363,10 @@ export function Movers() {
   const still = { matrixAutoUpdate: false, frustumCulled: false } as const;
   return (
     <group name="or-movers">
-      <instancedMesh ref={r.tractor} args={[geos.tractor, mats.body, 4]} receiveShadow />
+      <instancedMesh ref={r.tractor} args={[geos.tractor, mats.body, 3]} receiveShadow />
       <instancedMesh ref={r.wheel} args={[geos.wheel, mats.body, 36]} receiveShadow />
       <mesh ref={r.sprayer} geometry={geos.sprayer} material={mats.body} {...still} receiveShadow />
       <mesh ref={r.mower} geometry={geos.mower} material={mats.body} {...still} receiveShadow />
-      <mesh ref={r.mowerSouth} geometry={geos.mower} material={mats.body} {...still} receiveShadow />
       <mesh ref={r.binT} geometry={geos.binT} material={mats.body} {...still} receiveShadow />
       <mesh ref={r.fork} geometry={geos.fork} material={mats.body} {...still} receiveShadow />
       <mesh ref={r.platform} geometry={geos.platform} material={mats.body} {...still} receiveShadow />

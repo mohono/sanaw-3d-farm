@@ -7,7 +7,7 @@ import { shadowPatch, softDisc } from "../kit/glow";
 import { figureGeometry, NECK, peopleMaterial, STAFF, type Look, type Pose } from "../kit/people";
 import { gh } from "./climate";
 import { hash2, Near } from "../kit/scene";
-import { doorHeight, fanWallSlots, hall, house, rows, rowSpacing, rowZ } from "./layout";
+import { boiler, doorHeight, fanWallSlots, hall, house, rows, rowSpacing, rowZ } from "./layout";
 
 // The people and what they push. In the rows: scissor-lift pipe-rail trolleys riding the heating
 // pipes, a picker or leaf-lowerer standing on each, working slowly down the row and coming back.
@@ -124,8 +124,8 @@ const FOLK: Walker[] = [
   { pose: "hips", look: "tech", at: [hall.x1 - 14, hall.z0 + 8.8], f: -Math.PI / 2 },
   { pose: "tablet", look: "tech", at: [53, -56], f: -Math.PI / 2 },
   { pose: "hips", look: "driver", at: [50, -36], f: 0.3 },
-  { pose: "cross", look: "picker", at: [63, -155], f: 0 },
-  { pose: "down", look: "driver", at: [2, -152], f: -Math.PI / 2 },
+  { pose: "cross", look: "picker", at: [63, boiler.chimney.z], f: 0 },
+  { pose: "down", look: "driver", at: [2, -149.6], f: -Math.PI / 2 },
 ];
 
 /** The rows the trolleys work in: west and east, spread out. */
@@ -285,7 +285,7 @@ export function Crew() {
       <instancedMesh ref={refs.drive} args={[geos.people.driver, pm, ROUNDS.length]} frustumCulled={false} />
       <instancedMesh ref={refs.blob} args={[blobGeo, blob, blobs]} renderOrder={1} frustumCulled={false} />
       {/* in the rows and at their posts: only a few pixels from afar, so drawn only as you come near */}
-      <Near rect={{ x0: -82, x1: 86, z0: -190, z1: -30 }} r={170}>
+      <Near rect={{ x0: -82, x1: 86, z0: -150, z1: boiler.z1 + 8 }} r={170}>
         <instancedMesh ref={refs.trolley} args={[geos.trolley, vehMat, TROLLEYS.length]} frustumCulled={false} />
         <instancedMesh ref={refs.scissor} args={[geos.scissor, vehMat, TROLLEYS.length]} frustumCulled={false} />
         <instancedMesh ref={refs.lift} args={[geos.lift, vehMat, TROLLEYS.length]} frustumCulled={false} />

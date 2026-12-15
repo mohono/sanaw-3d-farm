@@ -73,7 +73,8 @@ function padMaterial() {
   return m;
 }
 
-export function buildPadWall({ p, flat }: Builders) {
+export function buildPadWall({ p }: Builders, offset: number) {
+  const z0 = house.z0 + offset;
   const yt = Y + pad.y1, yb = Y + pad.y0, zi = z0 + THICK / 2;
   // the frame: distribution pipe and its cap along the top, the return gutter along the foot, posts between the panels
   p.add("white", tube(V(x0, yt + 0.09, z0), V(x1, yt + 0.09, z0), 0.055, 8));
@@ -87,12 +88,12 @@ export function buildPadWall({ p, flat }: Builders) {
   for (let x = x0; x <= x1 + 0.01; x += 4) p.add("galvDark", box3(x - 0.03, x + 0.03, Y, Y + 3.1, hz - 0.03, hz + 0.03));
 
   // the sump behind the wall, its pumps, and their risers back through the gable to each compartment's header
-  const { x0: sa, x1: sb, z0: sc, z1: sd, h } = sump;
+  const { x0: sa, x1: sb, h } = sump;
+  const sc = sump.z0 + offset, sd = sump.z1 + offset;
   const t = 0.15;
   p.add("concrete", slabM(sa, sb, -0.3, Y + h, sd - t, sd), slabM(sa, sb, -0.3, Y + h, sc, sc + t), slabM(sa, sa + t, -0.3, Y + h, sc, sd), slabM(sb - t, sb, -0.3, Y + h, sc, sd));
-  flat.add("concrete", slabM(sa - 3, sb + 3, -0.3, Y + 0.04, sc - 2.5, sd + 0.2));
   for (const [i, dx] of [[0, -3.5], [1, 3.5]] as const) {
-    const px = partitionX + dx, pz = sc - 1.2;
+    const px = partitionX + dx, pz = sc - 0.7;
     p.add("concrete", slabM(px - 0.7, px + 0.7, Y, Y + 0.2, pz - 0.5, pz + 0.5));
     p.add("blue", tube(V(px - 0.55, Y + 0.5, pz), V(px + 0.05, Y + 0.5, pz), 0.17, 12)); // motor
     p.add("blue", new THREE.CylinderGeometry(0.2, 0.2, 0.16, 16).rotateZ(Math.PI / 2).translate(px + 0.15, Y + 0.5, pz)); // volute

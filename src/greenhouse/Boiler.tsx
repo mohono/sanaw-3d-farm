@@ -5,10 +5,10 @@ import { building, hoop, ladder, slabM, vcyl } from "../kit/build";
 import { box3, tube, V } from "../kit/geo";
 import { GATE, gh } from "./climate";
 import { Lamps, Near, pivoted, rotPatch, type Builders, type Lamp } from "../kit/scene";
-import { boiler as B, house } from "./layout";
+import { benchZ, blocks, blockZ, boiler as B, house, sectionOffsets } from "./layout";
 import type { Puff } from "./Sprites";
 
-// The heat plant, back-east, where its plume blows clear of the pads' intake: a house with two
+// The heat plant, at the outer end of the service yard: a house with two
 // fire-tube hot-water boilers, a tall insulated buffer tank, circulation pumps, and an 18 m
 // stack. In winter it feeds the pipe rails. On a July evening one boiler ticks over for the
 // packing hall's hot water and to top up the buffer, so a thin plume goes up and the pumps run.
@@ -23,7 +23,7 @@ const PX = (i: number) => x1 + 1.2 + i * 1.05;
 const PZ = z1 - 0.5;
 
 export function buildBoiler({ p, flat }: Builders) {
-  flat.add("concrete", slabM(x0 - 1, Q.x + 3, -0.3, Y + 0.07, z0 - 0.5, -149));
+  flat.add("concrete", slabM(x0 - 1, Q.x + 3, -0.3, Y + 0.07, z0 - 0.5, Q.z + 6));
   building(p, x0, x1, z0, z1, Y, eave, 1.1, true);
   // the two boilers: long white drums on saddles, burner at the front, flue from the back
   for (const bx of [x0 + 4, x0 + 11]) {
@@ -62,18 +62,24 @@ export function buildBoiler({ p, flat }: Builders) {
     p.add("galv", tube(V(x, Y + 0.34, PZ - 0.3), V(x, Y + 0.34, PZ + 0.3), INS * 0.7, 10));
     p.add("galvDark", vcyl(x, PZ, Y + 1.05, Y + 1.09, 0.13, 14));
   }
-  // flow and return, insulated in aluminium: from the skid round the house's east side, into its aisle
-  const run = 81.6;
-  for (const [i, dz] of [[0, 0], [1, 0.42]] as const) {
-    const lift = 0.7 + i * 0.32;
-    const a = V(x1 + 0.3, Y + lift, PZ + dz), b = V(run + i * 0.4, Y + lift, PZ + dz), c = V(run + i * 0.4, Y + lift, -81.8), d = V(house.x1 - 0.3, Y + lift, -81.8);
-    p.add("galv", tube(a, b, INS, 12), tube(b, c, INS, 12), tube(c, d, INS, 12));
-    p.add("galv", new THREE.SphereGeometry(INS, 10, 8).translate(b.x, b.y, b.z), new THREE.SphereGeometry(INS, 10, 8).translate(c.x, c.y, c.z));
+  // Insulated flow and return cross under the driveway, then rise into the aisle.
+  for (const i of [0, 1]) {
+    const lift = Y + 0.7 + i * 0.32, x = house.x1 + 2.6 + i * 0.4;
+    const z = PZ + i * 0.42, end = house.z1 - 3.8;
+    const path = [V(x1 + 0.3, lift, z), V(x, lift, z), V(x, -0.8, z),
+      V(x, -0.8, end), V(x, lift, end), V(house.x1 - 0.3, lift, end)];
+    for (let k = 1; k < path.length; k++) p.add("galv", tube(path[k - 1], path[k], INS, 12));
+    // Continue below grade to the supply and return headers at opposite bench ends.
+    const nursery = blocks[1], benchEnd = i ? benchZ.z1 : benchZ.z0;
+    const ends = sectionOffsets(nursery).map((offset) => blockZ(nursery, benchEnd + offset) - blocks[0].dz);
+    p.add("galv", tube(V(x, -0.8, end), V(x, -0.8, Math.min(...ends)), INS, 10));
+    for (const z of ends) {
+      const riser = house.x1 - 0.5;
+      p.add("galv", tube(V(x, -0.8, z), V(riser, -0.8, z), 0.06, 8),
+        tube(V(riser, -0.8, z), V(riser, Y + 0.32, z), 0.06, 8),
+        tube(V(riser, Y + 0.32, z), V(house.x0 + 1, Y + 0.32, z), 0.06, 8));
+    }
   }
-  for (let z = z0 + 26; z < -82; z += 6) p.add("galvDark", box3(run - 0.2, run + 0.65, Y, Y + 0.55, z - 0.08, z + 0.08));
-  // and the branch that goes underground to the packing hall
-  p.add("galv", tube(V(run, Y + 0.7, -81.8), V(run, Y + 0.7, -74), 0.07, 10), tube(V(run, Y + 0.7, -74), V(run, Y - 0.1, -74), 0.07, 10));
-  p.add("concrete", slabM(run - 0.5, run + 0.5, -0.2, Y + 0.25, -74.5, -73.5));
   // the CO2: a white vertical tank on legs, safety valves, vaporiser fins, the line to the house
   p.add("concrete", slabM(Q.x - 2, Q.x + 2, -0.3, Y + 0.16, Q.z - 2, Q.z + 2));
   p.add("white", vcyl(Q.x, Q.z, Y + 0.9, Y + Q.h, Q.r, 24));
@@ -84,7 +90,10 @@ export function buildBoiler({ p, flat }: Builders) {
   p.add("galvDark", slabM(fx - 0.7, fx + 0.7, Y + 0.08, Y + 0.14, fz - 0.7, fz + 0.7));
   for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) p.add("white", box3(fx - 0.6 + i * 0.22, fx - 0.55 + i * 0.22, Y + 0.14, Y + 2.2, fz - 0.6 + j * 0.22, fz - 0.55 + j * 0.22));
   p.add("copper", tube(V(Q.x - 0.6, Y + 0.9, Q.z + 0.6), V(fx + 0.5, Y + 2.25, fz - 0.5), 0.016, 6));
-  p.add("copper", tube(V(fx - 0.5, Y + 2.25, fz + 0.5), V(fx - 0.5, Y + 3.5, -142.6), 0.018, 6));
+  const feedX = fx - 0.5;
+  p.add("copper", tube(V(feedX, Y + 2.25, fz + 0.5), V(feedX, -0.55, fz + 0.5), 0.018, 6),
+    tube(V(feedX, -0.55, fz + 0.5), V(feedX, -0.55, house.z1 - 1), 0.018, 6),
+    tube(V(feedX, -0.55, house.z1 - 1), V(feedX, Y + 3.5, house.z1 - 1), 0.018, 6));
 }
 
 export function plumePuffs(low: boolean): Puff[] {
@@ -120,7 +129,7 @@ export function Boiler() {
     [],
   );
   return (
-    <Near rect={{ x0, x1: Q.x + 3, z0, z1: -149 }} r={70}>
+    <Near rect={{ x0, x1: Q.x + 3, z0, z1: Q.z + 6 }} r={70}>
       <mesh geometry={geo} material={mat} frustumCulled={false} />
       <Lamps list={lamps} />
     </Near>

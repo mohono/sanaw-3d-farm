@@ -1,13 +1,14 @@
 // The hand-drawn land. The four zones make one estate (see src/estate/layout.ts): the orchard and
-// the greenhouse, each doubled across the cross road, with the maize pivot in front of them; the
+// the greenhouse complex, with the maize pivot in front of them; the
 // wheat with its grain yard and the HQ corner beside them. Around it, the neighbours' fields. Coordinates are world
 // metres (x, z); the camera looks toward −z.
 
 import * as THREE from "three";
 import { ground } from "./config";
 import { farmRoad, fieldA } from "../farm/layout";
-import { crossRoadZ, estate, mainRoadX, pivotRoadZ, ring, solar } from "../estate/layout";
-import { frontFence } from "../greenhouse/layout";
+import { estate, mainRoadX, pivotRoadZ, ring, solar } from "../estate/layout";
+import { fenceLine } from "../greenhouse/layout";
+import { yard as orchardYard } from "../orchard/layout";
 
 export type Pt = [number, number];
 export type Plot = { type: number; pts: Pt[]; /** crop-row direction, radians */ rows: number; light: number };
@@ -23,12 +24,16 @@ export const tracks = {
     [mainRoadX, estate.z1],
     [mainRoadX, ring.z0],
   ] as Pt[],
-  /** along the front of the orchard and the greenhouse, from the ring road to the main road */
-  cross: [
-    [ring.x0, crossRoadZ],
-    [mainRoadX, crossRoadZ],
+  /** Short drives to the shared yards leave the planted blocks uninterrupted. */
+  greenhouse: [
+    [mainRoadX, fenceLine.gateZ],
+    [fenceLine.x1, fenceLine.gateZ],
   ] as Pt[],
-  /** in front of the doubled orchard and greenhouse, between them and the pivot field */
+  orchard: [
+    [-91, orchardYard.z0 + 4],
+    [orchardYard.x1, orchardYard.z0 + 4],
+  ] as Pt[],
+  /** between the orchard and greenhouse complex and the pivot field */
   pivotRoad: [
     [ring.x0, pivotRoadZ],
     [mainRoadX, pivotRoadZ],
@@ -61,13 +66,11 @@ export const tracks = {
     [mainRoadX, solar.gateZ],
     [solar.x0, solar.gateZ],
   ] as Pt[],
-  /** from the cross road to the second greenhouse's gate */
-  ghGate: [
-    [frontFence.gate, crossRoadZ],
-    [frontFence.gate, frontFence.z0],
-  ] as Pt[],
 };
-export const trackList: Pt[][] = Object.values(tracks);
+/** Gravel drives meet the service yards without a grass verge. */
+export const drives = [tracks.greenhouse, tracks.orchard];
+export const trackList: Pt[][] = Object.values(tracks).filter((line) => !drives.includes(line));
+const allTracks = [...trackList, ...drives];
 export const trackWidth = 4.6;
 /** Grass verge each side of a track. */
 export const vergeWidth = 3.2;
@@ -124,22 +127,6 @@ export function roadPath(line: Pt[] = road): RoadPath {
   pathCache.set(line, cached);
   return cached;
 }
-
-/** The apple orchard: tree rows run front-to-back every 5 m (at x = multiples of 5). */
-export const orchard: Pt[] = [
-  [-262, -30],
-  [-98, -30],
-  [-98, -192],
-  [-262, -192],
-];
-
-/** The greenhouse lot: gravel apron, the glass house, its service house and water tank. */
-export const greenhouseLot: Pt[] = [
-  [-82, -30],
-  [86, -30],
-  [86, -190],
-  [-82, -190],
-];
 
 export const plots: Plot[] = [
   // west of the estate: harvested stubble on the neighbour's land
@@ -230,7 +217,7 @@ export function distToLine(x: number, z: number, line: Pt[]) {
 }
 
 /** Distance from (x, z) to the nearest track centre line. */
-export const distToTrack = (x: number, z: number) => Math.min(...trackList.map((t) => distToLine(x, z, t)));
+export const distToTrack = (x: number, z: number) => Math.min(...allTracks.map((t) => distToLine(x, z, t)));
 
 /** A polyline shifted sideways by `d` metres (positive = to its left). */
 export function offsetLine(line: Pt[], d: number): Pt[] {

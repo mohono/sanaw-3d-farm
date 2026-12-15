@@ -6,7 +6,7 @@ import { groundAt } from "../land/terrain";
 import type { DeviceSet } from "./devices";
 import { fanId, fanRelays, ghRoof, ghStation, ghSuffix } from "./ghFans";
 
-// A production greenhouse's SANAW kit (Greenhouse A), as the hardware is: a station takes at most 30
+// The greenhouse's SANAW kit, as the hardware is: a station takes at most 30
 // modules, a Sensor Hub takes one probe. In each compartment:
 //   the fan-wall station, on a post by the doors: every exhaust fan's own Relay Controller along the
 //     wall, the pad pump's relay, and (west) the roller doors' contacts on a hub with no probe;
@@ -15,7 +15,7 @@ import { fanId, fanRelays, ghRoof, ghStation, ghSuffix } from "./ghFans";
 //     circulation fans' drives, the fog pump's relay, and the hubs of the compartment's probes: Climate
 //     Probes at the pad end, the middle and the fan end of the crop, one above the screen in the roof's
 //     hot air, the Light and the CO2 Probes, and (cucumbers) a Soil Moisture Probe in a row's substrate.
-// Behind the house the boiler station runs the burner, a mixing valve's drive for each compartment's
+// In the front yard the boiler station runs the burner, a mixing valve's drive for each compartment's
 // heating, and the CO2 dosing valves at the tank; in the yard a mast carries the outdoor air and light.
 // Every station's cable leaves buried for the yard's transformer pole and the line to the office.
 
@@ -49,7 +49,7 @@ function hungProbe(s: DeviceSet, kind: "climate" | "light" | "co2", x: number, y
 }
 
 /**
- * `nursery`: Greenhouse B raises seedlings on benches, so its probes hang at bench height, it has no CO2
+ * `nursery`: the nursery raises seedlings on benches, so its probes hang at bench height, it has no CO2
  * dosing and no probe over the screen; a Soil Moisture Probe sits in a tray in each compartment; its
  * shade curtain runs on a two-way Relay Controller (forward, reverse, its limit switches the end stops),
  * and the mist lines and the bench heating each have a relay.
@@ -161,7 +161,7 @@ export function greenhouseKit(s: DeviceSet, b: Block, zone: string, pole: THREE.
     if (!nursery) lead(`${zone}.co2${n}`, [V(x - 0.32, Y + 2.92, hang), V(x - 0.3, Y + 2.95, hz), V(H("co2").x - 0.03, H("co2").y - 0.03, hz), H("co2").clone()]);
 
     // the middle and the pad end of the crop: a Climate Probe each, so the house's gradient shows (the pads cool the air that comes in)
-    for (const [where, z] of [["Mid", Z(-110)], ["Pad", Z(-136)]] as const) {
+    for (const [where, z] of [["Mid", Z((b.padZ + house.z1) / 2)], ["Pad", Z(b.padZ + 6)]] as const) {
       const hg = hungProbe(s, "climate", x, py, z, `${zone}.climate${where}${n}`, `${zone}.climate${where}Hub${n}`, py + 0.68, yaw2);
       s.wire(`${zone}.climate${where}Hub${n}`, home([hg.clone(), V(hg.x + 0.09, hg.y, hg.z), V(x + 0.09, TOP, z), V(x + 0.09, TOP, hz)]), 0.004);
       s.cable([V(x + 0.09, TOP, z), V(x + 0.09, TOP, hz)], 0.005);
@@ -257,8 +257,8 @@ export function boilerKit(s: DeviceSet, b: Block, zone: string, pole: THREE.Vect
  * eight zone valves, the two irrigation pumps', the dosing unit's and the fog pump's relays; on the
  * back wall by the disc filters, the hubs of the feed header's Flow Probe and of the Pressure Probe
  * whose two heads read either side of the filters (the difference says when they need washing); Level
- * Probes on both stock tanks. Greenhouse A's station also monitors the shared water tanks and
- * well. Both stations' cables leave for the same transformer pole.
+ * Probes on both stock tanks. The shared station also monitors the water tanks and
+ * well. Its cable runs to the greenhouse transformer pole.
  */
 export function fertigationKit(s: DeviceSet, b: Block, zone: string, pole: THREE.Vector3) {
   const Z = (z: number) => blockZ(b, z), F = (yaw: number) => (b.flip ? Math.PI - yaw : yaw);
@@ -315,7 +315,6 @@ export function fertigationKit(s: DeviceSet, b: Block, zone: string, pole: THREE
   }
   // the station's own cable: along the floor to the room's east end, out and buried to the pole
   leadOut(s, id("fert"), [V(cx, Y + 0.05, ws), V(cx, Y + 0.05, Z(zRoom + 0.4)), V(room.x1 - 0.3, Y + 0.05, Z(zRoom + 0.4)), V(room.x1 + 0.6, groundAt(room.x1 + 0.6, Z(zRoom + 0.4)) - 0.05, Z(zRoom + 0.4))], pole, -0.18);
-  if (b.flip) return;
 
   // the shared tanks: a Level Probe from the rim (raw, open) or the roof (treated), the hub low on the side facing the room
   const { raw: R, treated: T, well: W } = water;
@@ -332,11 +331,11 @@ export function fertigationKit(s: DeviceSet, b: Block, zone: string, pole: THREE
     s.wire(id(`${k}TankHub`), home(toRoom(g)), 0.005);
   }
   // the well: its pump's relay on the starter panel's door, the Flow Probe on its discharge, the probe's hub low on the panel's frame
-  const wg = groundAt(W.x, W.z), vx = W.x + 1.2, vz = W.z - 1.5 + 0.33;
+  const wg = groundAt(W.x, Z(W.z)), vx = W.x + 1.2, vz = Z(W.z) - 1.5 + 0.33;
   s.mount("relay", vx + 0.22, wg + 1.05, vz, 0, id("wellPump"));
-  s.flowProbe(W.x - 2.0, wg + 0.42, W.z, 0.075, id("wellFlow"));
+  s.flowProbe(W.x - 2.0, wg + 0.42, Z(W.z), 0.075, id("wellFlow"));
   s.mount("hub", vx - 0.22, wg + 1.05, vz, 0, id("wellFlowHub"));
-  s.wire(id("wellFlow"), [V(W.x - 2.0, wg + 0.6, W.z), V(W.x - 2.0, wg + 0.03, W.z + 0.3), V(vx - 0.22, wg + 0.03, vz + 0.1), G(id("wellFlowHub")).clone()], 0.004);
+  s.wire(id("wellFlow"), [V(W.x - 2.0, wg + 0.6, Z(W.z)), V(W.x - 2.0, wg + 0.03, Z(W.z) + 0.3), V(vx - 0.22, wg + 0.03, vz + 0.1), G(id("wellFlowHub")).clone()], 0.004);
   for (const m of ["wellPump", "wellFlowHub"]) {
     const g = G(id(m));
     s.wire(id(m), home([g.clone(), V(g.x, wg + 0.03, g.z), V(g.x, wg + 0.03, Z(-44.6)), V(x0 - 0.3, Y + 0.04, Z(-44.6)), V(x0 - 0.3, Y + 0.04, Z(-57.4)), V(cx, Y + 0.1, Z(-57.4))]), 0.005);

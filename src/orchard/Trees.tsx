@@ -10,7 +10,7 @@ import { sunDirection } from "../land/SkyDome";
 import { groundAt } from "../land/terrain";
 import { rng } from "../land/Wheat";
 import { wind, windGLSL } from "../land/wind";
-import { IN_ROW, lotAll, PICKED_TO, runs, TREE_H } from "./layout";
+import { joinZ, IN_ROW, lot, PICKED_TO, runs, TREE_H } from "./layout";
 import { hedgeHole, KAOLIN, KAOLIN_GLSL } from "./Rows";
 
 // The trees themselves, close up: only those within R of the camera, in a patch rebuilt as it
@@ -179,7 +179,7 @@ function Patch() {
 
   useFrame(() => {
     const p = camera.position;
-    const inside = p.y < 16 && p.x > lotAll.x0 - R && p.x < lotAll.x1 + R && p.z > lotAll.z0 - R && p.z < lotAll.z1 + R;
+    const inside = p.y < 16 && p.x > lot.x0 - R && p.x < lot.x1 + R && p.z > lot.z0 - R && p.z < lot.z1 + R;
     hedgeHole.value.set(p.x, p.z, inside ? R - 0.6 : 0);
     if (!inside) {
       for (const r of Object.values(refs)) if (r.current) r.current.count = 0;
@@ -192,7 +192,7 @@ function Patch() {
     const n = { wood: 0, plain: 0, dusted: 0, fruit: 0, thin: 0 };
     for (const run of runs) {
       if (Math.abs(run.x - p.x) > R) continue;
-      const steps = Math.floor((run.z1 - run.z0) / IN_ROW);
+      const steps = Math.floor((run.z1 - run.z0) / IN_ROW) - (run.z1 === joinZ ? 1 : 0);
       const golab = run.block === "golab", picked = golab && run.k <= PICKED_TO;
       const leaf = KAOLIN[run.block] ? "dusted" : "plain";
       for (let i = 0; i <= steps; i++) {
@@ -279,7 +279,7 @@ function DripLines({ pipe: color }: { pipe: THREE.Color }) {
 
 export function Trees() {
   return (
-    <Near rect={lotAll} r={52}>
+    <Near rect={lot} r={52}>
       <Patch />
     </Near>
   );

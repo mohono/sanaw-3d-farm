@@ -240,9 +240,9 @@ function plantings() {
     far[re() < 0.5 ? 2 : 3].push({ x, z, h: 6.5 + re() * 2.5, rot: re() * Math.PI * 2 });
   // shade trees around the greenhouse service house and behind the glass house (full detail)
   const near: TreeSpot[] = [
-    { x: 80, z: -58, h: 12, rot: 0.4 },
+    { x: 79, z: 57, h: 12, rot: 0.4 },
     { x: -70, z: -178, h: 14, rot: 2.1 },
-    { x: 74, z: -180, h: 13, rot: 4.0 },
+    { x: 37, z: -176, h: 13, rot: 4.0 },
   ];
   return { far, near };
 }

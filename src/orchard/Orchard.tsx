@@ -8,7 +8,7 @@ import { detectTier, refreshShadows } from "../perf";
 import { farmClock } from "../kit/clock";
 import { buildFrostFan } from "./FrostFan";
 import { buildInstruments } from "./Instruments";
-import { frostFanSouth, lotAll } from "./layout";
+import { frostFanSouth, lot } from "./layout";
 import { machinePuffs, Movers } from "./Movers";
 import { Net } from "./Net";
 import { Puffs } from "./Puffs";
@@ -83,7 +83,7 @@ export function Orchard() {
           {[...flat].map(([k, g]) => (
             <mesh key={k} geometry={g} material={sm[k]} receiveShadow />
           ))}
-          <Near rect={lotAll} r={70}>
+          <Near rect={lot} r={70}>
             {fieldBoards.map((b, i) => (
               <mesh key={i} geometry={b.geo}>
                 <meshStandardMaterial map={b.tex} roughness={0.6} />

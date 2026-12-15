@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { storyOn } from "../story/now";
 import { farmClock } from "../kit/clock";
 import { Path, Schedule } from "../kit/path";
-import { alleyX, BIN, binStack, coldRoom, grading, headland, mixPad } from "./layout";
+import { alleyX, BIN, binStack, coldRoom, crossAlley, frontAlley, grading, headland, mixPad, yard } from "./layout";
 import { rng } from "../land/Wheat";
 
 /** Stable random numbers for what's built once. */
@@ -63,6 +63,7 @@ function serpentine(p: Path, xs: number[], north: boolean, turn: number, back = 
   return passes;
 }
 
+const lane = yard.z0 + 4;
 const PAD = { x: mixPad.x1 - 3.5, z: (mixPad.z0 + mixPad.z1) / 2 };
 
 function sprayerTrack(): Track {
@@ -73,7 +74,7 @@ function sprayerTrack(): Track {
   const load = (xs: number[]) => {
     sched.wait(32); // filling at the pad
     // out: off the east end of the pad, up to the lane behind the row, along it to the lot's east margin
-    p.line(-120.5, PAD.z).to(-116.7, -45.4, NORTH, 3.8).line(-116.7, -50).to(-112.2, -55, EAST, 4).line(-102, -55).to(-98.7, -58.3, NORTH, 3).line(-98.7, -103).to(xs[0], -111.5, NORTH, 3);
+    p.line(-120.5, PAD.z).to(-116.7, PAD.z - 4.4, NORTH, 3.8).line(-116.7, lane + 5).to(-112.2, lane, EAST, 4).line(-102, lane).to(-98.7, lane - 3.3, NORTH, 3).line(-98.7, -103).to(xs[0], -111.5, NORTH, 3);
     sched.drive(p.length, 0, road, work);
     const ps = serpentine(p, xs, true, 3.5);
     for (const [a, b] of ps) {
@@ -82,7 +83,7 @@ function sprayerTrack(): Track {
     }
     passes.push(...ps);
     // home: along the cross alley, down the margin, back through the lane to the pad
-    p.to(xs[xs.length - 1] + 5, -108, EAST, 3).line(-103, -108).to(-98.7, -103, SOUTH, 3).line(-98.7, -58.3).to(-102, -55, WEST, 3).line(-126.5, -55).to(PAD.x, PAD.z, EAST, 6.8);
+    p.to(xs[xs.length - 1] + 5, -108, EAST, 3).line(-103, -108).to(-98.7, -103, SOUTH, 3).line(-98.7, lane - 3.3).to(-102, lane, WEST, 3).line(-126.5, lane).to(PAD.x, PAD.z, EAST, 6.8);
     sched.drive(p.length, work, road, 0);
   };
   load([-103.25, -110.25, -117.25, -124.25, -131.25, -138.25]);
@@ -106,9 +107,6 @@ function mowerTrack(xs: number[], back: number[], zBack: number, zFront: number)
 
 export const sprayer = sprayerTrack();
 export const mower = mowerTrack([-176.75, -169.75, -162.75, -155.75, -148.75], [-145.25, -152.25, -159.25, -166.25, -173.25], -186.5, -111.5);
-/** The second mower, on the south orchard's near section, up and down the alleys east of the wide one. */
-export const mowerSouth = mowerTrack([-162.75, -155.75, -148.75, -141.75, -134.75], [-131.25, -138.25, -145.25, -152.25, -159.25], 65.5, 124.5);
-
 /** Length from tractor axle to trailer axle. */
 export const TRAILER_L = { spray: 3.3, bins: 3.5 };
 
@@ -127,7 +125,7 @@ export function loopAt(p: Path, s: number) {
 
 // ── the harvest ─────────────────────────────────────────────────────────────────────────────
 /** The harvest's oval behind the building row: east along the north lane past the rows' ends, back along the south one, the bins between them on the trailer's loader side. */
-const LANE_E = headland.front + 2.9, LANE_W = -52;
+const LANE_E = headland.front + 2.9, LANE_W = grading.z0 - 3;
 /** Filling at the Golab rows' ends, where the alleys open on the lane (in the order the trailer reaches them). */
 export const fieldBins = [
   { x: alleyX(-46), z: LANE_E + 3 },
@@ -141,7 +139,7 @@ const APRON = { x: -168.5, z: LANE_E };
 /** Where the forklift tips (the north lip of the line's dump tank) and collects. */
 const LINE_Z = grading.z0 + 7;
 export const tipper = { x: grading.x1 - 1.95, z: LINE_Z - 0.85 };
-export const stackPick = { x: binStack.x0 - 0.6, z: -42 };
+export const stackPick = { x: binStack.x0 - 0.6, z: LINE_Z };
 /** A graded bin at the west end of the line, on the side toward the yard. */
 export const gradedOut = { x: grading.x0 + 1.1, z: LINE_Z - 1.4 };
 export const coldDoor = { x: coldRoom.x1 + 0.2, z: coldRoom.doorZ };
@@ -189,7 +187,7 @@ const APRON_DECK = (i: number): [number, number] => [APRON.x - TRAILER_L.bins + 
 /** From the forklift's drive axle to the middle of what it carries. */
 export const FORK_REACH = 1.15;
 /** Where it waits, in the gap between the bins and the grading line. */
-const IDLE: [number, number] = [-172, -46.5];
+const IDLE: [number, number] = [-172, grading.z0 + 2.5];
 /** Each trip's keys, and which of them come just before the moments the bins change hands. */
 const TRIP = 14, KEY_LIFT = 1, KEY_TIP = 6, KEY_PLACE = 12;
 export const forkKeys: ForkKey[] = (() => {
@@ -233,9 +231,9 @@ const GAP_X = (coldRoom.x1 + grading.x0) / 2;
 const COLD: [number, number, number, number, number, -1 | 2][] = [
   [0, ...IDLE, NORTH, 0.3, -1],
   [2, ...IDLE, NORTH, 0.3, -1],
-  [5, -176, -50, WEST, 0.3, -1],
-  [14, GAP_X, -50, WEST, 0.3, -1],
-  [17, GAP_X, -46.5, SOUTH, 0.12, -1],
+  [5, -176, grading.z0 - 1, WEST, 0.3, -1],
+  [14, GAP_X, grading.z0 - 1, WEST, 0.3, -1],
+  [17, GAP_X, IDLE[1], SOUTH, 0.12, -1],
   [20, gx, gz, EAST, 0.12, -1],
   [22.5, gx, gz, EAST, 0.5, 2],
   [24.5, gx - 1.4, gz, EAST, 0.3, 2],
@@ -243,9 +241,9 @@ const COLD: [number, number, number, number, number, -1 | 2][] = [
   [32, coldDoor.x + FORK_REACH - 2.2, dz, WEST, 0.4, 2], // into the room
   [35, coldDoor.x + FORK_REACH - 2.2, dz, WEST, 0.2, -1],
   [38, dx, dz, WEST, 0.3, -1],
-  [41, GAP_X, -46.5, NORTH, 0.3, -1],
-  [44, GAP_X, -50, EAST, 0.3, -1],
-  [53, -176, -50, EAST, 0.3, -1],
+  [41, GAP_X, IDLE[1], NORTH, 0.3, -1],
+  [44, GAP_X, grading.z0 - 1, EAST, 0.3, -1],
+  [53, -176, grading.z0 - 1, EAST, 0.3, -1],
   [56, ...IDLE, NORTH, 0.3, -1],
 ];
 const COLD_T = 56;
@@ -373,6 +371,8 @@ export function tickOrchard(delta: number) {
 }
 
 /** How far the machine's own shadow should show: rows shade whatever is in an alley. */
-export const inOpen = (x: number, z: number) => !(z < headland.front && z > -186 && !(z > -112 && z < -104) && x < -101);
+export const inOpen = (x: number, z: number) =>
+  x >= -101 || z >= headland.front || z <= headland.back ||
+  (z > crossAlley.z0 && z < crossAlley.z1) || (z > frontAlley.z0 && z < frontAlley.z1);
 
 export const BIN_H = BIN.h;

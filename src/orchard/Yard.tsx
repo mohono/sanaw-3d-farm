@@ -7,11 +7,11 @@ import { box3, tube, V } from "../kit/geo";
 import { lampPost } from "../kit/furniture";
 import { signBoard, type SignText } from "../kit/signs";
 import { pivoted, rotPatch, Near, hash2, type Builders } from "../kit/scene";
-import { BIN, binStack, chemStore, coldRoom, grading, mixPad, shed, yard } from "./layout";
+import { BIN, binStack, buildingLine, chemStore, coldRoom, grading, mixPad, shed, yard } from "./layout";
 import { orch, stackPick } from "./work";
 import { groundAt } from "../land/terrain";
 
-// The buildings, in one row along the cross road, across the whole lot, west to east. The machinery
+// The buildings, in one row along the yard, across the whole lot, west to east. The machinery
 // shed, open on its long south side, with the implements not in use. The insulated cold room, sized
 // for this block's crop (Golab keeps poorly, so it comes straight in), its condenser on the roof and
 // its door facing the grading line's end. The grading line under its roof. The empty bins, stacked.
@@ -135,7 +135,7 @@ export const BIN_SPOTS = (() => {
 })();
 
 const SIGNS: { at: [number, number]; facing: number; t: SignText; w?: number; h?: number; low?: number }[] = [
-  { at: [-122.5, -31.2], facing: Math.PI / 2, t: { fa: "باغ سیب صنعتی", en: "COMMERCIAL APPLE ORCHARD", faLines: ["پایه M9 · سیستم داربستی", "ورود با مجوز · سرعت ۱۰"], enLines: ["M9 rootstock · trellis system", "Permit only · 10 km/h"] } },
+  { at: [-122.5, yard.z1 - 1.2], facing: Math.PI / 2, t: { fa: "باغ سیب صنعتی", en: "COMMERCIAL APPLE ORCHARD", faLines: ["پایه M9 · سیستم داربستی", "ورود با مجوز · سرعت ۱۰"], enLines: ["M9 rootstock · trellis system", "Permit only · 10 km/h"] } },
   { at: [coldRoom.x1 + 0.4, coldRoom.z1 + 1], facing: Math.PI / 2, t: { fa: "سردخانه و درجه‌بندی", en: "COLD ROOM · GRADING", faLines: ["در را بسته نگه دارید"], enLines: ["Keep the door shut"] }, w: 2, h: 1.5, low: 0.7 },
   { at: [chemStore.x0 - 1, chemStore.z1 + 1], facing: Math.PI / 2, t: { fa: "انبار سموم", en: "CHEMICAL STORE", faLines: ["خطر · فقط افراد مجاز", "لباس حفاظتی الزامی"], enLines: ["Danger · authorised only", "Protective clothing required"] }, w: 2, h: 1.5, low: 0.7 },
   { at: [mixPad.x0 + 1.2, mixPad.z1 - 0.3], facing: Math.PI / 2, t: { fa: "سکوی پر کردن سمپاش", en: "SPRAYER MIX PAD", faLines: ["هنگام پر کردن: دستکش و ماسک"], enLines: ["When filling: gloves and mask"] }, w: 1.8, h: 1.35, low: 0.7 },
@@ -148,12 +148,13 @@ export function buildYard({ p, flat }: Builders) {
   coldBuild(p, flat);
   chemBuild(p, flat);
   // a diesel tank in a bund by the shed
-  const dx = -226, dz = -40;
+  const dx = -226, dz = buildingLine - 4;
   p.add("concrete", slabM(dx - 2.3, dx + 2.2, gy, gy + 0.3, dz - 1.4, dz + 1.4));
   p.add("green", new THREE.CylinderGeometry(0.75, 0.75, 3, 16).rotateZ(Math.PI / 2).translate(dx, gy + 1.15, dz));
   p.add("frame", box3(dx - 1.3, dx - 1.1, gy + 0.3, gy + 0.6, dz - 0.7, dz + 0.7), box3(dx + 1.1, dx + 1.3, gy + 0.3, gy + 0.6, dz - 0.7, dz + 0.7));
   // yard lamps
-  for (const [x, z] of [[-224, -33], [-198, -33], [-172, -33], [-145, -33], [-116.5, -33], [-224, -50], [-146, -50]]) lampPost(p, x, z, gy);
+  for (const x of [-224, -198, -172, -145, -116.5]) lampPost(p, x, buildingLine + 3, gy);
+  for (const x of [-224, -146]) lampPost(p, x, grading.z0 - 1, gy);
   return { boards: SIGNS.map((s) => signBoard(p, s.at[0], s.at[1], s.facing, s.t, s.w, s.h, s.low)) };
 }
 

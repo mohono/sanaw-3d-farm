@@ -1,6 +1,6 @@
 import { fanWallSlots, house, spanX } from "../greenhouse/layout";
 
-// Each greenhouse's exhaust fans, one Relay Controller each, numbered west to east along the fan wall
+// Each wing's exhaust fans, one Relay Controller each, numbered west to east along the fan wall
 // (01–46). A fan's stage is the platform's grouping (Fans.tsx `fanGroup`: its compartment, and its
 // place in the span); the stage ids (ghA.fan1–6) the recordings switch are those fans' relays together.
 // Pure, so the story's topology can read it without building the scene.
@@ -43,7 +43,7 @@ export const ghRoof = (zone: string, comp: 0 | 1) => (comp ? `${zone}.roof2` : `
 export const GH_PROBES = ["climate", "climateMid", "climatePad", "climateTop", "light", "co2"] as const;
 
 /**
- * Every device of a production greenhouse (Greenhouse A) and the one it reports to: per compartment the
+ * Every device of the production wing and the one it reports to: per compartment the
  * fan-wall station (fans, pad pump; the doors' contacts in the west) and the roof-and-climate station
  * (vent sections, screen, circulation fans, fog, the probes' hubs); the boiler station; the yard's mast.
  */
@@ -63,22 +63,20 @@ export function ghParents(zone: string, nursery = false): Record<string, string>
       out[`${zone}.${p}${n}`] = `${zone}.${p}Hub${n}`;
     }
   }
+  if (nursery) return out;
   out[`${zone}.boiler`] = "gateway";
   for (const m of ["burner", "heat", "heat2", "co2v", "co2v2"]) out[`${zone}.${m}`] = `${zone}.boiler`;
   // the fertigation room and the water
   out[`${zone}.fert`] = "gateway";
   for (const m of ["irrPump", "irrPump2", "dosing", "fogPump", ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `zone${i}`)]) out[`${zone}.${m}`] = `${zone}.fert`;
-  if (!nursery) out[`${zone}.wellPump`] = `${zone}.fert`;
-  const fertProbes = ["feedFlow", "filterDp", "stockA", "stockB"];
-  if (!nursery) fertProbes.push("rawTank", "treatedTank", "wellFlow");
-  for (const p of fertProbes) {
+  out[`${zone}.wellPump`] = `${zone}.fert`;
+  for (const p of ["feedFlow", "filterDp", "stockA", "stockB", "rawTank", "treatedTank", "wellFlow"]) {
     out[`${zone}.${p}Hub`] = `${zone}.fert`;
     out[`${zone}.${p}`] = `${zone}.${p}Hub`;
   }
-  if (!nursery)
-    for (const p of ["outClimate", "outLight"]) {
-      out[`${zone}.${p}Hub`] = ghStation(zone, 1);
-      out[`${zone}.${p}`] = `${zone}.${p}Hub`;
-    }
+  for (const p of ["outClimate", "outLight"]) {
+    out[`${zone}.${p}Hub`] = ghStation(zone, 1);
+    out[`${zone}.${p}`] = `${zone}.${p}Hub`;
+  }
   return out;
 }

@@ -31,7 +31,7 @@ const CAPTIONS: Record<CaptionId, Caption> = {
   },
   ghBefore: {
     eyebrow: OLD,
-    title: { en: "Greenhouse A", fa: "گلخانهٔ الف" },
+    title: { en: "Greenhouse", fa: "گلخانه" },
     text: {
       en: "The grower walks the house, reads the thermometer and switches the fans by hand.",
       fa: "گلخانه‌دار در گلخانه راه می‌رود، دماسنج را می‌خواند و فن‌ها را با دست روشن می‌کند.",

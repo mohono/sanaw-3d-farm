@@ -7,9 +7,9 @@ import { vcyl } from "../kit/build";
 import { box3, tube, V, type Pt } from "../kit/geo";
 import { Lamps, Near, type Rect } from "../kit/scene";
 import { gatherPaint, type SiteFinish } from "../kit/site";
-import { blocks, blockZ, house } from "../greenhouse/layout";
+import { blocks, blockZ, boiler, house } from "../greenhouse/layout";
 import { paintMaterial } from "../greenhouse/paint";
-import { coldRoom, crossAlley, frostFan, frostFanSouth, head, headland, southSections, valves } from "../orchard/layout";
+import { coldRoom, frostFan, frostFanSouth, head, lot as orchardLot, mains, valves } from "../orchard/layout";
 import { polePlaces } from "../land/PowerLine";
 import { groundAt } from "../land/terrain";
 import { refreshShadows } from "../perf";
@@ -197,27 +197,24 @@ function binPost(s: DeviceSet, x: number, z: number) {
   });
 }
 
-/** At the orchard's well head: a frame with the well pump's Relay Controller and the two drip blocks' valves, and the Flow Probe on the drip main. */
-/** Where the garden's drip main runs along the cross alley, and the south orchard's sub-main along its first alley (orchard/Water.tsx). */
-const MAIN_Z = crossAlley.z1 - 0.7, SOUTH_Z = southSections[1].z0 - 0.7;
-/** The garden's soil stations that are SANAW's: beside the main block's and the Golab block's plain ones (orchard/Instruments.tsx). */
-/** A soil station in every block (in an alley, beside a row), each a three-depth Soil Moisture Probe on its own hub: main, Golab, the netted block, the front block, and the south orchard's three; `south` ones are on the south sub-main. */
+const { north: MAIN_Z, south: SOUTH_Z } = mains;
+/** Each soil station has a three-depth probe. The last flag selects the front valve bank. */
 const SOIL_POSTS: [number, number, string, boolean][] = [
   [-138.55, -146.4, "1", false],
   [-166.55, -82.4, "2", false],
   [-229.25, -140.4, "3", false],
   [-124.25, -82.4, "4", false],
-  [-229.25, 24.6, "5", true],
-  [-124.25, 24.6, "6", true],
-  [-229.25, 94.6, "7", true],
+  [-229.25, 2.6, "5", true],
+  [-124.25, 2.6, "6", true],
+  [-229.25, 70.6, "7", true],
 ];
-/** The canopy's air, at 1.5 m in the trees: under the net, in the open main block, and in the south orchard's low corner where cold air pools. */
+/** The canopy's air, at 1.5 m in the trees: under the net, in the open main block, and in the south block's low corner where cold air pools. */
 const CANOPY_POSTS: [number, number, string, boolean][] = [
   [-232.75, -152.4, "canopyNet", false],
   [-141.75, -152.4, "canopy", false],
-  [-250.25, 112.6, "canopyLow", true],
+  [-250.25, 87.6, "canopyLow", true],
 ];
-/** The drip valve boxes, by id: the north block's four on the main, the south orchard's four on its sub-main. */
+/** The drip valve boxes, by id: the north block's four on the main, the south block's four on its sub-main. */
 export const valveIds = valves.map((v, i) => `orchard.v${i < 4 ? "N" : "S"}${v.zone}`);
 
 /**
@@ -230,9 +227,9 @@ export const valveIds = valves.map((v, i) => `orchard.v${i < 4 ? "N" : "S"}${v.z
  */
 function orchardKit(s: DeviceSet, pole: THREE.Vector3) {
   const g = groundAt((head.x0 + head.x1) / 2, (head.z0 + head.z1) / 2) + 0.07;
-  const fz = -37.0, fx = -107.6, yard = -37.4;
+  const fz = head.z1 - 1, fx = -107.6, yard = fz - 0.4;
   const at = (x: number, z: number, h = 0.06) => V(x, groundAt(x, z) + h, z);
-  // the frame at the front of the yard, facing the cross road
+  // the frame at the front of the yard, facing the road
   for (const k of [-0.75, 0.75]) s.p.add("galv", vcyl(fx + k, fz, g, g + 2, 0.03, 8));
   s.p.add("galv", box3(fx - 0.75, fx + 0.75, g + 1.0, g + 1.9, fz - 0.02, fz));
   s.p.add("galv", new THREE.BoxGeometry(1.7, 0.03, 0.45).rotateX(0.16).translate(fx, g + 2.02, fz + 0.12));
@@ -250,7 +247,7 @@ function orchardKit(s: DeviceSet, pole: THREE.Vector3) {
   for (const [id, h] of [["orchard.flowHub", lh], ["orchard.pressureHub", lp]] as const) s.wire(id, [h.clone(), V(h.x, g + 0.02, fz + 0.05), V(h.x, g + 0.02, yard), V(sg.x, g + 0.02, yard), sg.clone()], 0.006);
 
   // the drip main's probes, on the top header out of the filters
-  const hy = g - 0.07 + 1.7, hz = -39.8;
+  const hy = g - 0.07 + 1.7, hz = head.filter.z + 0.6;
   s.flowProbe(-107.4, hy, hz, 0.06, "orchard.flow");
   s.pressureProbe(-106.0, hy + 0.06, hz, "orchard.pressure");
   s.wire("orchard.flow", [V(-107.4, hy + 0.17, hz), V(-107.4, hy + 0.17, hz + 0.3), V(-107.4, g + 0.02, hz + 0.3), V(-107.4, g + 0.02, yard), V(lh.x, g + 0.02, yard), lh.clone()], 0.004);
@@ -262,7 +259,7 @@ function orchardKit(s: DeviceSet, pole: THREE.Vector3) {
   const pg = s.glands.get("orchard.pump")!;
   wireHome("orchard.pump", [pg.clone(), V(pg.x, g + 0.02, pg.z + 0.1), V(pg.x, g + 0.02, yard)]);
   // the booster's drive, on a post at its plinth
-  const bx = -101.5, bz = -38.9;
+  const bx = head.pump.x, bz = head.pump.z + 1.5;
   s.p.add("galv", vcyl(bx, bz - 0.05, g - 0.07, g + 1.5, 0.03, 8));
   s.mount("drive", bx, g + 1.15, bz, 0, "orchard.booster");
   const bg = s.glands.get("orchard.booster")!;
@@ -278,11 +275,13 @@ function orchardKit(s: DeviceSet, pole: THREE.Vector3) {
   s.wire("orchard.tank", [V(T.x + T.r - 0.3, top + 0.2, T.z), V(T.x + T.r + 0.04, top - 0.1, T.z), V(T.x + T.r + 0.04, tg + 1.5, T.z), V(th.x, th.y + 0.3, th.z), th.clone()], 0.004);
   wireHome("orchard.tankHub", [th.clone(), V(th.x, g + 0.02, th.z + 0.2), V(th.x, g + 0.02, yard)]);
 
-  // out in the orchard: the trunks along the mains, back to the yard (north: up the riser and across; south: up the east margin)
-  const north = [at(-116.3, MAIN_Z + 0.25), at(-116.3, headland.front), V(-116.3, g + 0.02, yard)];
-  const south = [at(-99.3, SOUTH_Z + 0.25), at(-99.3, -13), V(-99.3, g + 0.02, yard)];
+  // The two valve banks share the buried cable along the east margin.
+  const trunkX = mains.x + 0.2;
+  const junction = V(trunkX, g - 0.3, yard);
+  const branch = (z: number) => [at(trunkX, z + 0.25), at(trunkX, z + 0.25, -0.3), junction];
+  const north = branch(MAIN_Z), south = branch(SOUTH_Z);
   s.cable([at(-223, MAIN_Z + 0.25), ...north], 0.008);
-  s.cable([at(-223, SOUTH_Z + 0.25), ...south], 0.008);
+  s.cable([at(-223, SOUTH_Z + 0.25), south[0], south[1]], 0.008);
   valves.forEach((v, i) => {
     const id = valveIds[i], rx = v.x + 0.85;
     const vg = groundAt(rx, v.z);
@@ -471,24 +470,23 @@ function places(): Place[] {
     }
   });
   // the garden: its well head, and out in the orchard its valve boxes and soil stations, all on one bus
-  place("orchard", { x0: -232, x1: -94, z0: -152, z1: 70 }, 80, (s) => orchardKit(s, tap(power.taps.orchard)));
+  place("orchard", orchardLot, 80, (s) => orchardKit(s, tap(power.taps.orchard)));
 
-  // each greenhouse: its station, the fan wall's relays, probes in both compartments
+  // Both wings have their own climate stations and share the front yard.
   const greenhousePole = tap(power.taps.greenhouse);
   blocks.forEach((b) => {
-    const zs = [blockZ(b, house.z0 - 30), blockZ(b, -30)];
+    const zs = [blockZ(b, b.padZ), blockZ(b, house.z1 + 8)];
     const zone = `gh${b.name}`;
     place(`greenhouse-${b.name}`, { x0: house.x0, x1: house.x1, z0: Math.min(...zs), z1: Math.max(...zs) }, 70, (s) => {
-      // Greenhouse A grows the crop, Greenhouse B is the nursery; the yard's outdoor mast is Greenhouse A's
       greenhouseKit(s, b, zone, greenhousePole, b.flip);
       if (!b.flip) ghMast(s, b, zone);
     });
-    // its boiler house, behind it: the heating's and the CO2's station
-    const bz = [blockZ(b, -172), blockZ(b, -150)];
+    if (b.flip) return;
+    // One boiler and one fertigation station serve the entire greenhouse.
+    const bz = [blockZ(b, boiler.z0 - 2), blockZ(b, boiler.co2.z + 6)];
     place(`boiler-${b.name}`, { x0: 52, x1: 84, z0: Math.min(...bz), z1: Math.max(...bz) }, 70, (s) => boilerKit(s, b, zone, greenhousePole));
-    // its fertigation room and water yard, front-east
-    const fz = [blockZ(b, -62), blockZ(b, b.flip ? -44 : -34)];
-    place(`fertigation-${b.name}`, { x0: b.flip ? 44 : 24, x1: 66, z0: Math.min(...fz), z1: Math.max(...fz) }, 70, (s) => fertigationKit(s, b, zone, greenhousePole));
+    const fz = [blockZ(b, -62), blockZ(b, -34)];
+    place(`fertigation-${b.name}`, { x0: 24, x1: 66, z0: Math.min(...fz), z1: Math.max(...fz) }, 70, (s) => fertigationKit(s, b, zone, greenhousePole));
   });
 
   // Field B: the Cellular Station's rack at the pivot's centre, beside its panel, the pivot's relay wired into the panel

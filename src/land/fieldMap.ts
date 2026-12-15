@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { ground, world } from "./config";
 import { elevator, lake, railway, river, road2, siding, woodland } from "./world";
 import { fieldB, maizeRadius, pivot, pumpPad, weatherPaths, weatherPlot, yard } from "../farm/layout";
-import { grassStrips, lotSouth, yard as orchardYard } from "../orchard/layout";
+import { grassStrips, lot as orchard, yard as orchardYard } from "../orchard/layout";
 import { hq, solar } from "../estate/layout";
-import { frontLot } from "../greenhouse/layout";
-import { authoredBounds, nearBounds, road, farmstead, greenhouseLot, offsetLine, orchard, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
+import { greenhouseLot, shell } from "../greenhouse/layout";
+import { authoredBounds, drives, nearBounds, road, farmstead, offsetLine, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
 
 // The land painted into one data texture the ground shader reads:
 //   R = ground type × STEP, G = crop-row direction (0–1 → 0–π), B = per-field brightness.
@@ -174,18 +174,16 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
 
   // the orchard's and the greenhouse's own ground
   g.fillStyle = rgb(ground.orchard, 0, 0.5);
-  poly(orchard);
-  g.fill();
-  g.fillRect(X(lotSouth.x0), Z(lotSouth.z0), (lotSouth.x1 - lotSouth.x0) * sx, (lotSouth.z1 - lotSouth.z0) * sx);
+  g.fillRect(X(orchard.x0), Z(orchard.z0), (orchard.x1 - orchard.x0) * sx, (orchard.z1 - orchard.z0) * sx);
   // the orchard's headlands and alleys are plain mown grass (only the planted blocks get the row strips), its service yard gravel
   g.fillStyle = rgb(ground.meadow, 0, 0.56);
   for (const r of grassStrips) g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sx);
   // every yard on the estate is the same compacted gravel
   g.fillStyle = rgb(ground.pad, 0, 0.5);
   g.fillRect(X(orchardYard.x0), Z(orchardYard.z0), (orchardYard.x1 - orchardYard.x0) * sx, (orchardYard.z1 - orchardYard.z0) * sx);
-  poly(greenhouseLot);
-  g.fill();
-  g.fillRect(X(frontLot.x0), Z(frontLot.z0), (frontLot.x1 - frontLot.x0) * sx, (frontLot.z1 - frontLot.z0) * sx);
+  // End the gravel just beyond the rear fans. Leave a grass buffer along the fence.
+  const backStrip = shell.z0 - 4.5;
+  g.fillRect(X(greenhouseLot.x0), Z(backStrip), (greenhouseLot.x1 - greenhouseLot.x0) * sx, (greenhouseLot.z1 - backStrip) * sx);
 
   // the farm: Field B's dry corners (last year's stubble), the pivot's maize circle inside them, and the graded pads
   {
@@ -247,6 +245,7 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
     g.stroke();
   };
   for (const t of trackList) line(trackWidth + vergeWidth * 2, rgb(ground.meadow, 0, 0.62), t);
+  for (const drive of drives) line(trackWidth, rgb(ground.pad, 0, 0.5), drive);
   for (const t of trackList) line(trackWidth, rgb(ground.track, 0, 0.5), t);
   for (const t of trackList) {
     line(1.0, rgb(ground.rut, 0, 0.5), offsetLine(t, 1.0));

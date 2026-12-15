@@ -4,7 +4,7 @@ import { bar, V } from "../kit/geo";
 import { rng } from "../land/Wheat";
 import { GATE } from "./climate";
 import { Bars, Near } from "../kit/scene";
-import { house, partitionX, rowZ, spanX } from "./layout";
+import { fogHeight as FOG_Y, house, mistHeight, partitionX, rowZ, spanX } from "./layout";
 import type { Puff } from "./Sprites";
 
 // The high-pressure fog: two stainless lines along every span at 5.2 m, a nozzle about every
@@ -12,8 +12,7 @@ import type { Puff } from "./Sprites";
 // water, so the droplets evaporate before reaching the leaves and leave no scale on the nozzles.
 // It runs in pulses in the compartment that is venting: the puffs here are the visible part.
 
-const { y: Y, spans, span } = house;
-const FOG_Y = Y + 5.2;
+const { spans, span } = house;
 
 export function fogPuffs(low: boolean): Puff[] {
   const r = rng(909);
@@ -28,22 +27,25 @@ export function fogPuffs(low: boolean): Puff[] {
   return out;
 }
 
-export function Fog() {
+export function Fog({ nursery }: { nursery: boolean }) {
+  const y = nursery ? mistHeight : FOG_Y;
   const { lines, colors } = useMemo(() => {
     const lines: THREE.Matrix4[] = [], colors: THREE.Color[] = [];
     const steel = new THREE.Color("#d7dcde"), brass = new THREE.Color("#b0853e");
+    lines.push(bar(V(house.x0 + 1, y + 0.1, rowZ.z1), V(house.x1 - 1, y + 0.1, rowZ.z1), 0.04));
+    colors.push(steel);
     for (let s = 0; s < spans; s++)
       for (const f of [0.25, 0.75]) {
         const x = spanX(s) + span * f;
-        lines.push(bar(V(x, FOG_Y + 0.1, rowZ.z0), V(x, FOG_Y + 0.1, rowZ.z1), 0.014));
+        lines.push(bar(V(x, y + 0.1, rowZ.z0), V(x, y + 0.1, rowZ.z1), 0.014));
         colors.push(steel);
         for (let z = rowZ.z0 + 1; z < rowZ.z1; z += 2) {
-          lines.push(bar(V(x, FOG_Y + 0.1, z), V(x, FOG_Y - 0.01, z), 0.018));
+          lines.push(bar(V(x, y + 0.1, z), V(x, y - 0.01, z), 0.018));
           colors.push(brass);
         }
       }
     return { lines, colors };
-  }, []);
+  }, [y]);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ metalness: 0.7, roughness: 0.35 }), []);
   return (
     <Near rect={{ x0: house.x0, x1: house.x1, z0: house.z0, z1: house.z1 }} r={60}>
