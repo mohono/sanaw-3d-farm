@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { world } from "./config";
+import { expansion, grazing, sheepField } from "../animal/layout";
 import { heightAt } from "./terrain";
 import { fieldMaps, nearRect, STEP } from "./fieldMap";
 import { tex } from "./textures";
@@ -250,6 +251,17 @@ function groundMaterial() {
           else col = mix(soilC, vec3(0.62, 0.55, 0.45), 0.3) * 0.82; // rut
         }
         ${REAL ? realGroundGLSL : ""}
+        ${expansion ? `// Natural meadow grass in both grazing fields, worn along the fences.
+        vec2 pastureMin = vec2(${sheepField.x0.toFixed(1)}, ${grazing.z0.toFixed(1)});
+        vec2 pastureMax = vec2(${grazing.x1.toFixed(1)}, ${grazing.z1.toFixed(1)});
+        vec2 edge = min(wxz - pastureMin, pastureMax - wxz);
+        if (type < 0.5 && min(edge.x, edge.y) >= 0.0) {
+          float divider = wxz.x - ${grazing.x0.toFixed(1)};
+          float fenceDist = min(min(edge.x, edge.y), abs(divider));
+          float wear = 1.0 - smoothstep(0.15, 2.1 + farP.y, fenceDist);
+          col *= vec3(0.9, 1.04, 1.0);
+          col = mix(col, DTEX(uStraw, 0.7).rgb * vec3(0.96, 0.81, 0.62), 0.65 * wear);
+        }` : ""}
         ${farMarksGLSL}
         col *= (type > 0.5 && type < 6.5) ? lightVar : 1.0;
         diffuseColor.rgb *= col;`,
