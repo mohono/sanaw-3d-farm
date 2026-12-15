@@ -1,14 +1,15 @@
+import { expansion, dairy, passage } from "../animal/layout";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { Pt } from "./layout";
 import { pasture } from "./world";
-import { heightAt } from "./terrain";
+import { groundAt, heightAt } from "./terrain";
 import { tex } from "./textures";
 import { rng } from "./Wheat";
 import { wireMaterial, wireObject } from "../kit/wires";
 
 // Post-and-wire farm fences: weathered wooden posts every few metres with three sagging wire
-// strands. Only the neighbours use them now: round the cattle pasture in front of the estate.
+// strands around the grazing area.
 
 const POST_EVERY = 3.6;
 const POST_H = 1.35;
@@ -20,13 +21,13 @@ function ring(pts: Pt[], out = 2): Pt[] {
   return [...pts, pts[0]].map(([x, z]) => [x + Math.sign(x - cx) * out, z + Math.sign(z - cz) * out]);
 }
 
-/** The pasture's gateway, onto the regional road's verge. */
-const pastureGate: Pt = [-120, 472];
+/** The pasture's gateway, onto the dairy passage or the original southern verge. */
+const pastureGate: Pt = expansion ? [passage, dairy.z0] : [-120, 472];
 
 /** The fence runs, each a polyline; `gaps` cut gateways out of it. (The estate's own fences are in src/estate.) */
 function runs(): { pts: Pt[]; gaps: { at: Pt; w: number }[] }[] {
-  // the neighbour's cattle pasture in front of the estate
-  return [{ pts: ring(pasture), gaps: [{ at: pastureGate, w: 5 }] }];
+  const gaps = [{ at: pastureGate, w: expansion ? 8 : 5 }];
+  return [{ pts: ring(pasture), gaps }];
 }
 
 function postsAndWires() {
@@ -58,7 +59,7 @@ function postsAndWires() {
           flush();
           continue;
         }
-        const y = heightAt(x, z);
+        const y = expansion ? groundAt(x, z) : heightAt(x, z);
         stretch.push({ x, z, y });
         const lean = new THREE.Euler((r() - 0.5) * 0.08, r() * Math.PI, (r() - 0.5) * 0.08);
         posts.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y + POST_H / 2 - 0.05, z), new THREE.Quaternion().setFromEuler(lean), new THREE.Vector3(1, 0.92 + r() * 0.16, 1)));
@@ -117,7 +118,7 @@ export function Fences() {
         <cylinderGeometry args={[0.065, 0.08, POST_H, 7]} />
       </instancedMesh>
       <primitive object={wires} />
-      <Gate at={[pastureGate[0] + 2.5, pastureGate[1]]} heading={Math.PI} open={0.3} />
+      {!expansion && <Gate at={[pastureGate[0] + 2.5, pastureGate[1]]} heading={Math.PI} open={0.3} />}
     </group>
   );
 }

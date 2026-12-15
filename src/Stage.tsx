@@ -26,6 +26,9 @@ import { Birds } from "./land/Birds";
 import { Water } from "./land/Water";
 import { Railway } from "./land/Railway";
 import { Cows } from "./land/Cows";
+import { Apiary } from "./animal/Apiary";
+import { Poultry } from "./animal/Poultry";
+import { Dairy } from "./animal/Dairy";
 import { road2 } from "./land/world";
 import { DetailPatches } from "./land/DetailPatch";
 import { Farm } from "./farm/Farm";
@@ -206,7 +209,9 @@ export function Stage() {
         <Part name="traffic2"><Traffic line={road2} /></Part>
         <Part name="water"><Water /></Part>
         <Part name="railway"><Railway /></Part>
-        <Part name="cows"><Cows /></Part>
+        {TOUR ? <Part name="cows"><Cows /></Part> : <Part name="livestock"><Dairy tier={tier} /></Part>}
+        {!TOUR && <Part name="beekeeping"><Apiary tier={tier} /></Part>}
+        {!TOUR && <Part name="poultry"><Poultry tier={tier} /></Part>}
         <Part name="turbines"><WindTurbines /></Part>
         <Part name="settlements"><Settlements /></Part>
         <Part name="birds"><Birds /></Part>

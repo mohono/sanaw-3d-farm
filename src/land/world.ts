@@ -1,14 +1,15 @@
 // The wider world, so every direction from the farm has its own character (no two views alike):
-//   centre  the estate, its four zones in one fenced block (see src/estate/layout.ts)
+//   centre  the estate, its production areas in one fenced block (see src/estate/layout.ts)
 //   north   the country road, pylons, wind farm, farmstead and village
 //   east    a river in a shallow valley, lined with poplars, bridged by both roads
-//   south   new fields and a cattle pasture behind the camera, then the regional road
+//   south   neighbouring fields behind the camera, then the regional road
 //   south-east  a lake among trees
 //   south-west  a woodland of pine and broadleaf
 //   west    a railway with a grain elevator on its siding, and a freight train now and then
 // Hedgerows and lone field trees break up the patchwork in every direction (see Trees.tsx).
 
 import type { Pt } from "./layout";
+import { expansion, grazing } from "../animal/layout";
 
 /** The river's centre line, north to south. */
 export const river = {
@@ -91,8 +92,11 @@ export const woodland: Pt[] = [
   [-395, 1000],
 ];
 
-/** The neighbour's cattle pasture behind the camera, in front of the estate (fenced). */
-export const pasture: Pt[] = [
+/** Fence posts sit two metres outside the grazing line. */
+export const pasture: Pt[] = expansion ? [
+  [grazing.x0 + 2,grazing.z0 + 2], [grazing.x1 - 2,grazing.z0 + 2],
+  [grazing.x1 - 2,grazing.z1 - 2], [grazing.x0 + 2,grazing.z1 - 2],
+] : [
   [-235, 342],
   [-12, 342],
   [-12, 470],

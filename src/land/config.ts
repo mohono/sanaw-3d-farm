@@ -1,3 +1,5 @@
+import { expansion, apiary, poultry, grazing, dairy, sheepField } from "../animal/layout";
+import { estate } from "../estate/layout";
 // Everything about the land in one place. Units are metres; +x right, +z toward the viewer, y up.
 
 import { fieldB, pivot, pondCentre } from "../farm/layout";
@@ -90,7 +92,64 @@ const focus = typeof location !== "undefined" ? new URLSearchParams(location.sea
 const focusLot = focus === "greenhouse" ? greenhouseLot : focus === "garden" ? orchardLot : null;
 const focusX = focusLot ? (focusLot.x0 + focusLot.x1) / 2 : 0;
 const fieldX = (fieldB.x0 + fieldB.x1) / 2;
-export const camera = focus === "aquaculture" ? {
+function view(position: [number, number, number], target: [number, number, number], fov = 52) {
+  return { ...defaultCamera, position, target, fov };
+}
+const midX = (estate.x0 + estate.x1) / 2;
+export const apiaryFocus = expansion && focus === "beekeeping";
+// Looking along the long axis in portrait keeps the farm out of the distant haze.
+// Frame the two closest fence corners with room for the idle camera drift.
+export function overview(aspect: number) {
+  const midZ = (estate.z0 + estate.z1) / 2;
+  const portrait = aspect < 1;
+  const fov = portrait ? 65 : 49;
+  const pitch = (portrait ? 67 : 54) * Math.PI / 180;
+  const x = midX + (portrait ? 65 : 0), z = midZ + (portrait ? 0 : 49);
+  const width = portrait ? estate.z1 - estate.z0 : estate.x1 - estate.x0;
+  const near = (portrait ? estate.x1 - x : estate.z1 - z) * Math.cos(pitch);
+  const fit = near + width * 0.54 / (aspect * Math.tan(fov * Math.PI / 360));
+  const distance = Math.max(portrait ? 790 : 730, fit);
+  const back = distance * Math.cos(pitch);
+  return view([x + (portrait ? back : 0), distance * Math.sin(pitch), z + (portrait ? 0 : back)], [x, 0, z], fov);
+}
+
+export function expandedView(aspect: number) {
+  if (!expansion) return;
+  if (!focus || focus === "overview") return overview(aspect);
+  switch (focus) {
+    case "beekeeping": {
+      const x = (apiary.x0 + apiary.x1) / 2, z = (apiary.z0 + apiary.z1) / 2, y = 4;
+      // Look down the rows on phones so all three banks stay in frame.
+      if (aspect < 1) {
+        const d = Math.max(58, 12 + 30 / aspect);
+        return view([x + 6 + d * 0.45, y + d * 0.89, z], [x + 6, y, z], 60);
+      }
+      const scale = Math.max(1, 1.5 / aspect);
+      return view([x + 17 * scale, y + 31 * scale, z + 3 + 43 * scale], [x, y, z + 3], 51);
+    }
+    case "poultry": {
+      // Keep all three open bays in the middle of narrow screens.
+      const offset = Math.max(0, Math.min(1, (aspect - 1) * 3));
+      const x = (poultry.x0 + poultry.x1) / 2;
+      return view([x + 28 * offset, 116 - 11 * offset, 14 + 31 * offset], [x, 5, -71 + 5 * offset], 49);
+    }
+    case "sheep": {
+      const x = (sheepField.x0 + sheepField.x1) / 2;
+      const d = aspect < 1 ? Math.max(97, 17 + 50 / aspect) : 88;
+      return view([x + (aspect < 1 ? 0 : 11), d * 0.74, 163 + d * 0.67], [x, 0, 163], 54);
+    }
+    case "cattle": return view([475, 76, 254], [468, 0, 155], 55);
+    case "livestock": {
+      const x = (sheepField.x0 + dairy.x1) / 2, z = (grazing.z0 + dairy.z1) / 2;
+      if (aspect < 1) {
+        const d = Math.max(205, 45 + 141 / aspect);
+        return view([x, d * 0.9, z + 18 + d * 0.435], [x, 0, z + 18], 62);
+      }
+      return view([dairy.x1 + 12, 151, 357], [x, 0, z + 24], 51);
+    }
+  }
+}
+export const camera = expandedView(16 / 9) ?? (focus === "aquaculture" ? {
   ...defaultCamera,
   position: [pondCentre.x - 54, 138, pondCentre.z + 141] as [number, number, number],
   target: [pondCentre.x - 10, 0, pondCentre.z] as [number, number, number],
@@ -105,7 +164,7 @@ export const camera = focus === "aquaculture" ? {
   position: [focusX + (focus === "garden" ? -154 : 154), 208, 211] as [number, number, number],
   target: [focusX, 0, 9] as [number, number, number],
   fov: 49,
-} : defaultCamera;
+} : defaultCamera);
 
 export const light = {
   sunColor: REAL ? "#ffe4c2" : "#ffdcae",

@@ -1,10 +1,11 @@
+import { expansion, pads as animalPads } from "../animal/layout";
 import { world } from "./config";
 import { distToLine } from "./layout";
 import { lake, lakeDist, river, riverFloor, riverWater } from "./world";
 import { pads as farmPads } from "../farm/layout";
 import { estatePads } from "../estate/layout";
 
-const pads = [...farmPads, ...estatePads];
+const pads = [...farmPads, ...estatePads, ...(expansion ? animalPads : [])];
 
 /** Smooth 2D value noise in [0, 1]. */
 function hash(x: number, y: number) {

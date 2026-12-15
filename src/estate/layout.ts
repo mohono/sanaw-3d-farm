@@ -1,4 +1,6 @@
-// The estate: the one property the four zones belong to. Its outline, its roads and its gates.
+import { TOUR } from "../tour/flag";
+
+// The estate. Its outline, its roads and its gates.
 // Metres; +x right, +z toward the hero camera.
 //
 //   west side  the orchard and the greenhouse complex, and in front of
@@ -10,15 +12,18 @@
 // One main road at x = 95 runs from the gate on the front edge to the back of the estate; a cross
 // road joins the west side to it, and a ring road runs round the inside of the fence.
 //
-// Kept free of other imports: the layout, the terrain and the field map all read it.
+// The guided route keeps its recorded footprint. In free exploration the old
+// eastern lane stays in place as the service road between wheat and livestock.
+export const expansion = !TOUR;
+export const farmRoadX = 340;
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
 
 /** The boundary fence (the hedge stands just inside it). */
-export const estate: Rect = { x0: -279, x1: 349, z0: -215, z1: 319 };
+export const estate: Rect = { x0: -279, x1: expansion ? 559 : 349, z0: -215, z1: 319 };
 
-/** The ring road's centre line, inside the fence. Its east side is the farm road. */
-export const ring: Rect = { x0: -270, x1: 340, z0: -206, z1: 310 };
+/** The ring road's centre line, nine metres inside the perimeter. */
+export const ring: Rect = { x0: -270, x1: estate.x1 - 9, z0: -206, z1: 310 };
 
 /** The main road's centre line (x), from the regional road through the main gate to the back of the estate. */
 export const mainRoadX = 95;
@@ -29,7 +34,7 @@ export const orchardFront = orchardRoadZ - 8;
 
 /** The way in: the main gate on the front edge, and the lorry gate on the farm road at the back (kept shut). */
 export const mainGate = { x: mainRoadX, z: estate.z1, w: 10 };
-export const lorryGate = { x: ring.x1, z: estate.z0, w: 8 };
+export const lorryGate = { x: farmRoadX, z: estate.z0, w: 8 };
 
 /** Is (x, z) inside the estate's fence, give or take `margin` metres? */
 export const inEstate = (x: number, z: number, margin = 0) =>

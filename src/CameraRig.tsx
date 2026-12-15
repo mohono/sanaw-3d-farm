@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { MapControls } from "@react-three/drei";
 import type { MapControls as MapControlsImpl } from "three-stdlib";
 import * as THREE from "three";
-import { camera as cam } from "./land/config";
+import { apiaryFocus, camera as cam, expandedView } from "./land/config";
 import { heightAt } from "./land/terrain";
 import { REAL } from "./real/flag";
 
@@ -23,6 +23,20 @@ export function CameraRig() {
   const scene = useThree((s) => s.scene);
   const base = useMemo(() => new THREE.Vector3(...cam.target), []);
   const touched = useRef(false);
+  const aspect = useThree((s) => s.size.width / s.size.height);
+
+  // Reframe on resize until the visitor starts exploring.
+  useEffect(() => {
+    if (touched.current || !aspect) return;
+    const pose = expandedView(aspect);
+    if (!pose) return;
+    base.set(...pose.target);
+    camera.position.set(...pose.position);
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+    controls.current?.target.copy(base);
+    controls.current?.update();
+  }, [aspect, base, camera]);
 
   useEffect(() => {
     const c = controls.current;
@@ -45,7 +59,7 @@ export function CameraRig() {
     if (!c) return;
     // idle hover drift, only until the visitor takes over (scaled up: the opening view is far off)
     if (!touched.current) {
-      const t = s.clock.elapsedTime, k = REAL ? 0.7 : 2.5;
+      const t = s.clock.elapsedTime, k = REAL || apiaryFocus ? 0.7 : 2.5;
       c.target.set(base.x + (Math.sin(t * 0.21) * 0.9 + Math.sin(t * 0.53) * 0.25) * k, base.y + Math.sin(t * 0.17 + 1) * 0.45 * k, base.z + Math.sin(t * 0.13) * 0.6 * k);
     }
     // keep the view centre on the land and on the ground

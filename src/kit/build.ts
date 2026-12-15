@@ -97,8 +97,8 @@ export function latticeTower(p: SP, x: number, z: number, y0: number, y1: number
  * A pitched-roof building on the rectangle x0–x1 × z0–z1 (ridge along x): clad walls to the
  * eave, gable ends, a ribbed roof with a small overhang. `open` leaves the z1 (front) wall out.
  */
-export function building(p: SP, x0: number, x1: number, z0: number, z1: number, y: number, eave: number, rise: number, open = false) {
-  const t = 0.12, zm = (z0 + z1) / 2, o = 0.4;
+export function building(p: SP, x0: number, x1: number, z0: number, z1: number, y: number, eave: number, rise: number, open = false, cut?: { x0: number; x1: number }) {
+  const t = 0.12, zm = (z0 + z1) / 2;
   p.add("clad", slabM(x0, x1, y, y + eave, z0, z0 + t));
   if (!open) p.add("clad", slabM(x0, x1, y, y + eave, z1 - t, z1));
   for (const x of [x0, x1 - t]) {
@@ -106,16 +106,25 @@ export function building(p: SP, x0: number, x1: number, z0: number, z1: number, 
     const g = new THREE.Shape([new THREE.Vector2(z0, 0), new THREE.Vector2(z1, 0), new THREE.Vector2(zm, rise)]);
     p.add("clad", uvMeters(new THREE.ExtrudeGeometry(g, { depth: t, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(x + t, y + eave, 0)));
   }
+  pitchedRoof(p, x0, x1, z0, z1, y + eave, rise, cut);
+}
+
+/** Optional cut opens the front slope over a viewing bay. */
+export function pitchedRoof(p: SP, x0: number, x1: number, z0: number, z1: number, top: number, rise: number, cut?: { x0: number; x1: number }) {
+  const o = 0.4, zm = (z0 + z1) / 2;
   // the two roof planes
   const slope = Math.hypot(zm - z0 + o, rise + o * (rise / (zm - z0)));
   for (const s of [-1, 1]) {
-    const plane = new THREE.BoxGeometry(x1 - x0 + o * 2, 0.06, slope);
-    plane.rotateX(s * Math.atan2(rise, zm - z0));
-    plane.translate((x0 + x1) / 2, y + eave + rise / 2 - 0.02, zm + (s * (zm - z0 + o)) / 2);
-    p.add("roof", uvMeters(plane));
+    const spans = cut && s === 1 ? [[x0 - o, cut.x0], [cut.x1, x1 + o]] : [[x0 - o, x1 + o]];
+    for (const [left, right] of spans) {
+      const plane = new THREE.BoxGeometry(right - left, 0.06, slope);
+      plane.rotateX(s * Math.atan2(rise, zm - z0));
+      plane.translate((left + right) / 2, top + rise / 2 - 0.02, zm + (s * (zm - z0 + o)) / 2);
+      p.add("roof", uvMeters(plane));
+    }
   }
-  p.add("galvDark", tube(V(x0 - o, y + eave + rise + 0.02, zm), V(x1 + o, y + eave + rise + 0.02, zm), 0.08, 6)); // ridge cap
-  for (const z of [z0 - o, z1 + o]) p.add("galvDark", tube(V(x0 - o, y + eave - o * (rise / (zm - z0)), z), V(x1 + o, y + eave - o * (rise / (zm - z0)), z), 0.07, 8)); // gutters
+  p.add("galvDark", tube(V(x0 - o, top + rise + 0.02, zm), V(x1 + o, top + rise + 0.02, zm), 0.08, 6)); // ridge cap
+  for (const z of [z0 - o, z1 + o]) p.add("galvDark", tube(V(x0 - o, top - o * (rise / (zm - z0)), z), V(x1 + o, top - o * (rise / (zm - z0)), z), 0.07, 8)); // gutters
 }
 
 // ── fences: mesh panels, posts, strainer assemblies, tube gates ─────────────────────────

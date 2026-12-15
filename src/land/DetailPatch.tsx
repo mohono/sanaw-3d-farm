@@ -1,3 +1,4 @@
+import { apiary, expansion, sheepField } from "../animal/layout";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -169,6 +170,8 @@ function Patch({ kind }: { kind: Kind }) {
           float height = ${kind === "wheat" ? `(0.9 + hash(cell + 5.0) * 0.25) * ${CARD_TALL.toFixed(2)}` : kind === "maize" ? "2.1 + hash(cell + 5.0) * 0.45" : realGrass ? "mix(0.5 + hash(cell + 5.0) * 0.3, 0.27 + hash(cell + 5.0) * 0.05, stubble)" : "mix(0.28 + hash(cell + 5.0) * 0.4, 0.12 + hash(cell + 5.0) * 0.06, stubble)"};
           ${realGrass ? "vMapUv.x = (vMapUv.x + floor(hash(cell + 11.0) * 4.0) + 4.0 * step(0.5, stubble)) / 8.0;" : ""}
           ${kind === "grass" ? "height *= 1.0 - orchardRow * 0.55;" : ""}
+          ${expansion ? `if (wp.x > ${apiary.x0}.0 && wp.x < ${apiary.x1}.0 && wp.y > ${apiary.z0}.0 && wp.y < ${apiary.z1}.0) height *= 0.22;` : ""}
+          ${expansion ? `if (wp.x > ${sheepField.x0}.0 && wp.x < ${sheepField.x1}.0 && wp.y > ${sheepField.z0}.0 && wp.y < ${sheepField.z1}.0) height *= 0.32;` : ""}
           // the weather station's plot is kept mown short
           if (abs(wp.x - ${weatherPlot.x.toFixed(1)}) < ${(weatherPlot.size / 2 + 0.5).toFixed(1)} && abs(wp.y - ${weatherPlot.z.toFixed(1)}) < ${(weatherPlot.size / 2 + 0.5).toFixed(1)}) height *= 0.22;
           float wide = ${kind === "maize" ? "1.3" : kind === "wheat" ? CARD_WIDE.toFixed(2) : "1.0"};

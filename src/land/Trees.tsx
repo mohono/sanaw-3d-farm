@@ -1,3 +1,4 @@
+import { expansion, shadeTrees, apiaryRoadZ, poultryGate, dairyGate } from "../animal/layout";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -186,8 +187,9 @@ function worldPlantings(r: () => number, put: (x: number, z: number, h: number) 
       if (open(x, z)) put(x, z, 15 + r() * 7);
     }
   }
-  // shade trees in the neighbour's cattle pasture in front of the estate
-  for (const [x, z] of [[-196, 372], [-58, 448], [-150, 420]] as const) put(x, z, 13 + r() * 4);
+  if (!expansion) {
+    for (const [x, z] of [[-196, 372], [-58, 448], [-150, 420]] as const) put(x, z, 13 + r() * 4);
+  }
 }
 
 /** Where the trees stand: a dense shelter belt behind the zones, a copse on the right, hedgerow trees on the left. */
@@ -238,6 +240,15 @@ function plantings() {
   const G = hq.garden;
   for (const [x, z] of [[G.x0 + 6, G.z0 + 6], [G.x0 + 5, G.z0 + 30], [G.x1 - 7, G.z0 + 7], [G.x1 - 6, G.z0 + 32], [G.x1 - 18, G.z1 - 6], [G.x1 - 34, G.z1 - 7], [G.x0 + 30, G.z0 + 5]] as const)
     far[re() < 0.5 ? 2 : 3].push({ x, z, h: 6.5 + re() * 2.5, rot: re() * Math.PI * 2 });
+  if (expansion) {
+    for (const z of [-142, -114, -89, -59, -31, -14]) putIn(1, 389, z, 8 + re() * 2);
+    for (const [x, z] of shadeTrees) put(x, z, 13 + re() * 4);
+    // One avenue leads to the three entrances, with a break at each driveway.
+    for (let z = -180; z < 300; z += 24) {
+      if ([poultryGate, apiaryRoadZ, dairyGate].every(gate => Math.abs(z - gate) > 10)) putIn(1, 359, z, 9 + re() * 2);
+    }
+    for (const z of [215, 228, 266, 281]) putIn(1, 389, z, 8 + re() * 2);
+  }
   // shade trees around the greenhouse service house and behind the glass house (full detail)
   const near: TreeSpot[] = [
     { x: 79, z: 57, h: 12, rot: 0.4 },

@@ -1,3 +1,4 @@
+import { expansion, apiary, dairy, poultry, yards, beds, grazing, sheepField, sheepShelter } from "../animal/layout";
 import * as THREE from "three";
 import { ground, world } from "./config";
 import { elevator, lake, railway, river, road2, siding, woodland } from "./world";
@@ -203,6 +204,15 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
     for (const r of [yard, pumpPad, feedYard]) {
       poly(rect(r));
       g.fill();
+    }
+  }
+
+  if (expansion) {
+    for (const r of [grazing, sheepField, sheepShelter, apiary, poultry, dairy, ...yards, ...beds]) {
+      const surface = r === sheepShelter || yards.includes(r) ? ground.pad : ground.meadow;
+      const light = r === grazing ? 0.78 : r === sheepField ? 0.66 : 0.58;
+      g.fillStyle = rgb(surface, 0, light);
+      g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * sx, (r.z1 - r.z0) * sx);
     }
   }
 

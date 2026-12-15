@@ -1,9 +1,10 @@
+import { apiary, dairy, drives, expansion, names, poultry, grazing, sheepField } from "../animal/layout";
 import { FARM_NAME, faNum, paintedTexture, TEAL } from "../kit/signs";
 import { feedYard, fieldA, maizeRadius, pivot, pond, pumpPad, weatherPlot, yard } from "../farm/layout";
 import { fieldBOutline, tracks } from "../land/layout";
 import { greenhouseLot, shell } from "../greenhouse/layout";
 import { lot as orchardLot, yard as orchardYard } from "../orchard/layout";
-import { estate, hq, mainGate, mainRoadX, ring, solar } from "./layout";
+import { estate, farmRoadX, hq, mainGate, mainRoadX, ring, solar } from "./layout";
 
 // The farm map at the main gate, drawn from the estate's own layout so it is always true to it:
 // north up (as you stand at the gate, looking in), the four zones, the HQ corner, the roads, and
@@ -30,9 +31,9 @@ export function mapTexture() {
     g.fillText(`${FARM_NAME.en} · SITE MAP`, 34, 60);
 
     // the plan: metres to pixels, the estate fitted into the area under the band
-    const pad = 46, top = 92 + 30;
+    const pad = expansion ? 148 : 46, top = 92 + 30;
     const s = Math.min((Wc - pad * 2) / (estate.x1 - estate.x0), (Hc - top - 66) / (estate.z1 - estate.z0));
-    const ox = (Wc - (estate.x1 - estate.x0) * s) / 2, oy = top;
+    const ox = (Wc - (estate.x1 - estate.x0) * s) / 2, oy = expansion ? top + 32 : top;
     const X = (x: number) => ox + (x - estate.x0) * s, Y = (z: number) => oy + (z - estate.z0) * s;
     const rect = (r: { x0: number; x1: number; z0: number; z1: number }, fill: string, stroke?: string) => {
       g.fillStyle = fill;
@@ -77,6 +78,14 @@ export function mapTexture() {
     g.arc(X(weatherPlot.x), Y(weatherPlot.z), 6, 0, Math.PI * 2);
     g.fill();
 
+    if (expansion) {
+      rect(apiary, "#f5b52a", "#885d07");
+      rect(poultry, "#decbb8", "#946648");
+      rect(sheepField, "#d4d69f", "#657747");
+      rect(grazing, "#adbf8f", "#516638");
+      rect(dairy, "#ccc6b8", "#8f8b80");
+    }
+
     // the roads
     g.strokeStyle = "#a8865a";
     g.lineCap = "round";
@@ -86,7 +95,11 @@ export function mapTexture() {
     g.beginPath();
     g.moveTo(X(mainRoadX), Y(estate.z1));
     g.lineTo(X(mainRoadX), Y(ring.z0));
-    for (const [start, ...points] of [tracks.orchard, tracks.greenhouse, tracks.pivotRoad, tracks.west, tracks.hub, tracks.feed]) {
+    if (expansion) {
+      g.moveTo(X(farmRoadX), Y(estate.z0));
+      g.lineTo(X(farmRoadX), Y(ring.z1));
+    }
+    for (const [start, ...points] of [tracks.orchard, tracks.greenhouse, tracks.pivotRoad, tracks.west, tracks.hub, tracks.feed, ...(expansion ? drives : [])]) {
       g.moveTo(X(start[0]), Y(start[1]));
       for (const [x, z] of points) g.lineTo(X(x), Y(z));
     }
@@ -97,10 +110,10 @@ export function mapTexture() {
       g.textAlign = "center";
       g.fillStyle = light ? "#f2f1ec" : "#1f2b27";
       g.direction = "rtl";
-      g.font = "bold 27px Vazirmatn, Tahoma, sans-serif";
-      g.fillText(faNum(fa), X(x), Y(z));
+      g.font = expansion ? "bold 21px Vazirmatn, Tahoma, sans-serif" : "bold 27px Vazirmatn, Tahoma, sans-serif";
+      g.fillText(faNum(fa), X(x), Y(z), en === names.sheep.en ? 45 : Wc);
       g.direction = "ltr";
-      g.font = "600 17px Inter, sans-serif";
+      g.font = expansion ? "600 13px Inter, sans-serif" : "600 17px Inter, sans-serif";
       g.fillStyle = light ? "#e3e8e4" : "#47544f";
       g.fillText(en, X(x), Y(z) + 22);
     };
@@ -110,7 +123,7 @@ export function mapTexture() {
     label("انبار غله", "GRAIN YARD", ...mid(yard));
     label("مزرعه الف · گندم", "FIELD A · WHEAT", (fieldA.x0 + fieldA.x1) / 2, (fieldA.z0 + fieldA.z1) / 2);
     label("مزرعه ب · ذرت", "FIELD B · MAIZE", pivot.x, pivot.z, true);
-    // the small places of the HQ corner are named in the margin, each with a leader line back to it
+    // A leader links small sites to labels in the right margin.
     const margin = (fa: string, en: string, fromX: number, z: number) => {
       const y = Y(z), mx = X(estate.x1) + 22;
       g.strokeStyle = "#1f2b27";
@@ -134,8 +147,18 @@ export function mapTexture() {
       g.fillText(en, cx, y + 16);
     };
     label("پرورش ماهی", "AQUACULTURE", ...mid(pond), true);
-    margin("نیروگاه خورشیدی", "SOLAR PLANT", solar.x1 - 20, solar.z0 + 75);
-    margin("دفتر مرکزی", "HEADQUARTERS", hq.office.x1, (hq.office.z0 + hq.office.z1) / 2);
+    if (!expansion) {
+      margin("نیروگاه خورشیدی", "SOLAR PLANT", solar.x1 - 20, solar.z0 + 75);
+      margin("دفتر مرکزی", "HEADQUARTERS", hq.office.x1, (hq.office.z0 + hq.office.z1) / 2);
+    } else {
+      label("دفتر مرکزی", "HEADQUARTERS", 167, 193);
+      label("خورشیدی", "SOLAR", ...mid(solar), true);
+      label(names.cattle.fa,names.cattle.en, ...mid(grazing));
+      label(names.sheep.fa,names.sheep.en, ...mid(sheepField));
+      label(names.poultry.fa, names.poultry.en, ...mid(poultry));
+      label(names.livestock.fa, names.livestock.en, ...mid(dairy));
+      margin(names.beekeeping.fa, names.beekeeping.en, ...mid(apiary));
+    }
 
     // you are here
     const yx = X(mainGate.x), yy = Y(mainGate.z);
@@ -155,16 +178,17 @@ export function mapTexture() {
     g.textAlign = "right";
     g.font = "600 18px Inter, sans-serif";
     g.fillText("YOU ARE HERE", yx - 8, yy + 39);
-    // north
+    // Keep the north arrow opposite the apiary label.
+    const northX = expansion ? 40 : Wc - 40;
     g.fillStyle = "#1f2b27";
     g.beginPath();
-    g.moveTo(Wc - 40, top + 4);
-    g.lineTo(Wc - 52, top + 34);
-    g.lineTo(Wc - 28, top + 34);
+    g.moveTo(northX, top + 4);
+    g.lineTo(northX - 12, top + 34);
+    g.lineTo(northX + 12, top + 34);
     g.fill();
     g.textAlign = "center";
     g.font = "bold 18px Inter, sans-serif";
-    g.fillText("N", Wc - 40, top + 54);
+    g.fillText("N", northX, top + 54);
     g.strokeStyle = TEAL;
     g.lineWidth = 8;
     g.strokeRect(4, 4, Wc - 8, Hc - 8);

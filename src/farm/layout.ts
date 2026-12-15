@@ -7,7 +7,7 @@
 //
 // Imports only the (import-free) estate outline: the terrain, the field map and the shaders all read it.
 
-import { orchardRoadZ, pivotRoadZ, ring, waterPole } from "../estate/layout";
+import { farmRoadX, orchardRoadZ, pivotRoadZ, ring, waterPole } from "../estate/layout";
 
 export type Pt = [number, number];
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
@@ -61,11 +61,11 @@ export const ploughZ0 = ploughLand.z1 - ploughLand.passes * 2 * ploughStrip;
 /** The grain yard on the back edge of the wheat (graded flat). */
 export const yard: Rect = { x0: 104, z0: -198, x1: 330, z1: -142 };
 
-/** The farm road, the estate's east side: from the lorry gate on the country road down to the front of the estate. */
+/** The farm road beside the wheat: from the lorry gate on the country road down to the front of the estate. */
 export const farmRoad: Pt[] = [
-  [ring.x1, -249],
-  [ring.x1, -150],
-  [ring.x1, ring.z1],
+  [farmRoadX, -249],
+  [farmRoadX, -150],
+  [farmRoadX, ring.z1],
 ];
 
 /** Field B bounds. Only the west side extends north toward the orchard. */
