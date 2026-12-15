@@ -1,9 +1,10 @@
+import { relay } from "../tour/instruments";
 import { useMemo } from "react";
 import { mapTexture } from "../estate/mapBoard";
 import { Meter } from "../tour/Meter";
 import { amber, blue, Camera, ink, ivory, Motion, red, Rotor, Solid, Staff, Station, steel, teal } from "./model";
 
-const relay = (t:number) => t%8>=3;
+
 
 function Bench() {
   return <group position={[2,1.08,0]}>
@@ -38,10 +39,10 @@ function Bench() {
     <Motion run={(g,t)=>{g.visible=relay(t);}}>
       <Solid lit build={m=>{m.ball("#72ffc5",-.77,.465,.194,.027); m.box("#8beabb",.3,.28,.307,.33,.087,.01);}}/>
     </Motion>
-    <Meter position={[-.825,.93,0]} width={.81} title={["حسگر و رله","DHT22 · Relay"]} rows={t=>[relay(t)?"28.3 °C  58 %":"26.5 °C  59 %", relay(t)?"R1 → FAN  1":"R1 → FAN  0"]}/>
-    <Meter position={[0,.93,0]} width={.79} title={["پاور و باتری","Power · Battery"]} rows={["39 W  12.6 V","81 %"]}/>
-    <Meter position={[.825,.93,0]} width={.81} title={["ارتباط","Gateway · GSM"]} rows={t=>["LoRa → GW","SIM  "+Math.floor(t%99)+" TX"]}/>
-    <Meter position={[.445,.114,.34]} width={.8} title={["دوقلوی دیجیتال","Digital twin"]} rows={t=>["DHT22 → R1  "+Number(relay(t)),"OTA  "+Math.min(100,Math.floor(t%9*13))+" %"]}/>
+    <Meter position={[-.825,.93,0]} width={.81} station="relay" />
+    <Meter position={[0,.93,0]} width={.79} station="power" />
+    <Meter position={[.825,.93,0]} width={.81} station="gateway" />
+    <Meter position={[.445,.114,.34]} width={.8} station="twin" />
   </group>;
 }
 
@@ -78,10 +79,10 @@ export function Office() {
     <Camera at={[-3.72,2.9,2.56]} yaw={-.55}/>
     <Staff at={[-3.38,.17,.96]} role="manager" yaw={1.04}/>
     <mesh position={[-2.73,2,.002]}><planeGeometry args={[1.18,.754]}/><meshBasicMaterial map={map} toneMapped={false}/></mesh>
-    <Meter position={[-2.73,1.36,-.012]} width={.71} title={["امنیت","Security"]} rows={["CAM 01 · 02","ACL  ✓"]}/>
-    <Meter position={[-1.47,2,.002]} width={1.18} title={["قاعدهٔ تهویه","Ventilation rule"]} rows={t=>[relay(t)?"28.3 °C > 28":"26.5 °C < 28",relay(t)?"FAN 1 → SMS":"FAN 0","RH  58 %"]}/>
-    <Meter position={[-.21,2,.002]} width={1.18} title={["مدل دستگاه","Device model"]} rows={["DHT22 · T  °C","RH  %  → R1","SET  0 / 1"]}/>
-    <Meter position={[-.92,1.375,.03]} width={.79} title={["گزارش شیفت","Shift log"]} rows={t=>["R1  "+Math.floor(t/8)+" ×",relay(t)?"SMS  ✓":"R1  0"]}/>
+    <Meter position={[-2.73,1.36,-.012]} width={.71} station="security" />
+    <Meter position={[-1.47,2,.002]} width={1.18} station="ventilation" />
+    <Meter position={[-.21,2,.002]} width={1.18} station="model" />
+    <Meter position={[-.92,1.375,.03]} width={.79} station="shift" />
     <Bench/>
   </Station>;
 }

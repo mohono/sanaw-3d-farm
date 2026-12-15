@@ -23,7 +23,32 @@ try {
   const screenshot = async id => {
     if (process.env.TOUR_SHOTS) await page.screenshot({path: process.env.TOUR_SHOTS + "/" + id + ".jpg", quality:85});
   };
-  if (process.argv.includes("--pause")) {
+  if (process.argv.includes("--equipment")) {
+    // Works on a production build too. Check the actual Persian presenter view.
+    await page.setViewport({width:1366,height:768});
+    await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
+    await open("tour=1&at=poultry-climate&tier=low");
+    const visit = async (id, subject, channel) => {
+      if (subject) await page.select(".subjects select",String(subject));
+      await page.waitForSelector(`[data-step="${id}"][data-subject="${subject}"][data-moving=false]`);
+      await page.waitForFunction(channel=>{
+        const video=document.querySelector(".demo video");
+        return video?.src.endsWith("/widgets/fa/"+channel+".mp4") && video.currentTime>0;
+      },{},channel);
+      assert.equal(await page.$(".tour-still"),null,"Expected the 3D presentation");
+      await screenshot("equipment-"+channel);
+      console.log(id,subject,channel);
+    };
+    await visit("poultry-climate",0,"brooder");
+    await visit("poultry-climate",3,"incubator");
+    await page.click(".guide-tools button");
+    await page.click(".contents section:nth-of-type(9) button");
+    await visit("hive",0,"hive");
+    await visit("hive",2,"heater");
+    await page.click(".directions button:last-child");
+    await visit("bees",0,"sound");
+    await visit("bees",1,"entries");
+  } else if (process.argv.includes("--pause")) {
     await page.setViewport({width:1024,height:700});
     await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
     await open("tour=1&at=machinery&tier=low&lang=en");
@@ -38,7 +63,7 @@ try {
     await page.waitForFunction(t=>window.__vf_farm.t>t+.1,{},paused[0]);
     await page.evaluate(()=>window.__tour.go("storage"));
     await page.waitForSelector('[data-step="storage"][data-moving=false]');
-    await page.select(".demo select","1");
+    await page.select(".subjects select","2");
     await page.waitForSelector('[data-subject="2"][data-moving=false]');
     await page.waitForFunction(()=>document.querySelector("video")?.currentTime>.25);
     await page.$eval("video",v=>v.pause());
@@ -46,6 +71,26 @@ try {
     await page.$eval("video",v=>v.play());
     await page.waitForSelector('.subjects [aria-label="Pause"]');
     console.log("Machine, camera and video pause/resume passed");
+    await page.evaluate(()=>{
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      window.pondLines = {};
+      CanvasRenderingContext2D.prototype.fillText = function(text,x,y,...rest){
+        if(this.canvas.width===768 && this.canvas.height===512 && x===724) window.pondLines[y]=text;
+        draw.call(this,text,x,y,...rest);
+      };
+      window.__tour.go("pond");
+    });
+    await page.waitForSelector('[data-step="pond"][data-moving=false]');
+    const samples = JSON.parse(readFileSync("src/tour/widget-samples.json")).pond.frames;
+    await page.waitForFunction(samples=>{
+      const time = document.querySelector("video")?.currentTime;
+      const frame = samples[Math.floor(time)];
+      return time>1 && frame?.every((line,i)=>line===window.pondLines[124+i*58]);
+    }, {timeout:14000}, samples);
+    await screenshot("widgets-pond-3d");
+    await page.waitForSelector('[data-channel="inlet"]');
+    assert.equal(await page.$eval(".vista",el=>el.dataset.subject),"0");
+    console.log("Recorded pond readings and automatic equipment playlist passed");
   } else if (process.argv.includes("--3d")) {
     await page.setViewport({width:1180,height:720});
     const arrive = id => page.waitForSelector('[data-step="' + id + '"][data-moving=false]');
@@ -101,9 +146,9 @@ try {
           assert(y<2 && !(await page.$eval(".annotation",el=>el.hidden)));
         } else {
           assert(y>4.7 && y<5.4);
-          await page.click("article:nth-of-type(2) .topic-link");
+          await page.click('article[data-topic="1"] .topic-link');
           await page.waitForSelector('[data-subject="2"][data-moving=false]');
-          assert.equal(await page.$$eval("article",a=>a.findIndex(el=>el.classList.contains("speaking"))),1);
+          assert.equal(await page.$eval("article.speaking",el=>Number(el.dataset.topic)),1);
         }
       }
     }
@@ -127,15 +172,15 @@ try {
     await page.click(".directions button:last-child");
     await arrive("greenhouse-irrigation");
     await page.select(".demo select","1");
-    await page.waitForSelector('[data-moving=true]');
-    await page.waitForFunction(()=>document.querySelector("video")?.src.includes("ghRefill"));
-    assert((await frame())[2]>85);
+    await page.waitForFunction(()=>document.querySelector("video")?.src.includes("motor") && document.querySelector("video").currentTime>0);
+    assert((await frame())[2]<65,"Widget choice keeps the camera on its subject");
     console.log("Continuous camera, reversal, zoom and live start passed");
   } else {
     for(const [lang,width,height] of [["fa",1366,768],["en",390,844],["fa",360,640],["en",1280,720]]) {
       await page.setViewport({width,height});
       await open("tour=1&lite=1&lang="+lang+"&at=unknown");
       await step("overview");
+      await page.addStyleTag({content:".tour-still,.speaking{animation-duration:30ms!important}"});
       const total = await page.evaluate(()=>document.querySelectorAll("canvas").length);
       assert.equal(total,0);
       assert.equal(await page.evaluate(()=>document.documentElement.lang),lang);
@@ -145,16 +190,18 @@ try {
         await page.waitForFunction(()=>document.querySelector(".tour-still")?.naturalWidth>0 && !document.querySelector(".still-base"));
         const info=await page.evaluate(()=>({
           count:document.querySelectorAll("article").length,
-          overflow:[...document.querySelectorAll(".guide,.guide-body,.guide-tools,footer,.vista")].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.className),
+          overflow:[...document.querySelectorAll(".guide,.guide-body,.guide-tools,footer,.vista,.demo-title,.explanation,.speaking,.topic-stack")].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.className),
+          explanationFirst:document.querySelector(".speaking p").getBoundingClientRect().bottom < document.querySelector(".demo").getBoundingClientRect().top,
           language:document.querySelector("video")?.src,
           fallback:document.querySelector(".demo-title")?.innerText.includes("(Persian)"),
           still:document.querySelector(".tour-still").src,
         }));
         assert.deepEqual(info.overflow,[],id+" "+width+" "+info.overflow);
+        assert(info.explanationFirst,id);
         count+=info.count;
         assert(info.still.endsWith("/tour/"+(lang==="en"?"en/":"")+id+".webp"));
         if(info.language) assert(info.language.includes("/"+lang+"/") || (lang==="en" && info.fallback),id);
-        if([0,2,3,17,28].includes(n)) await screenshot(lang+width+"-"+id);
+        if([0,2,3,17,21,28].includes(n)) await screenshot(lang+width+"-"+id);
         if(n===2) await page.click(".routes button:last-child");
         if(n===3){
           await page.click(".technical summary");
@@ -163,6 +210,9 @@ try {
         if(n<29) await page.click(".directions button:last-child");
       }
       assert.equal(count,72);
+      await page.click('.topic-stack .topic-link');
+      await page.waitForSelector('.speaking[data-topic="1"]');
+      assert.equal(await page.$eval(".guide-body",el=>el.scrollTop),0);
       await page.click(".guide-tools button");
       await page.click(".contents section:nth-of-type(4) button");
       await step("greenhouse-irrigation");
@@ -173,7 +223,7 @@ try {
     await open("tour=1&lite=1&at=greenhouse-irrigation");
     await page.waitForFunction(()=>document.querySelector("video")?.currentTime>0);
     await page.select(".demo select","1");
-    await page.waitForFunction(()=>document.querySelector("video")?.src.includes("ghRefill") && document.querySelector("video").currentTime>0);
+    await page.waitForFunction(()=>document.querySelector("video")?.src.includes("motor") && document.querySelector("video").currentTime>0);
     await page.click(".playback button");
     await page.click(".technical summary");
     await page.waitForSelector('.playback [aria-pressed=false]');

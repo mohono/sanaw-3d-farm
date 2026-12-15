@@ -10,26 +10,14 @@ import { RTL, local } from "../story/lang";
 import { deviceAnchors } from "../smart/Network";
 import { annotate } from "./annotations";
 
-const clipViews: Record<string, number[]> = {
-  ghRefill: [56.6,6.6,87.6,46,1.6,78,50], hubBooster: [-52.6,2.8,206.8,-56.6,1.8,212,51],
-
-  ghCo2: [73.8,3.2,120.4,78.6,1.8,113.4,52], ghHeat: [59.6,2.35,113.4,59.3,1.75,110,49],
-  orFrost: [-176,3.4,-101.6,-181,3.8,-107.6,53],
-  pivotSoil: [-135,80,287,-175,1,224,53], pivot: [-135,80,287,-175,1,224,53],
-};
-
-// Each label follows a physical controller or probe in the model.
-const pins: Record<string, [string, string, string]> = {
-  ghFilter: ["ghA.filterDp", "اختلاف فشار", "Pressure drop"],
-  ghFert: ["ghA.dosing", "تزریق کود", "Dosing"],
-  ghRefill: ["ghA.wellPump", "پمپ چاه", "Well pump"],
-  hubBooster: ["water.booster", "بوستر پمپ", "Booster"],
-  ghCool: ["ghA.fan1", "تهویه", "Ventilation"],
-  orEt: ["orchard.pump", "پمپ آبیاری", "Irrigation pump"],
-  orCold: ["orchard.coldComp", "کمپرسور", "Compressor"],
-  pivotSoil: ["maize.pivot", "پیوت", "Pivot"],
-  wxMonitor: ["weather.wind", "بادسنج", "Anemometer"],
-  grainAir: ["grain.fan", "فن سیلو", "Silo fan"],
+// Labels follow the sensor currently shown in the device recording.
+const pins: Record<string, [string,string,string]> = {
+  filter: ["ghA.filterDp", "اختلاف فشار", "Pressure drop"],
+  well: ["ghA.wellPump", "پمپ چاه", "Well pump"],
+  irrigation: ["orchard.pump", "پمپ باغ", "Orchard pump"],
+  cold: ["orchard.coldComp", "کمپرسور", "Compressor"],
+  weather: ["weather.wind", "بادسنج", "Anemometer"],
+  grain: ["grain.fan", "فن سیلو", "Silo fan"],
 };
 
 export function TourRig({ ready }: { ready: boolean }) {
@@ -56,12 +44,12 @@ export function TourRig({ ready }: { ready: boolean }) {
     if (!step) return;
     const shot = demonstration.shot;
     if (!shot) return;
-    const pose = clipViews[clip] ?? shot.pose;
+    const pose = shot.pose;
     const combine = shot.track === "combine" && farm.combine;
     const dx = combine ? combine.x - 123 : 0, dz = combine ? combine.z - 38 : 0;
     if (rig.pose !== pose) {
       if (step === "aeration" && shot.topic === 5) cueFeeder();
-      flight.flyTo(camera, pose, dx, dz, pose === shot.pose ? shot.via : undefined);
+      flight.flyTo(camera, pose, dx, dz, shot.via);
       rig.clearance = Math.min(shot.minHeight ?? 1.5, camera.position.y - heightAt(camera.position.x,camera.position.z));
       rig.pose = pose;
       dt = 0;
@@ -88,7 +76,7 @@ export function TourRig({ ready }: { ready: boolean }) {
     const tag = rig.pin;
     if (!tag) return;
     const focus = pins[clip];
-    const at = focus && anchors.get(clip === "ghCool" ? "ghA.f13" : focus[0]);
+    const at = focus && anchors.get(focus[0]);
     if (!at || !arrived) { tag.hidden = true; return; }
     const p = rig.point.copy(at).project(camera);
     tag.hidden = Math.abs(p.x) > .67 || Math.abs(p.y) > .68 || Math.abs(p.z) > 1;
@@ -99,7 +87,7 @@ export function TourRig({ ready }: { ready: boolean }) {
     let status = "";
     if (on !== undefined) status = RTL ? (on ? "روشن" : "خاموش") : (on ? "On" : "Off");
     if (level !== undefined) status = local(Math.round(level * 100) + "%");
-    if (clip === "ghFilter" && demonstration.state?.reading) status = local(demonstration.state.reading.split(" · ").at(-1)!);
+    if (clip === "filter") status = local("0.62 bar");
     const text = focus[RTL ? 1 : 2] + (status ? " · " + status : "");
     if (tag.textContent !== text) tag.textContent = text;
   }, -2);

@@ -1,54 +1,51 @@
+import { angle } from "../tour/instruments";
 import { useMemo } from "react";
 import * as THREE from "three";
-import { beamGeometry, beamMaterial, lightPool, shadowPatch, softDisc } from "../kit/glow";
+import { lightPool, shadowPatch, softDisc } from "../kit/glow";
 import { hash2 } from "../kit/scene";
-import { Meter } from "../tour/Meter";
-import { amber, blue, cycle, dark, Fan, fanCase, Fixed, Model, Moving, ramp, red, sides, steel, teal, white } from "./Workshop";
+import { cycle, Fan, fanCase, Fixed, Model, Moving, ramp, sides, white } from "./Workshop";
 import { oval } from "./Site";
+import { Equipment, graphite, inox, Plate, porcelain, rubber, Timber } from "./Equipment";
 
-const down = "#ffcf32",
-  butter = "#ffeb7d",
-  foot = "#ea8120";
+const ivory = "#ebe0b9",
+  buff = "#cbb78b",
+  shank = "#a07c4a";
 function body() {
   const m = new Model();
-  m.ball(down, 0, 0.066, 0, 0.074, 0.058, 0.051, 14);
-  m.ball(butter, 0.024, 0.059, 0, 0.05, 0.044, 0.048);
-  for (const side of sides) {
+  m.add(buff, oval(0, 0, 0, 0.068, 0.052, 0.044, 16).rotateZ(0.22).translate(0, 0.084, 0));
+  m.ball(ivory, 0.027, 0.093, 0, 0.043, 0.053, 0.041);
+  m.pipe(ivory, [0.026, 0.108, 0], [0.052, 0.137, 0], 0.035, 0.029);
+  for (const s of sides) {
     m.add(
-      "#f7b12b",
-      oval(-0.008, 0, side * 0.042, 0.049, 0.029, 0.015)
-        .rotateZ(-0.25)
-        .translate(0, 0.067, 0),
+      "#d9c79e",
+      oval(0, 0, 0, 0.052, 0.026, 0.014)
+        .rotateZ(-0.13)
+        .translate(-0.012, 0.094, 0.035 * s),
     );
-    for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 5; i++)
       m.add(
-        butter,
-        oval(-0.026, j * 0.009, side * 0.053, 0.026, 0.008, 0.006, 7)
-          .rotateZ(-0.28)
-          .translate(0, 0.052, 0),
+        i % 2 ? buff : ivory,
+        oval(0, 0, 0, 0.03, 0.006, 0.003, 6)
+          .rotateZ(i * 0.09 - 0.2)
+          .translate(-0.039, 0.084 + 0.006 * i, s * 0.043),
       );
+    m.ball(buff, 0, 0.056, s * 0.019, 0.022, 0.03, 0.017);
   }
-  m.pipe(butter, [-0.05, 0.076, 0], [-0.086, 0.11, 0], 0.021, 0.003);
   return m;
 }
 function head() {
   const m = new Model();
-  m.ball(down, 0, 0, 0, 0.051, 0.049, 0.047, 16);
-  m.ball(butter, 0.012, -0.018, 0, 0.044, 0.033, 0.046);
-  m.pipe(foot, [0.043, -0.008, 0], [0.078, -0.01, 0], 0.016, 0.002, 5);
-  m.pipe("#bb5122", [0.045, -0.016, 0], [0.071, -0.014, 0], 0.011, 0.001, 5);
-  for (const s of sides) {
-    m.ball("#2d170e", 0.028, 0.006, s * 0.038, 0.0095, 0.011, 0.0075);
-    m.ball(white, 0.031, 0.011, s * 0.044, 0.003, 0.003, 0.002, 6);
-    m.pipe(butter, [0.006, 0.042, s * 0.008], [-0.012, 0.061, s * 0.009], 0.009, 0.0005);
-  }
+  m.ball(ivory, 0, 0, 0, 0.035, 0.034, 0.032, 16);
+  m.ball("#ddca9b", 0.009, -0.007, 0, 0.029, 0.022, 0.029);
+  m.pipe(shank, [0.029, -0.006, 0], [0.055, -0.013, 0], 0.009, 0.0018, 9);
+  for (const s of sides) m.ball("#25201c", 0.017, 0.003, s * 0.027, 0.0047, 0.0049, 0.0038);
   return m;
 }
 function leg() {
   const m = new Model();
-  m.pipe(foot, [0, 0.057, 0], [-0.008, 0.022, 0], 0.006, 0.004);
-  m.pipe(foot, [-0.008, 0.022, 0], [0, 0.004, 0], 0.004);
-  for (const s of [-1, 0, 1]) m.pipe(foot, [0, 0.004, 0], [0.021, 0.003, 0.011 * s], 0.003, 0.0015, 5);
+  m.pipe(shank, [0, 0.047, 0], [-0.008, 0.027, 0], 0.004, 0.003);
+  m.pipe(shank, [-0.008, 0.027, 0], [0, 0.004, 0], 0.003);
+  for (const s of [-1, 0, 1]) m.pipe(shank, [0, 0.004, 0], [0.023, 0.002, 0.013 * s], 0.002, 0.0008, 5);
   return m;
 }
 const disc = () => softDisc();
@@ -74,8 +71,8 @@ function Chicks({ n, at }: { n: number; at: (i: number, t: number) => Chick }) {
       } else {
         o.position.y += s * (0.007 * Math.abs(step) - 0.009 * peck);
         if (part === "head") {
-          o.translateX(s * (0.055 + 0.039 * peck));
-          o.position.y += s * (0.128 - 0.059 * peck + 0.004 * step);
+          o.translateX(s * (0.053 + 0.044 * peck));
+          o.position.y += s * (0.147 - 0.097 * peck + 0.004 * step);
           o.rotation.z = 0.07 * Math.sin(t * 5 + i) - 0.93 * peck;
           o.rotation.y += 0.22 * Math.sin(t * 3 + i) * (1 - peck);
         } else {
@@ -95,66 +92,120 @@ function Chicks({ n, at }: { n: number; at: (i: number, t: number) => Chick }) {
   );
 }
 function brood(i: number, t: number): Chick {
-  const row = i >> 3,
-    j = i % 8;
-  const a = i * 2.4 + t * (0.8 + 0.28 * hash2(i, 7));
-  const u = a + 0.59 * Math.sin(a),
-    speed = 0.64 + 0.36 * Math.cos(a);
-  const yaw = Math.atan2(-0.094 * Math.cos(u), -0.134 * Math.sin(u));
+  const side = i % 2 ? 1 : -1;
+  // Interleave two clusters. Each bird has a small clear area around its resting point.
+  const radius = 0.83 * Math.sqrt((Math.floor(i / 2) + 0.5) / 38),
+    theta = Math.floor(i / 2) * 2.39996 + side;
+  const a = i * 2.21 + t * (0.4 + 0.68 * hash2(i, 3));
+  const u = a + 0.91 * Math.sin(a),
+    speed = 0.5 + 0.5 * Math.cos(a);
   return {
-    x: (j - 3.5) * 0.37 + 0.134 * Math.cos(u),
-    y: 0,
-    z: (row - 3.5) * 0.28 + 0.094 * Math.sin(u),
-    yaw,
+    x: 0.81 * side + radius * Math.cos(theta) + 0.045 * Math.cos(u),
+    z: radius * Math.sin(theta) + 0.056 * Math.sin(u),
+    y: 0.004,
+    yaw: Math.atan2(-0.056 * Math.cos(u), -0.045 * Math.sin(u)),
     walk: speed,
-    peck: (1 - ramp((speed - 0.31) * 3)) * (0.5 + 0.5 * Math.cos(t * 9 + i)),
-    s: 0.82 + 0.2 * hash2(i, 9),
+    peck: (1 - ramp(speed * 4)) * (0.5 + 0.5 * Math.cos(t * 7 + i)),
+    s: 0.535 + 0.091 * hash2(i, 9),
   };
 }
-function broodPen() {
-  const m = new Model();
-  m.box("#ceab6d", 0, -0.01, 0, 3.55, 0.02, 2.52);
+function pen() {
+  const m = new Equipment();
+  m.box("#c6ae86", 0, -0.015, 0, 3.8, 0.03, 2.52);
   for (const s of sides) {
-    m.box("#935c38", 1.77 * s, 0.13, 0, 0.05, 0.28, 2.56);
-    m.box("#a26839", 0, s < 0 ? 0.14 : 0.03, s * 1.26, 3.56, s < 0 ? 0.28 : 0.06, 0.04);
+    m.case("#a4845f", 1.866 * s, 0.135, 0, 0.048, 0.29, 2.56);
+    m.case("#aa8862", 0, s < 0 ? 0.135 : 0.026, s * 1.26, 3.77, s < 0 ? 0.29 : 0.063, 0.038);
+  }
+  return m;
+}
+function canopy() {
+  const m = new Equipment();
+  for (const s of sides) {
     const x = 0.81 * s;
-    m.pipe(steel, [x, 0, -1.23], [x, 1.56, -1.23], 0.024);
-    m.pipe(steel, [x, 1.55, -1.23], [x, 1.55, 0], 0.024);
-    m.pipe(dark, [x, 1.55, 0], [x, 0.83, 0], 0.009);
-    m.pipe(red, [x, 0.66, 0], [x, 0.88, 0], 0.385, 0.072, 32);
-    m.pipe(amber, [x, 0.645, 0], [x, 0.661, 0], 0.38, 0.38, 32);
-    m.ball("#fff6a1", x, 0.645, 0, 0.103, 0.069, 0.103);
+    m.pipe(inox, [x, 0, -1.225], [x, 1.87, -1.225], 0.019);
+    m.pipe(inox, [x, 1.86, -1.24], [x, 1.86, 0.11], 0.02);
+    m.pipe(inox, [x, 1.43, -1.225], [x, 1.85, -0.75], 0.012);
+    m.lead(
+      [
+        [x, 1.86, -1.2],
+        [x, 1.88, 0.04],
+        [x + 0.065, 1.63, 0.163],
+        [x + 0.072, 1.143, 0.132],
+        [x, 1.016, 0],
+      ],
+      0.006,
+    );
+    for (let i = 0; i < 38; i++)
+      m.add(
+        graphite,
+        new THREE.TorusGeometry(0.009, 0.0018, 4, 10)
+          .scale(1, 1.45, 1)
+          .rotateY(((i % 2) * Math.PI) / 2)
+          .translate(x, 1.85 - i * 0.022, 0),
+      );
+    // Spun reflector with rolled edges, hanging chain and wire burn guard.
+    m.pipe(graphite, [x, 0.865, 0], [x, 1.048, 0], 0.065, 0.047, 28);
+    for (let k = 0; k < 6; k++) m.pipe(inox, [x, 0.912 + k * 0.016, 0], [x, 0.919 + k * 0.016, 0], 0.066, 0.066, 28);
+    m.pipe("#8a8b86", [x, 0.711, 0], [x, 0.911, 0], 0.361, 0.087, 48);
+    m.pipe(inox, [x, 0.689, 0], [x, 0.719, 0], 0.368, 0.359, 48);
+    m.pipe("#715136", [x, 0.687, 0], [x, 0.689, 0], 0.35, 0.35, 48);
+    m.pipe("#ce9360", [x, 0.652, 0], [x, 0.688, 0], 0.168, 0.168, 36);
+    for (let k = 1; k <= 8; k++)
+      m.add(
+        graphite,
+        new THREE.TorusGeometry(k * 0.041, 0.0026, 5, 48).rotateX(Math.PI / 2).translate(x, 0.608 + 0.001 * k * k, 0),
+      );
+    for (let j = 0; j < 12; j++) {
+      const a = (j * Math.PI) / 6;
+      m.pipe(graphite, [x, 0.602, 0], [x + 0.361 * Math.cos(a), 0.689, 0.361 * Math.sin(a)], 0.0024);
+    }
   }
-  for (let i = 0; i < 510; i++) {
-    const x = hash2(i, 2) * 3.42 - 1.71,
-      z = hash2(i, 3) * 2.42 - 1.21;
-    m.add(i % 4 ? "#ecd391" : "#a1713c", new THREE.BoxGeometry(0.033, 0.003, 0.006).rotateY(i * 5).translate(x, 0.002, z));
-    if (i % 3 === 0) m.ball("#ed982b", x, 0.004, z, 0.008, 0.006, 0.007, 5);
-  }
-  m.mount(0, 0.85, -1.16, 0.83);
+  m.pipe(inox, [0, 0, -0.61], [0, 0.68, -0.61], 0.011);
+  m.pipe(inox, [0, 0.5, -0.61], [0, 0.5, -0.395], 0.008);
+  m.lead([
+    [0, 0.498, -0.395],
+    [0.01, 0.385, -0.395],
+    [0, 0.233, -0.395],
+  ]);
+  for (let i = 0; i < 7; i++) m.pipe(porcelain, [0, 0.149 + i * 0.011, -0.395], [0, 0.157 + i * 0.011, -0.395], 0.043, 0.036, 24);
+  m.pipe(graphite, [0, 0.134, -0.395], [0, 0.24, -0.395], 0.016);
+  return m;
+}
+function litter() {
+  const m = new Model();
+  for (let i = 0; i < 12; i++)
+    m.add(
+      ["#b29669", "#e5cd99", "#a68252", "#cdb582"][i % 4],
+      new THREE.BoxGeometry(0.012 + 0.026 * hash2(i, 3), 0.002, 0.005)
+        .rotateY(i * 5)
+        .translate(0.084 * hash2(i, 1), 0.002, 0.08 * hash2(i, 2)),
+    );
   return m;
 }
 export function Brooder() {
-  const pool = useMemo(() => lightPool("#ff981a", 0.64), []);
-  const beam = useMemo(() => beamMaterial("#fe9421", 0.18), []);
-  const cone = useMemo(() => beamGeometry(0.64, 0.16, 0.78).rotateZ(-Math.PI / 2), []);
+  const pool = useMemo(() => lightPool("#e2a35e", 0.44), []);
   return (
     <>
-      <Fixed make={broodPen} />
-      <Chicks n={64} at={brood} />
+      <Timber make={pen} />
+      <Fixed make={canopy} />
       <Moving
-        make={disc}
-        material={pool}
-        count={2}
-        pose={(o, i, t) => {
-          o.position.set(sides[i] * 0.81, 0.004, 0);
-          o.scale.setScalar(1.82 + 0.08 * Math.sin(t * 2));
+        make={litter}
+        count={740}
+        pose={(o, i) => {
+          o.position.set(hash2(i, 3) * 3.56 - 1.83, 0, hash2(i, 1) * 2.34 - 1.22);
+          o.rotation.y = i * 4;
         }}
       />
-      {sides.map((side) => (
-        <mesh key={side} geometry={cone} material={beam} position={[0.81 * side, 0.64, 0]} />
-      ))}
-      <Meter position={[0, 0.85, -1.16]} width={0.83} title={["مادر مصنوعی", "Brooder · D 03"]} rows={["32 °C    RH 58%", "20 lx   18 h"]} />
+      <Chicks n={76} at={brood} />
+      <Moving
+        make={disc}
+        count={2}
+        material={pool}
+        pose={(o, i) => {
+          o.position.set(sides[i] * 0.81, 0.004, 0);
+          o.scale.setScalar(1.81);
+        }}
+      />
     </>
   );
 }
@@ -173,159 +224,173 @@ export function egg(x = 0, y = 0, z = 0, c = white) {
   return m;
 }
 function tray() {
-  const m = new Model();
-  m.box(teal, 0, -0.025, 0, 1.06, 0.044, 0.396);
-  for (let i = -4; i <= 4; i++)
-    for (let j = -1; j <= 1; j++) {
-      const x = i * 0.115,
-        z = j * 0.12;
-      m.pipe("#a0b7bc", [x, -0.01, z], [x, 0.032, z], 0.05, 0.046);
-      m.parts.push(...egg(x, 0.062, z, (i + j) % 3 ? white : "#e7b582").parts);
+  const m = new Equipment();
+  m.case("#686c67", 0, -0.013, 0, 1.02, 0.024, 0.314);
+  for (const s of sides) {
+    m.box(inox, 0, 0.002, 0.156 * s, 1.04, 0.034, 0.008);
+    m.box(inox, 0.514 * s, 0.003, 0, 0.008, 0.035, 0.317);
+  }
+  for (let i = -7; i <= 7; i++)
+    for (let j = -2; j <= 2; j++) {
+      const x = i * 0.067,
+        z = j * 0.059;
+      m.pipe("#979689", [x, -0.002, z], [x, 0.015, z], 0.021, 0.025);
+      m.add(["#d5bb94", "#e8d2b1", "#cca581", "#e9dcc6"][Math.floor(hash2(i, j) * 4)], oval(x, 0.034, z, 0.022, 0.03, 0.022, 10));
     }
   return m;
 }
 function cabinet() {
-  const m = new Model();
-  m.box(steel, 0, 0.36, 0, 2.61, 0.72, 0.74);
-  m.box(dark, 0, 1.33, -0.342, 2.64, 1.3, 0.07);
-  m.box(white, 0, 1.98, 0, 2.68, 0.083, 0.792);
-  m.box(teal, 0, 0.729, 0, 2.68, 0.08, 0.792);
-  for (const x of [-1.29, -0.1, 1.29]) m.box(white, x, 1.34, 0, 0.057, 1.21, 0.74);
-  for (const y of [1.01, 1.37, 1.73]) {
-    m.pipe(steel, [-1.3, y, 0], [-0.06, y, 0], 0.021);
-    m.disc(amber, -0.1, y, 0.383, 0.044, 0.034);
+  const m = new Equipment();
+  m.case("#848780", 0, 1.07, -0.383, 2.4, 2.04, 0.085);
+  m.case("#c9ccc5", 0, 0.357, 0, 2.42, 0.552, 0.816);
+  m.case(porcelain, 0, 2.065, 0, 2.44, 0.113, 0.84);
+  for (const s of sides) {
+    m.case(porcelain, 1.16 * s, 1.313, 0, 0.096, 1.434, 0.812);
+    m.case(graphite, 0.96 * s, 0.05, 0, 0.129, 0.1, 0.568);
+    m.panel(0.595 * s, 0.359, 0.433, 1.16, 0.504, 0.06);
+    for (let i = 0; i < 9; i++) {
+      m.box("#454846", 0.592 * s, 0.222 + i * 0.033, 0.435, 0.79, 0.014, 0.003);
+      m.box(inox, 0.592 * s, 0.229 + i * 0.033, 0.439, 0.797, 0.009, 0.012);
+    }
   }
-  for (const x of [-0.7, 0.7]) {
-    m.box(white, x, 0.36, 0.38, 1.18, 0.61, 0.039);
-    for (let i = 0; i < 6; i++) m.box(steel, x, 0.184 + 0.064 * i, 0.405, 0.85, 0.025, 0.02);
+  m.case("#afb2ab", 0, 1.325, 0, 0.126, 1.4, 0.797);
+  for (const x of [-0.582, 0.582]) {
+    // Sealed inspection windows, compression latches and hinges.
+    for (const s of sides) {
+      m.box(rubber, x + 0.482 * s, 1.32, 0.401, 0.037, 1.38, 0.028);
+      m.case(porcelain, x + s * 0.525, 1.323, 0.417, 0.086, 1.397, 0.062);
+      m.case(porcelain, x, 1.32 + s * 0.661, 0.42, 1.048, 0.084, 0.065);
+      m.box(rubber, x, 1.32 + s * 0.612, 0.406, 0.936, 0.022, 0.028);
+      const hx = x + Math.sign(x) * 0.549;
+      m.case(inox, hx, 1.32 + s * 0.482, 0.46, 0.086, 0.102, 0.016);
+      m.pipe("#656661", [hx, 1.258 + s * 0.482, 0.477], [hx, 1.38 + s * 0.482, 0.477], 0.012);
+      const handle = x - Math.sign(x) * 0.522;
+      m.box(graphite, handle, 1.312 + s * 0.123, 0.48, 0.033, 0.031, 0.087);
+    }
+    const handle = x - Math.sign(x) * 0.522;
+    m.case(rubber, handle, 1.312, 0.514, 0.031, 0.286, 0.031, 0.008);
   }
-  m.box("#e6bc76", 0.58, 0.79, 0, 1.29, 0.047, 0.69);
-  m.probe(0.04, 1.43, -0.23, 0.139);
-  m.pipe(amber, [0.04, 1.31, -0.23], [0.04, 0.82, -0.23], 0.009);
-  fanCase(m, 0.32, 1.5, -0.206, 0.16);
-  m.mount(0.916, 1.51, -0.14, 0.593);
-  for (const x of [0.08, 0.32, 0.56, 0.8, 1.04]) {
-    for (const z of [-0.19, -0.05]) m.parts.push(...egg(x, 0.867, z).parts);
+  for (const x of [-1.108, -0.052]) m.box(inox, x, 1.33, 0, 0.03, 1.36, 0.079);
+  for (let i = 0; i < 5; i++) {
+    const y = 0.832 + i * 0.244;
+    m.pipe(graphite, [-1.115, y, 0], [-0.045, y, 0], 0.014);
+    m.bolt(-0.043, y, 0.39, 0.01);
   }
+  fanCase(m, 0.572, 1.615, -0.328, 0.285);
+  m.guard(0.572, 1.615, -0.199, 0.285);
+  m.panel(0.605, 1.021, -0.245, 0.758, 0.356, 0.106);
+  for (let j = 0; j < 7; j++) {
+    m.box(graphite, 0.605, 0.912 + 0.033 * j, -0.241, 0.619, 0.017, 0.007);
+    m.box(inox, 0.605, 0.92 + 0.033 * j, -0.235, 0.62, 0.01, 0.015);
+  }
+  m.lead([
+    [0.224, 2.022, 0.181],
+    [0.2, 1.94, 0.154],
+    [0.178, 1.77, 0.16],
+  ]);
+  m.pipe(graphite, [0.178, 1.69, 0.16], [0.178, 1.777, 0.16], 0.018);
+  m.pipe(inox, [0.178, 1.57, 0.16], [0.178, 1.706, 0.16], 0.011);
   return m;
 }
-const hatch = (i: number, t: number) => cycle(t / 7 + i * 0.417);
-const rise = (u: number) => ramp((u - 0.17) * 3);
-const size = (u: number) => ramp((u - 0.24) * 3.8) * ramp((1 - u) * 7);
-function shell(top: boolean) {
-  const m = new Model();
-  const geo = new THREE.SphereGeometry(1, 24, 8, 0, Math.PI * 2, top ? 0 : Math.PI * 0.5, Math.PI * 0.5);
-  const pos = geo.getAttribute("position");
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    const factor = 0.048 - 0.008 * y;
-    pos.setXYZ(i, pos.getX(i) * factor, 0.063 * y + (Math.abs(y) < 0.01 ? ((i % 25) % 2 ? 0.008 : -0.008) : 0), pos.getZ(i) * factor);
-  }
-  geo.computeVertexNormals();
-  m.add("#fff3cc", geo);
-  const inner = geo.clone().scale(0.93, 0.93, 0.93);
-  const idx = inner.index!;
-  for (let i = 0; i < idx.count; i += 3) {
-    const a = idx.getX(i);
-    idx.setX(i, idx.getX(i + 1));
-    idx.setX(i + 1, a);
-  }
-  inner.computeVertexNormals();
-  m.add("#bf9979", inner);
-  return m;
-}
-const angle = (t: number) => (Math.PI / 4) * Math.sin(t * 1.23);
 export function Incubator() {
   return (
     <>
       <Fixed make={cabinet} />
       <Moving
         make={tray}
-        count={3}
+        count={5}
         pose={(o, i, t) => {
-          o.position.set(-0.7, 1.01 + 0.36 * i, 0);
+          o.position.set(-0.58, 0.832 + i * 0.244, 0);
           o.rotation.x = angle(t);
         }}
       />
-      <Fan r={0.16} at={[0.32, 1.5, -0.206]} angle={(t) => t * 8} />
-      <Meter
-        position={[0.916, 1.51, -0.14]}
-        width={0.593}
-        title={["چرخش تخم", "Incubator"]}
-        rows={(t) => ["37.5 °C  RH 55%", Math.round((angle(t) * 180) / Math.PI) + "°   FAN  ON"]}
-      />
-      {[false, true].map((top) => (
-        <Moving
-          key={String(top)}
-          count={4}
-          make={() => shell(top)}
-          pose={(o, i, t) => {
-            const u = hatch(i, t),
-              p = rise(u) * (1 - ramp((u - 0.9) * 10));
-            o.position.set(0.13 + i * 0.31 + (top ? -0.085 * p : 0), 0.876 + (top ? 0.09 * Math.sin(p * 3.14) - 0.019 * p : 0), 0.165);
-            o.rotation.z = (top ? p * 2.77 : 0) + 0.16 * Math.sin(u * 60) * (1 - p);
-          }}
-        />
+      <Fan r={0.285} at={[0.572, 1.615, -0.328]} angle={(t) => t * 8} />
+      {sides.map((s) => (
+        <mesh key={s} position={[s * 0.582, 1.32, 0.409]}>
+          <planeGeometry args={[0.935, 1.227]} />
+          <meshStandardMaterial transparent opacity={0.085} color="#b4d7da" roughness={0.15} depthWrite={false} />
+        </mesh>
       ))}
-      <Chicks
-        n={4}
-        at={(i, t) => {
-          const u = hatch(i, t),
-            step = ramp((u - 0.45) * 2.4);
-          return {
-            x: 0.13 + i * 0.31 + 0.067 * step,
-            y: 0.857 + 0.042 * Math.sin(Math.PI * step) - 0.043 * step,
-            z: 0.165 + 0.114 * step,
-            yaw: -0.75,
-            s: size(u) * 0.7,
-            walk: step,
-            peck: 0.15 * Math.sin(7 * t + i),
-          };
-        }}
-      />
+      <Plate at={[0.605, 2.064, 0.422]} width={0.246} text="INC 01" />
     </>
   );
 }
+
+function control() {
+  const m = new Equipment();
+  m.case("#9c9e97", -0.572, 0.86, 0, 1.29, 1.721, 0.283);
+  fanCase(m, -0.572, 0.965, 0.151, 0.527);
+  m.guard(-0.572, 0.965, 0.374, 0.548);
+  for (const s of sides) {
+    const x = -0.572 + s * 0.519;
+    m.pipe(inox, [x, 0.445, 0.151], [x, 0.445, 0.382], 0.012);
+    m.pipe(inox, [x, 1.484, 0.151], [x, 1.484, 0.382], 0.012);
+    for (const y of [0.445, 1.484]) m.bolt(x, y, 0.385, 0.011);
+    m.pipe(graphite, [x, 0.445, 0.38], [x, 1.484, 0.38], 0.01);
+    m.pipe(graphite, [-1.091, 0.965 + s * 0.519, 0.38], [-0.053, 0.965 + s * 0.519, 0.38], 0.01);
+    for (let j = 0; j < 4; j++) m.box(graphite, -0.572, 0.094 + j * 0.046, 0.144, 0.984, 0.019, 0.009);
+  }
+  for (const x of [0.235, 0.835]) m.case("#848781", x, 0.898, -0.077, 0.058, 1.796, 0.06);
+  m.panel(0.54, 1.273, 0.213, 0.789, 0.961, 0.294);
+  for (const y of [1.01, 1.56]) {
+    m.case(inox, 0.155, y, 0.227, 0.028, 0.101, 0.027);
+    m.bolt(0.158, y, 0.244, 0.006);
+  }
+  for (const x of [0.625, 0.695, 0.765]) {
+    m.disc(graphite, x, 1.575, 0.221, 0.024, 0.022);
+    m.disc(x === 0.625 ? "#486b4f" : x === 0.695 ? "#8e6834" : "#8c3831", x, 1.575, 0.237, 0.018, 0.014);
+  }
+  for (let i = 0; i < 8; i++) {
+    m.box("#454947", 0.427, 1.008 + 0.024 * i, 0.216, 0.306, 0.01, 0.004);
+    m.box("#aaaea8", 0.427, 1.014 + 0.024 * i, 0.221, 0.316, 0.008, 0.012);
+  }
+  m.disc(rubber, 0.781, 1.16, 0.22, 0.059, 0.026);
+  m.case("#4c4e49", 0.781, 1.16, 0.25, 0.024, 0.094, 0.035);
+  m.panel(0.54, 0.476, 0.136, 0.711, 0.157, 0.18);
+  for (const x of [0.279, 0.49, 0.695]) {
+    m.gland(x, 0.794, 0.112);
+    m.lead(
+      [
+        [x, 0.771, 0.112],
+        [x - 0.03, 0.679, 0.094],
+        [x, 0.554, 0.078],
+      ],
+      0.007,
+    );
+    m.gland(x, 0.397, 0.077);
+    m.pipe(inox, [x, 0.224, 0.077], [x, 0.375, 0.077], 0.022, 0.016, 24);
+    for (let j = 0; j < 8; j++) m.pipe(graphite, [x, 0.238 + j * 0.012, 0.077], [x, 0.242 + j * 0.012, 0.077], 0.022);
+  }
+  m.lead(
+    [
+      [0.81, 0.414, 0.079],
+      [0.889, 0.174, 0.26],
+      [0.691, 0.021, 0.363],
+      [0.377, 0.003, 0.411],
+    ],
+    0.006,
+  );
+  m.pipe(inox, [0.37, 0.012, 0.411], [0.145, 0.012, 0.411], 0.01);
+  return m;
+}
 export function Ventilation() {
-  const angleAt = (t: number) => Math.floor(t / 10) * 56 + Math.min(7, cycle(t / 10) * 10) * 8;
   return (
     <>
       <Fixed make={control} />
-      <Fan r={0.505} at={[-0.6, 1.16, 0.126]} angle={angleAt} />
-      <Meter
-        position={[0.6, 1.47, 0.22]}
-        width={0.922}
-        title={["هشدار فن", "Fan feedback"]}
-        rows={(t) => ["FAN 1   CMD ON", cycle(t / 10) < 0.7 ? "RUN    760 rpm" : "ALARM    0 rpm"]}
-      />
-      <Meter position={[0.6, 0.79, 0.22]} width={0.922} title={["کیفیت هوا", "Air & litter"]} rows={["CO₂   436 ppm", "NH₃     8 ppm"]} />
+      <Plate at={[0.405, 1.546, 0.216]} width={0.243} text="EXF 01" />
+      <Plate at={[0.527, 0.48, 0.139]} width={0.213} text="CO2 / NH3" />
+      <Fan r={0.527} at={[-0.572, 0.965, 0.151]} angle={(t) => Math.floor(t / 10) * 56 + Math.min(7, t % 10) * 8} />
       <Moving
-        make={() => new THREE.CylinderGeometry(0.075, 0.078, 0.152, 16)}
-        material={useMemo(() => new THREE.MeshBasicMaterial({ color: "#ff2412", toneMapped: false }), [])}
+        make={() => {
+          const m = new Model();
+          m.disc("#e75e3b", 0, 0, 0, 0.016, 0.004);
+          return m;
+        }}
         pose={(o, _, t) => {
-          o.position.set(0.88, 2.098, 0);
-          o.scale.setScalar(cycle(t / 10) > 0.7 && cycle(t * 3) < 0.5 ? 1 : 0);
+          o.position.set(0.765, 1.575, 0.246);
+          o.scale.setScalar(t % 10 >= 7 && cycle(t * 2) < 0.5 ? 1 : 0);
         }}
       />
     </>
   );
-}
-function control() {
-  const m = new Model();
-  m.box(steel, 0, 1, 0, 2.48, 2, 0.27);
-  fanCase(m, -0.6, 1.16, 0.126, 0.505);
-  m.box(teal, 0.6, 1, 0.157, 1.17, 1.94, 0.08);
-  m.pipe(dark, [0.88, 1.99, 0], [0.88, 2.15, 0], 0.065);
-  for (let i = 0; i < 3; i++) {
-    const x = 0.29 + i * 0.32;
-    m.disc(dark, x, 0.262, 0.198, 0.087, 0.045);
-    m.disc([red, blue, amber][i], x, 0.262, 0.236, 0.065, 0.043);
-  }
-  for (const s of sides) {
-    const x = -0.6 + s * 0.263;
-    m.probe(x, 0.299, 0.25, 0.188, s < 0 ? teal : amber);
-    m.pipe(dark, [x, 0.135, 0.25], [x, 0.018, 0.448], 0.011);
-    m.pipe(steel, [x, 0.018, 0.448], [x, 0.018, 0.728], 0.019);
-  }
-  return m;
 }

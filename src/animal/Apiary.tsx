@@ -3,19 +3,21 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { building, vcyl } from "../kit/build";
 import { box3, tint, tube, V } from "../kit/geo";
-import { Near } from "../kit/scene";
+import { Far, Near } from "../kit/scene";
 import { peopleMaterial } from "../kit/people";
 import { signBoard } from "../kit/signs";
 import { groundAt } from "../land/terrain";
 import { rng } from "../land/Wheat";
 import { apiary, apiaryGate, hiveBanks, hiveRows, hives, names } from "./layout";
 import { beeAt } from "./motion";
-import { Instances, oval, Site, Structure, Worker } from "./Site";
+import { Instances, oval, Site, Structure } from "./Site";
 import { HiveStations } from "./HiveStations";
 import type { Tier } from "../perf";
 
-const palette = ["#edad32", "#72bfc2", "#e9dfbc", "#cf6343", "#6c9aba", "#8cbb68"];
+const palette = ["#bc9760", "#879f9b", "#d4c8ad", "#ab765b", "#798c96", "#909577"];
 const openHive = hives[hives.length - 16];
+const monitoredHive = hives[hives.length - 15];
+const detailRange = 47;
 const [hx, hz] = openHive,
   base = groundAt(hx, hz);
 function build() {
@@ -44,7 +46,8 @@ function build() {
   for (let i = 0; i < 8; i++) {
     const x = storeX - 3 + i * 0.86;
     if (i < 4) {
-      for (let k = 0; k <= i; k++) p.add("wood", box3(x - 0.3, x + 0.3, base + 0.28 * k, base + 0.28 * k + 0.26, storeZ - 0.3, storeZ + 0.3));
+      for (let k = 0; k <= i; k++)
+        p.add("wood", box3(x - 0.3, x + 0.3, base + 0.28 * k, base + 0.28 * k + 0.26, storeZ - 0.3, storeZ + 0.3));
     } else p.add("galv", vcyl(x, storeZ, base, base + 0.88, 0.31), vcyl(x, storeZ, base + 0.88, base + 0.94, 0.33));
   }
   for (const x of hiveBanks) {
@@ -54,25 +57,30 @@ function build() {
   hives.forEach((hive, i) => {
     const [x, z] = hive,
       y = base;
-    if (i !== hives.length - 15)
-      for (const s of [-1, 1]) p.add("wood", box3(x + s * 0.2 - 0.05, x + s * 0.2 + 0.05, y - 0.04, y + 0.26, z - 0.27, z + 0.26));
+    if (hive === openHive || hive === monitoredHive) return;
+    for (const s of [-1, 1]) p.add("wood", box3(x + s * 0.2 - 0.05, x + s * 0.2 + 0.05, y - 0.04, y + 0.26, z - 0.27, z + 0.26));
     p.add("wood", box3(x - 0.33, x + 0.33, y + 0.26, y + 0.31, z - 0.35, z + 0.49));
     p.add("dark", box3(x - 0.28, x + 0.28, y + 0.31, y + 0.36, z - 0.3, z + 0.32));
     const color = palette[(i * 5 + Math.floor(i / 10) * 3) % palette.length];
     for (let k = 0; k < 3; k++) {
       const h = y + 0.35 + k * 0.236;
-      site.paint(k === 1 ? "#ffedc8" : color, box3(x - 0.29, x + 0.29, h, h + 0.228, z - 0.33, z + 0.33));
+      site.paint(k === 1 ? "#d5c6ab" : color, box3(x - 0.29, x + 0.29, h, h + 0.228, z - 0.33, z + 0.33));
       p.add("wood", box3(x - 0.28, x + 0.28, h + 0.228, h + 0.236, z - 0.32, z + 0.32));
       p.add("galvDark", box3(x - 0.075, x + 0.075, h + 0.12, h + 0.155, z + 0.33, z + 0.345));
     }
-    if (hive === openHive) {
-      for (let f = -4; f <= 4; f++) p.add("yellow", box3(x + f * 0.06 - 0.024, x + f * 0.06 + 0.024, y + 1.06, y + 1.08, z - 0.3, z + 0.3));
-    } else p.add("galv", box3(x - 0.34, x + 0.34, y + 1.058, y + 1.14, z - 0.38, z + 0.38));
+    p.add("galv", box3(x - 0.34, x + 0.34, y + 1.058, y + 1.14, z - 0.38, z + 0.38));
   });
-  p.add("galv", vcyl(hx + 0.41, hz + 0.21, base, base + 0.24, 0.085), vcyl(hx + 0.41, hz + 0.21, base + 0.24, base + 0.35, 0.085, 12, 0.027));
+  p.add(
+    "galv",
+    vcyl(hx + 0.41, hz + 0.21, base, base + 0.24, 0.085),
+    vcyl(hx + 0.41, hz + 0.21, base + 0.24, base + 0.35, 0.085, 12, 0.027),
+  );
   for (const x of [x0 + 0.6, x1 - 0.6]) {
     for (let z = z0 + 6; z < z1 - 0.5; z += 0.68) {
-      site.paint(random() < 0.5 ? "#567a34" : "#739142", new THREE.IcosahedronGeometry(0.43 + random() * 0.18, 1).translate(x, base + 0.3, z));
+      site.paint(
+        random() < 0.5 ? "#567a34" : "#739142",
+        new THREE.IcosahedronGeometry(0.43 + random() * 0.18, 1).translate(x, base + 0.3, z),
+      );
     }
   }
   const sign = { ...names.beekeeping, faLines: [`${hives.length} کندوی عسل`], enLines: [`${hives.length} honey bee colonies`] };
@@ -87,7 +95,7 @@ function Flowers() {
   const clump = useMemo(
     () =>
       mergeGeometries(
-        ["#efb525", "#fff3e0", "#aa80cc", "#f78339"].flatMap((color, i) => {
+        ["#ccba82", "#e8dbc4", "#a295aa", "#c89d6d"].flatMap((color, i) => {
           const x = Math.cos(i * 1.57) * 0.19,
             z = Math.sin(i * 1.57) * 0.19,
             h = 0.22 + 0.065 * i;
@@ -108,7 +116,7 @@ function Flowers() {
         for (let j = 0; j < perStrip; j++) {
           o.position.set(x + (random() - 0.5) * 16.8, base, z + 2.15 + (random() - 0.5) * 0.95);
           o.rotation.y = random() * Math.PI * 2;
-          o.scale.setScalar(0.72 + random() * 0.54);
+          o.scale.setScalar(0.37 + random() * 0.31);
           o.updateMatrix();
           mesh.current!.setMatrixAt(i++, o.matrix);
         }
@@ -131,17 +139,28 @@ export function Apiary({ tier }: { tier: Tier }) {
     [],
   );
   const smoke = useMemo(() => new THREE.IcosahedronGeometry(1, 1), []);
-  const haze = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.065, depthWrite: false, color: "#e1dddb" }), []);
+  const haze = useMemo(
+    () => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.065, depthWrite: false, color: "#e1dddb" }),
+    [],
+  );
   return (
     <>
       <Structure build={build} />
       <Near rect={apiary} r={120}>
         <Flowers />
       </Near>
-      <Near rect={apiary} r={47}>
+      <Far rect={apiary} r={detailRange}>
+        {[openHive, monitoredHive].map(([x, z]) => (
+          <mesh key={x} position={[x, base + 0.69, z]}>
+            <boxGeometry args={[0.58, 0.84, 0.66]} />
+            <meshStandardMaterial color="#b4a58c" />
+          </mesh>
+        ))}
+      </Far>
+      <Near rect={apiary} r={detailRange}>
         <HiveStations x={hx} y={base} z={hz} />
       </Near>
-      <Worker keeper x={hx - 0.67} z={hz} />
+
       <Instances
         geo={bee}
         count={hives.length * (tier === "low" ? 2 : 5)}
@@ -150,6 +169,7 @@ export function Apiary({ tier }: { tier: Tier }) {
         pose={(o, i, t) => {
           const { x, y, z } = beeAt(i, t);
           o.position.set(x, y + base, z);
+          o.scale.setScalar(0.23);
           o.rotation.y = i + t * 7;
         }}
       />

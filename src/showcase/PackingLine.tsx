@@ -44,8 +44,8 @@ function LabelStation() {
     <Motion run={(g,t)=>{g.position.set(-.23,1.197+.1*Math.sin(t*2.7),.337); g.visible=t%6<3;}}>
       <Solid lit build={m=>m.box("#f73e49",0,0,0,.254,.005,.002)}/>
     </Motion>
-    <Meter position={[.124,1.775,-.17]} width={.84} title={["ترازو و چاپگر","Scale · Print"]} rows={["2.00 kg  A17","QC  A"]}/>
-    <Meter position={[.208,1.222,.384]} width={.391} title={["سابقهٔ سری","Lot history"]} rows={t=>t%6<3?["QR  A17","GH-A  →  QC A"]:["A17  ✓","4.6 °C"]}/>
+    <Meter position={[.124,1.775,-.17]} width={.84} station="print" />
+    <Meter position={[.208,1.222,.384]} width={.391} station="lot" />
   </group>;
 }
 
@@ -78,11 +78,11 @@ export function PackingLine() {
       <Motion run={(g,t)=>{g.position.x=.56*Math.sin(t*3);}}>
         <Solid lit build={m=>m.box("#66efec",0,1.315,0,.018,.02,.813)}/>
       </Motion>
-      <Meter position={[0,2.161,.722]} width={1.026} title={["درجه‌بندی","Optical grade"]} rows={()=>["A  62 mm","N  "+Math.floor(gh.belt*8/2.47)]}/>
-      <Meter position={[4.76,2.191,.736]} width={1.14} title={["شست‌وشو و خشک‌کن","Wash · Dry"]} rows={["1,200 kg/h","M1 → M2"]}/>
+      <Meter position={[0,2.161,.722]} width={1.026} station="grade" input={()=>gh.belt} />
+      <Meter position={[4.76,2.191,.736]} width={1.14} station="wash" />
     </group>
     <LabelStation/>
-    <Meter position={[-21.45,1.4,-42.646]} width={1.42} title={["اولویت خروج","First expiry"]} rows={["A17   2 d","A18   5 d"]}/>
+    <Meter position={[-21.45,1.4,-42.646]} width={1.42} station="expiry" />
     <Solid build={m=>{
       m.box(ink,-21.45,1.4,-42.717,1.51,.94,.102);
       m.table(-19.89,1.273,-47,5.75,1.29);
@@ -141,7 +141,7 @@ export function Reefer() {
         for(let i=0;i<12;i++)m.box(ink,-.012,-.099-i*.189,0,.019,.016,2.337);
       }}/>
     </Motion>
-    <Meter position={[4.748,2.634,1.32]} width={2.391} title={["زنجیرهٔ سرد","Cold chain"]} rows={["A17  4.6 °C","30 km · 30 min"]}/>
+    <Meter position={[4.748,2.634,1.32]} width={2.391} station="cargo" />
     {[8.072,8.709].map(x=><Rotor key={x} at={[x,2.823,1.449]} size={1.31} rate={t=>t*12}/>)}
     {[2.2,3.5,11.05].map(x=><Motion key={x} at={[x,.55,0]} run={(g,t)=>{g.rotation.z=-offset(t)/.52;}}>
       <Solid build={m=>{

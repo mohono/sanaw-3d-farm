@@ -4,7 +4,7 @@ import { Vector3 } from "three";
 import { createServer } from "vite";
 
 globalThis.location ??= { search: "" };
-const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
+const vite = await createServer({ cacheDir: "node_modules/.vite-checks",  server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
 try {
   const { pond, pondCentre, reservoir, reservoirPad, dock, aerators, pumpPad, fieldB, pivot, pivotRadius, maizeRadius, onMaize, inRect } = await vite.ssrLoadModule("/src/farm/layout.ts");
   const { pondAt, pondCycle, pondPhase } = await vite.ssrLoadModule("/src/farm/pondSim.ts");

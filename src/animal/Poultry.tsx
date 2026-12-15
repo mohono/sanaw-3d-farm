@@ -81,6 +81,11 @@ function build() {
       );
       p.add("lamp", vcyl(x, z, y + 3.2, y + 3.71, 0.26, 12, 0.04));
     }
+    if (i === 0) {
+      // Separate the nursery equipment aisle from the adult birds.
+      p.add("clad", slabM(cutaway.x0, cutaway.x1, y, y + 2.45, -125.7, -125.62));
+      for (const h of [0.12, 2.41]) p.add("galvDark", box3(cutaway.x0, cutaway.x1, y + h, y + h + 0.043, -125.72, -125.6));
+    }
     for (const z of feedLines[i].slice(0, 3)) {
       p.add(
         "galv",
@@ -88,8 +93,8 @@ function build() {
         tube(V(cutaway.x0, y + 0.32, z + 1.88), V(cutaway.x1, y + 0.32, z + 1.88), 0.025),
       );
       for (let x = cutaway.x0 + 1; x <= cutaway.x1 - 1; x += 1.78) {
-        p.add("red", vcyl(x, z, y + 0.07, y + 0.16, 0.21, 12), vcyl(x, z + 1.88, y + 0.21, y + 0.31, 0.034, 6));
-        p.add("yellow", vcyl(x, z, y + 0.16, y + 0.55, 0.147, 10, 0.055));
+        site.paint("#924e36", vcyl(x, z, y + 0.07, y + 0.16, 0.21, 24), vcyl(x, z + 1.88, y + 0.21, y + 0.31, 0.034, 6));
+        site.paint("#c4b799", vcyl(x, z, y + 0.16, y + 0.55, 0.147, 20, 0.055));
       }
       for (let x = cutaway.x0; x <= cutaway.x1; x += 6) p.add("galvDark", vcyl(x, z, y + 0.54, y + 3.84, 0.012, 4));
     }
@@ -107,7 +112,11 @@ function build() {
     for (const s of [-1, 1]) {
       silo(p, 406, z + 4 * s);
       const wall = z + s * 8;
-      p.add("teal", box3(x0, x0 + 31, y, y + 0.5, wall - 0.06, wall + 0.06), box3(x1 - 32, x1, y, y + 0.5, wall - 0.06, wall + 0.06));
+      p.add(
+        "teal",
+        box3(x0, x0 + 31, y, y + 0.5, wall - 0.06, wall + 0.06),
+        box3(x1 - 32, x1, y, y + 0.5, wall - 0.06, wall + 0.06),
+      );
       p.add("screen", box3(416, 440, y + 0.65, y + 2.85, wall - 0.21, wall + 0.21));
       for (let x = 416; x <= 440; x += 2) p.add("galv", vcyl(x, wall + s * 0.23, y + 0.58, y + 3, 0.04, 6));
       for (const h of [0.6, 2.93]) p.add("teal", box3(415.8, 440.2, y + h, y + h + 0.12, wall - 0.37, wall + 0.37));
@@ -121,7 +130,11 @@ function build() {
   for (const { x, y, z } of fans) {
     p.add("galvDark", box3(x - 0.49, x - 0.17, y - 0.83, y + 0.83, z - 0.83, z + 0.83));
     p.add("dark", tube(V(x - 0.22, y, z), V(x - 0.07, y, z), 0.76, 24));
-    p.add("galv", new THREE.TorusGeometry(0.76, 0.048, 6, 24).rotateY(Math.PI / 2).translate(x, y, z), tube(V(x, y, z), V(x + 0.2, y, z), 0.15));
+    p.add(
+      "galv",
+      new THREE.TorusGeometry(0.76, 0.048, 6, 24).rotateY(Math.PI / 2).translate(x, y, z),
+      tube(V(x, y, z), V(x + 0.2, y, z), 0.15),
+    );
   }
   for (const bed of beds) {
     const z = (bed.z0 + bed.z1) / 2;

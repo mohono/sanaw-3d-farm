@@ -70,8 +70,8 @@ function BenchCrop() {
     <group position={[0,.97,0]}><SamplePlant stressed/></group>
     <group position={[1.6,.97,0]}><SamplePlant/></group>
     <Camera at={[2,1.68,.04]} yaw={-1.42}/>
-    <Meter position={[.38,2.32,.052]} width={.73} title={["نیاز آبی","Water demand"]} rows={["560 W/m²","VWC 29 %"]}/>
-    <Meter position={[1.98,2.32,.052]} width={.73} title={["پیش‌بینی برداشت","Harvest forecast"]} rows={["8 ×  62 mm","0.96 kg  +4 d"]}/>
+    <Meter position={[.38,2.32,.052]} width={.73} station="demand" />
+    <Meter position={[1.98,2.32,.052]} width={.73} station="fruit" />
     <Motion run={(g,t)=>{g.position.y=1.58+.29*Math.sin(t*2);}}>
       <Solid lit build={m=>m.box("#7ee1ff",1.6,0,.236,.53,.009,.009)}/>
     </Motion>
@@ -81,7 +81,7 @@ function BenchCrop() {
           m.box(k%4?"#ffb3da":"#8caaff",i*1.6+s*.15,4.54,.1-k*.42,.116,.05,.355);
       }}/>
     </Motion>
-    <Meter position={[.8,4.27,0]} width={.98} title={["نور مکمل","Grow lights"]} rows={t=>["31.5 / 41.5 klx","LED  "+Number(t%7<5)]}/>
+    <Meter position={[.8,4.27,0]} width={.98} station="lights" />
   </Station>;
 }
 
@@ -126,18 +126,18 @@ function WaterPlant() {
         m.rod(blue,[x,.75,.22],[x,.75,.38],.032);
       }
     }}/>
-    <Meter position={[-4.06,1.29,.218]} width={1.22} title={["ورودی و زه‌آب","Feed → Drain"]} rows={["EC 2.0 → 2.4 mS/cm","pH 5.9  20 %"]}/>
+    <Meter position={[-4.06,1.29,.218]} width={1.22} station="drain" />
     <Stream count={26} radius={.017} color="#77ddff" move={(o,i,t)=>{o.position.set(-4.06+(i%2?.349:-.349),.745-.28*((i/13+t*3)%1),.408);}}/>
     </group>
-    <Meter position={[1.55,1.87,-.06]} width={1.36} title={["فیلتر","Filter · ΔP"]} rows={["3.12 → 2.50","0.62 bar !"]}/>
+    <Meter position={[1.55,1.87,-.06]} width={1.36} station="filter" />
     <Stream count={35} radius={.023} color="#6ee3f7" move={(o,i,t)=>{
       const a=(t*2+i/35)%1;
       o.position.set(1.15+.09*Math.sin(i)*a,1.21-a*a*1.07,.06+a*.42);
       o.scale.setScalar(t%7<5?1:0);
     }}/>
-    <Meter position={[-1.23,1.87,-.325]} width={1.09} title={["برق و بازخورد","Power · Feedback"]} rows={t=>["39 W  81 %","12.6 V","R1 1  →  M1 "+Number(t%6>4)]}/>
+    <Meter position={[-1.23,1.87,-.325]} width={1.09} station="motor" />
     <Motion run={(g,t)=>{g.visible=t%6<=4 && t%1<.73;}}><Solid lit build={m=>m.disc("#ff3000",-1.38,1.25,-.143,.09,.04)}/></Motion>
-    <Meter position={[-7.6,2.46,-.59]} width={1.34} title={["نوبت آبیاری","Zone schedule"]} rows={()=>gh.zone<0 ? ["IDLE","0.0 m³/h"] : ["Z "+(gh.zone+1)+"   180 s","12.4 m³/h"]}/>
+    <Meter position={[-7.6,2.46,-.59]} width={1.34} station="zone" input={()=>gh.zone} />
   </Station>;
 }
 

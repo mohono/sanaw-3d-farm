@@ -17,6 +17,6 @@ export function Guidance({ combine=false }: { combine?:boolean }) {
         m.rod(steel,[1.52,2.57,1.017],[1.52,2.32,1.017],.023);
       }
     }}/>
-    {combine && <Meter position={[1.52,2.77,1.054]} width={.64} title={["هدایت ماهواره‌ای","GNSS"]} rows={()=>["Δ  8 cm",((farm.combine?.v??0)*3.6).toFixed(1)+" km/h"]}/>}
+    {combine && <Meter position={[1.52,2.77,1.054]} width={.64} station="gnss" input={()=>farm.combine?.v??0} />}
   </group>;
 }

@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { createServer } from "vite";
 
 globalThis.location = { search: "?focus=beekeeping" };
-const vite = await createServer({
+const vite = await createServer({ cacheDir: "node_modules/.vite-checks",
   server: { middlewareMode: true, hmr: false, ws: false },
   appType: "custom",
   optimizeDeps: { noDiscovery: true, include: [] },

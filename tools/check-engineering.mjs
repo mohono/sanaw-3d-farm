@@ -5,8 +5,8 @@ import { createServer } from "vite";
 const read = path => JSON.parse(readFileSync(path, "utf8"));
 const registry = read("src/tour/registry.json");
 const device = id => registry.find(d => d.id === id).fields.map(f => f.value);
-const recorded = id => read("src/story/rec/fa/light/" + id + ".json").cues.map(c => c.v ?? c.value);
-const vite = await createServer({
+
+const vite = await createServer({ cacheDir: "node_modules/.vite-checks",
   server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom",
   logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] },
 });
@@ -31,15 +31,16 @@ try {
     for (const { formula } of rows) assert.match(formula, /[=≈] [+-]?\d/, step.id);
   }
 
+  const { instruments } = await vite.ssrLoadModule("/src/tour/instruments.ts");
   const [inlet, outlet, drop] = device(95);
-  assert(recorded("ghFilter").includes(`${inlet} · ${outlet.toFixed(2)} · ${drop} bar`));
+  assert.deepEqual(instruments.filter.read(0),[`${inlet} → ${outlet.toFixed(2)}`,`${drop} bar !`]);
   assert.equal((inlet - outlet).toFixed(2), drop.toFixed(2));
-  assert(recorded("orEt").includes(device(11).join(" · ") + " kPa"));
+  assert(instruments.soil.read(0).every((v,i)=>v.endsWith(device(11)[i]+" kPa")));
   assert(prose("orchard-irrigation").includes("24, 31 and 36 kPa"));
-  assert(recorded("ghFert").includes("0.0 m³/h · 3185 m³"));
+  assert.equal(device(101)[1],3185);
   assert.match(prose("fertigation"), /3,185 m³ is the cumulative/);
   const [temperature, humidity] = device(96);
-  assert(recorded("ghCool").includes(`${temperature} °C · ${humidity} %`));
+  assert.deepEqual(instruments.climate.read(0).slice(0,2),[`${temperature} °C`,`${humidity} %`]);
   const saturation = 0.6108 * Math.exp(17.27 * temperature / (temperature + 237.3));
   assert(engineering("climate")[0].formula.includes(saturation.toFixed(4)));
   const vpd = saturation * (1 - humidity / 100);

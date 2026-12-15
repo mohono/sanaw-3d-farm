@@ -241,11 +241,7 @@ export function Yard({ boards }: { boards: { geo: THREE.BufferGeometry; tex: THR
       <Near rect={nearRect} r={60}>
         <GradingLine />
         <Meter position={[-200.74,2.59,103.14]} yaw={Math.PI/2} width={1.59}
-          title={["کنترل سردخانه","Cold room"]}
-          rows={t=>{
-            const on=storyOn("orchard.coldComp") ?? (t%12>6);
-            return [on?"5.1 °C  82 %":"4.6 °C  84 %","M1  "+Number(on)+"   300 s","D1  "+Number(orch.door>.05)];
-          }}/>
+          station="cold" input={()=>Number(orch.door>.05)} />
       </Near>
     </group>
   );

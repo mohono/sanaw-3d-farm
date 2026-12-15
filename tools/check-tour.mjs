@@ -4,7 +4,7 @@ import { createServer } from "vite";
 import { PerspectiveCamera, Vector3 } from "three";
 
 const read = path => JSON.parse(readFileSync(path,"utf8"));
-const vite = await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});
+const vite = await createServer({ cacheDir: "node_modules/.vite-checks", server:{middlewareMode:true,hmr:false,ws:false},appType:"custom",logLevel:"error",optimizeDeps:{noDiscovery:true,include:[]}});
 try {
   const {steps,sections} = await vite.ssrLoadModule("/src/tour/scenario.ts");
   const {clipsFor} = await vite.ssrLoadModule("/src/tour/media.ts");
@@ -88,6 +88,37 @@ try {
     }
   }
   console.log(Object.values(shots).flat().length,"subject views, entry and exit paths, images and topic coverage passed");
+  const { dashboard } = await vite.ssrLoadModule("/src/tour/dashboard.ts");
+  const { instruments } = await vite.ssrLoadModule("/src/tour/instruments.ts");
+  const { labels } = await import("./widget-labels.mjs");
+  const { collectSamples } = await import("./widget-samples.mjs");
+  const recorded = read("src/tour/widget-samples.json");
+  assert.deepEqual(await collectSamples(vite), recorded, "Re-record changed widget samples");
+  const referenced = new Set();
+  for (const step of steps) {
+    const {id} = step;
+    assert.equal(dashboard[id].length,shots[id].length,id);
+    for(const [index,stations] of dashboard[id].entries()) {
+      const clips=clipsFor(step,index);
+      assert(stations.length>0,id);
+      assert.deepEqual(clips.filter(c=>c.widget).map(c=>c.id),stations);
+      assert.deepEqual(clips.filter(c=>!c.widget).map(c=>c.id),step.clips);
+      for(const clip of clips) {
+        assert(!clip.rec.cues.some(c=>["node","run"].includes(c.name)),clip.id);
+        if(!clip.widget) continue;
+        referenced.add(clip.id);
+        const meter=instruments[clip.id];
+        assert.deepEqual(meter.title,[clip.title.fa,clip.title.en]);
+        for(const [i,lang] of ["fa","en"].entries()){
+          const path="public/platform/widgets/"+lang+"/"+clip.id;
+          for(const ext of [".webp",".mp4"]) assert(statSync(path+ext).size>0,path);
+          assert.equal(meter.read(0).length,labels[clip.id][i].split("|").length,path);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...referenced].sort(),Object.keys(instruments).sort());
+  console.log(referenced.size,"instruments recorded in both languages and reachable in the tour");
   assert.deepEqual(steps.map(s=>s.id),Object.keys(views));
   for (const step of steps) {
     assert.equal(views[step.id].length,7);
@@ -95,7 +126,7 @@ try {
     for(const text of [sections[step.section],step.title,...step.topics.flatMap(t=>[t.title,t.detail])]) assert(text.en && text.fa,step.id);
     for(const id of step.devices) assert(registry.some(d=>d.id===id),id);
     const clips = clipsFor(step);
-    assert.equal(clips.length,step.clips.length);
+    assert.equal(clips.length,step.clips.length+dashboard[step.id][0].length);
     for(const {title,rec,path} of clips) {
       assert(title.fa && title.en);
       assert(rec.duration>0 && rec.cues.every(c=>c.t<=rec.duration));
@@ -103,11 +134,7 @@ try {
     }
   }
   const cues = id => read("src/story/rec/fa/light/"+id+".json").cues;
-  assert.equal(stateAt(cues("ghFilter"),3).reading,"3.12 · 2.50 · 0.62 bar");
-  assert.equal(stateAt(cues("ghCool"),23).on["ghA.fan1"],true);
-  assert.equal(stateAt(cues("ghCool"),4).on["ghA.fan1"],false);
-  assert.equal(stateAt(cues("ghScreen"),4).level["ghA.screen"],.62);
-  assert.equal(stateAt(cues("ghFert"),26).on["ghA.zone2"],true);
-  assert.equal(stateAt(cues("ghFert"),33).on["ghA.zone2"],false);
+  assert.equal(stateAt(cues("ghMonitor"),11).reading,"436 ppm");
+  assert.equal(stateAt(cues("pivot"),7).on["maize.pivot"],true);
   console.log("30 stops, 72 bilingual topics, PDF fills, device references, media and cue replay passed");
 } finally { await vite.close(); }

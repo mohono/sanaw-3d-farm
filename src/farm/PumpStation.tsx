@@ -1,9 +1,10 @@
+import { storyOn, widgetReading } from "../story/now";
+import { instruments } from "../tour/instruments";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { building, hoop, rail, slabM, vcyl, type SP } from "../kit/build";
 import { farmClock } from "../kit/clock";
-import { storyOn } from "../story/now";
 import { booster, hubShift as H, pumpPad, reservoir, well } from "./layout";
 import { box3, Parts, tube, V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
@@ -139,7 +140,7 @@ export function PumpStation() {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, [canvas]);
-  const last = useRef(-1);
+  const last = useRef<number | string[]>(NaN);
   const g = g0() + 0.15;
   useEffect(() => refreshShadows(), []);
 
@@ -149,7 +150,8 @@ export function PumpStation() {
     const on = storyOn("water.pump") ?? true;
     if (runLamp.current) runLamp.current.emissiveIntensity = on ? 2.2 : 0.05;
     // update the display once a farm second: about 190 m³/h, the total counting up
-    const s = Math.floor(farmClock.t) * 2 + (on ? 1 : 0);
+    const sample = widgetReading("well");
+    const s = sample ?? (Math.floor(farmClock.t) * 2 + (on ? 1 : 0));
     if (s === last.current) return;
     last.current = s;
     const ctx = canvas.getContext("2d")!;
@@ -157,12 +159,11 @@ export function PumpStation() {
     ctx.fillRect(0, 0, 256, 128);
     ctx.fillStyle = "#8ef0b8";
     ctx.font = "bold 44px monospace";
-    const f = Math.floor(farmClock.t);
-    const flow = on ? 188 + Math.sin(f * 0.13) * 1.6 + Math.sin(f * 0.71) * 0.6 : 0;
-    ctx.fillText(`${flow.toFixed(1)}`, 14, 56);
+    const [flow, total] = sample ?? instruments.well.read(farmClock.t, Number(on));
+    ctx.fillText(flow.split(" ")[0], 14, 56);
     ctx.font = "22px monospace";
-    ctx.fillText("m3/h", 186, 56);
-    ctx.fillText(`Σ ${(48213 + (f * 188) / 3600).toFixed(1)} m3`, 14, 104);
+    ctx.fillText("m³/h", 186, 56);
+    ctx.fillText("Σ "+total, 14, 104);
     tex.needsUpdate = true;
   });
 

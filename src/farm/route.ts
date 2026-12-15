@@ -13,7 +13,7 @@ export const CUT_X = 4.95;
 const TURN_R = passWidth / 2;
 /** Cutting, turning and running-empty speeds, m/s (about 6.5, 4.3 and 9 km/h). */
 export const V_CUT = 1.8;
-const V_TURN = 1.2, V_RUN = 2.5;
+export const V_TURN = 1.2, V_RUN = 2.5;
 const STEP = 0.5;
 
 type Sample = { x: number; z: number; t: number; s: number; pass: number; kind: "pass" | "turn" | "return" };

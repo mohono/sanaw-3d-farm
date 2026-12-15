@@ -28,7 +28,7 @@ function RootZone() {
       m.rod(ink,[-1.02,1.36,-.13],[1.02,1.36,-.13],.023);
     }}/>
     <group position={[-.51,1.55,.18]} scale={.78}><SamplePlant/></group>
-    <Meter position={[.55,2.05,.2]} width={1.04} title={["مکش خاک","Soil tension"]} rows={["30 cm   24 kPa","60 cm   31 kPa","90 cm   36 kPa"]}/>
+    <Meter position={[.55,2.05,.2]} width={1.04} station="soil" />
     <Stream count={15} radius={.018} color="#7ddcfa" move={(o,i,t)=>{o.position.set((i%3-1)*.52,1.36-((i/15+t*2)%1)*.14,-.132);}}/>
   </Station>;
 }
@@ -80,7 +80,7 @@ function Pests() {
         for(let k=0;k<8;k++)m.ball("#f6c91e",x+.031*Math.sin(k*.785),y+.51+.031*Math.cos(k*.785),z,.018);
       }
     }}/>
-    <Meter position={[.78,1.61,0]} width={.87} title={["تله و علف هرز","Trap & weeds"]} rows={["7 d  3 → 16","9 / m²"]}/>
+    <Meter position={[.78,1.61,0]} width={.87} station="pests" />
   </Station>;
 }
 
@@ -105,7 +105,7 @@ function FruitSample() {
         }
       }
     }}/>
-    <Meter position={[0,1.77,-.15]} width={1.04} title={["نمونهٔ رسیدگی","Ripeness sample"]} rows={["27 ×  74 mm","A → B → C"]}/>
+    <Meter position={[0,1.77,-.15]} width={1.04} station="apples" />
   </Station>;
 }
 
@@ -126,7 +126,7 @@ function Rates() {
       }
     }}/>
     {[-1.23,0,1.23].map((x,i)=><group key={i} position={[x,0,0]}>
-      <Meter position={[0,2.21,.06]} width={.96} title={i===0?["بذر","Seed"]:i===1?["کود","Fertilizer"]:["پاشش","Spray"]} rows={t=>[t%8<4?"A → B":"B → A", (t%8<4?[160,84,135]:[125,50,80])[i]+(i===2?" L/ha":" kg/ha")]}/>
+      <Meter position={[0,2.21,.06]} width={.96} station={i===0?"seed":i===1?"fertilizer":"spray"} />
       <Stream count={51} radius={i===2?.013:.019} color={[amber,ivory,"#64d6ff"][i]} move={(o,j,t)=>{
         const h=((t*2.7+j/51)%1)**2;
         o.position.set(h*Math.sin(j*21)*(i===2?.4:.27),1.04-.515*h,.2*h*Math.cos(j));
@@ -157,7 +157,7 @@ function Service() {
       m.disc(steel,.72,1.36,.41,.162,.04);
     }}/>
     <Motion at={[.72,1.36,.44]} run={(g,t)=>{g.rotation.z=-t*4;}}><Solid build={m=>m.box(amber,0,0,0,.29,.031,.016)}/></Motion>
-    <Meter position={[-.67,1.63,-.064]} width={1.436} title={["سرویس موتور","Engine service"]} rows={["498 / 500 h","1800 rpm  75 kW","48 L / 6 ha"]}/>
+    <Meter position={[-.67,1.63,-.064]} width={1.436} station="service" />
     <Staff at={[1.61,.09,.62]} yaw={2.56} role="mechanic"/>
   </Station>;
 }
@@ -167,11 +167,11 @@ export function Field() {
     <RootZone/><FruitSample/><Drone/><Pests/><Rates/><Service/>
     <Station name="rain-log" x={190.3} z={175}>
       <Solid build={m=>{m.post(0,1.53,0); m.box(ink,0,1.23,.035,1.18,.74,.094); m.rod(ink,[0,.64,0],[-.79,.64,0],.01);}}/>
-      <Meter position={[0,1.23,.09]} width={1.13} title={["هواشناسی","Weather"]} rows={["24.1 °C  41 %","4.9 m/s  290°","0.0 mm"]}/>
+      <Meter position={[0,1.23,.09]} width={1.13} station="weather" />
     </Station>
     <Station name="orchard-volume" x={-103} z={109}>
       <Solid build={m=>{m.post(0,1.52,0);m.box(ink,0,1.26,.05,1.12,.72,.125);m.rod(blue,[0,.4,0],[1.5,.4,-1.45],.055);}}/>
-      <Meter position={[0,1.26,.12]} width={1.08} title={["حجم آبیاری","Zone volume"]} rows={t=>["534.0 m³",(534+Math.min(3,t%15*.3)).toFixed(1)+" m³"]}/>
+      <Meter position={[0,1.26,.12]} width={1.08} station="water" />
     </Station>
     <Station name="grain-testing" x={165} z={-172}>
       <Solid build={m=>{
@@ -187,7 +187,7 @@ export function Field() {
         m.rod(ivory,[.77,1.39,0],[.77,1.88,0],.034);
         m.rod(ink,[.77,1.88,0],[0,1.72,0],.017);
       }}/>
-      <Meter position={[-.55,1.38,.06]} width={1.386} title={["هوای سیلو و دانه","Air · Grain"]} rows={["27.5 °C  64 % RH","H₂O  13.2 %"]}/>
+      <Meter position={[-.55,1.38,.06]} width={1.386} station="grain" />
     </Station>
   </>;
 }

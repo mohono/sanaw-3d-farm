@@ -27,13 +27,13 @@ export const steps = [
       "برای هر قطعه، وزن محصول قابل فروش را بر حجم آب آبیاری همان فصل تقسیم کنید. نمونهٔ ما به ازای هر مترمکعب آب ۳ کیلوگرم محصول می‌دهد. برای انتخاب الگوی کشت، این نسبت را کنار سهمیهٔ آب و سطح زیر کشت بگذارید.",
       "Divide marketable harvest by the irrigation volume for the same plot and season. The example yields 3 kg per cubic metre. Compare this figure across crops alongside planted area and the regional water budget."),
   ]),
-  step(1, "platform", plain, "مدیریت یکپارچهٔ مزرعه", "One connected workspace", [96,95], ["office-dashboards","office-map","office-farms","office-reports"], [
+  step(1, "platform", plain, "مدیریت یکپارچهٔ مزرعه", "One connected workspace", [96,95], ["ghMonitor","orMonitor","wxMonitor"], [
     topic(1, "زیرساخت و امنیت", "Infrastructure & security",
       "روی نقشه، زمان آخرین پیام هر دستگاه را با فاصلهٔ معمول گزارش‌دهی مقایسه کنید. اگر چند حسگر با هم از دسترس خارج شدند، گیت‌وی مشترک را بررسی کنید. دسترسی به تصاویر دوربین را جداگانه به مسئول حفاظت بدهید.",
-      "Compare each map marker’s last message time with its reporting interval. If several sensors fall silent together, check their shared gateway. Assign camera access separately so the security team can review footage without changing irrigation rules."),
-    topic(2, "داشبورد، قواعد و کارکنان", "Dashboards, rules & staff",
-      "در نمونهٔ دفتر، دمای ۲۸٫۳ درجهٔ سلسیوس از حد نمایشی ۲۸ درجه می‌گذرد. قاعده فن را روشن و برای مسئول شیفت پیامک ارسال می‌کند. در گزارش، زمان فرمان و بازخورد رله را با افت بعدی دما تا ۲۶٫۵ درجه تطبیق دهید.",
-      "On the office display, 28.3 °C exceeds the example setting of 28 °C. The rule starts a fan and texts the shift lead. Compare the command time and relay feedback with the subsequent drop to 26.5 °C."),
+      "Compare each map marker’s last message time with its reporting interval. If several sensors fall silent together, check their shared gateway. Assign camera access separately so the security team can review footage without changing device settings."),
+    topic(2, "داشبورد و کارکنان", "Dashboards & staff",
+      "در ویجت دما و رطوبت دفتر، دما از ۲۸٫۳ به ۲۶٫۵ درجهٔ سلسیوس می‌رسد. مسئول شیفت می‌تواند وضعیت رلهٔ فن و تعداد دفعات کارکرد آن را کنار این دو قرائت بررسی کند.",
+      "The office widget shows readings of 28.3 °C and 26.5 °C. The shift lead can compare fan relay status and cycle count with the temperature change."),
     topic(3, "مدیریت و مستندسازی", "Administration & documentation",
       "برای هر مدل، شناسهٔ فرمان، نام فیلد و واحد آن را ثبت کنید. مثلاً حسگر ۹۵ سه مقدار فشار را بر حسب بار می‌فرستد. پس از به‌روزرسانی، با بازپخش دادهٔ نمونه بررسی کنید که اختلاف فشار همچنان ۰٫۶۲ بار باشد.",
       "Document the command number, field names and units for each model. Device 95 reports two pressures and their difference in bar. Replay its sample after an update and confirm the dashboard still shows a drop of 0.62 bar."),
@@ -49,29 +49,29 @@ export const steps = [
       "در دوقلوی دیجیتال، فرمان نمونهٔ رلهٔ ۸۸ را با زمان ۱۸۰ ثانیه اجرا کنید. قبل و بعد از تغییر میان‌افزار، زمان روشن شدن و بازگشت رله را مقایسه کنید تا خطای زمان‌بندی پیش از به‌روزرسانی از راه دور مشخص شود.",
       "In the digital twin, run the sample 180-second command for relay 88. Compare the times it turns on and returns to idle under both firmware versions. A timing mismatch can be caught before a remote rollout."),
   ]),
-  step(3, "greenhouse-irrigation", blue, "آبیاری هوشمند گلخانه", "Precision irrigation", [104,9,88,101,95], ["ghFilter","ghRefill","hubBooster"], [
+  step(3, "greenhouse-irrigation", blue, "آبیاری هوشمند گلخانه", "Precision irrigation", [104,9,88,101,95], ["water"], [
     topic(1, "برآورد نیاز آبی", "Estimate demand",
       "در نمونه، تابش خورشید ۵۶۰ وات بر مترمربع و رطوبت حجمی بستر ۲۹٪ است. حسگر کشش، مکش آب را جداگانه بر حسب کیلوپاسکال می‌سنجد. اگر در تابش زیاد رطوبت افت کرد، فاصلهٔ آبیاری را با مرحلهٔ رشد هماهنگ کنید و پس از آبیاری دوباره بسنجید.",
       "The bench shows solar irradiance of 560 W/m² and volumetric water content (VWC) of 29%. A tensiometer measures water tension separately in kPa. If moisture falls under strong sun, review the watering interval for that growth stage and recheck after irrigation."),
     topic(2, "زمان‌بندی هر بخش", "Schedule each zone",
-      "در نمایش پرکردن مخزن، سطح ۷۱٫۴٪ است. پمپ چاه روشن می‌شود و پس از ۶۰ ثانیه دبی‌سنج ۱۴٫۲ مترمکعب بر ساعت را تأیید می‌کند. برای هر بخش، حجم محاسبه‌شده از زمان باز بودن شیر را با تغییر عدد کنتور بسنجید.",
-      "The refill demo starts the well pump with the tank at 71.4%. After 60 seconds the meter confirms 14.2 m³/h. For each irrigation zone, compare the volume expected during valve opening with the increase on its meter."),
+      "ویجت شیر، ناحیهٔ فعال و زمان ۱۸۰ ثانیه را نشان می‌دهد. اگر دبی ۱۲٫۴ مترمکعب بر ساعت ثابت بماند، در این مدت ۶۲۰ لیتر آب تحویل می‌شود. افزایش کنتور را با این حجم مقایسه کنید.",
+      "The valve widget shows the active zone and a 180-second interval. At a steady 12.4 m³/h, that delivers 620 L. Compare the increase on the volume meter with this estimate."),
     topic(3, "دبی، فشار و تشخیص نشتی", "Flow, pressure & leaks",
-      "فشار پیش و پس از فیلتر ۳٫۱۲ و ۲٫۵۰ بار است. افت ۰٫۶۲ بار در نمایش، پیام بررسی گرفتگی را فعال می‌کند. پس از بازدید، افت را در دبی مشابه بسنجید. تداوم جریان پس از بستن همهٔ شیرها نشانه‌ای برای بررسی نشتی است.",
-      "The demo records 3.12 bar upstream and 2.50 bar downstream. The 0.62 bar drop triggers a filter inspection message. Recheck at the same flow after servicing. Persistent flow with every outlet closed calls for a leak check."),
+      "فشار ورودی فیلتر ۳٫۱۲ و خروجی آن ۲٫۵۰ بار است. افت ۰٫۶۲ بار را پس از سرویس در دبی مشابه دوباره بسنجید. اگر با بسته بودن همهٔ شیرها هنوز جریان ثبت شود، مسیر را برای نشتی بررسی کنید.",
+      "The filter widget reads 3.12 bar upstream and 2.50 bar downstream. Recheck the 0.62 bar pressure drop at the same flow after servicing. Persistent flow with all outlets closed calls for a leak check."),
   ]),
-  step(3, "fertigation", lime, "تغذیه و تزریق کود", "Fertigation", [88,101], ["ghFert"], [
+  step(3, "fertigation", lime, "تغذیه و تزریق کود", "Fertigation", [88,101], [], [
     topic(4, "محلول غذایی و زه‌آب", "Nutrients & drainage",
       "در نمایش، هر شیر ۱۸۰ ثانیه باز است و کنتور در پایان عدد تجمعی ۳۱۸۵ مترمکعب را نشان می‌دهد. با پروب‌های تکمیلی، هدایت الکتریکی (EC) بر حسب میلی‌زیمنس بر سانتی‌متر و شاخص بی‌واحد اسیدیته (pH) را در ورودی و زه‌آب مقایسه کنید. افزایش هدایت را پیش از تغییر تزریق با نمونهٔ دوم تأیید کنید.",
       "Each valve opens for 180 seconds. The final 3,185 m³ is the cumulative meter reading. Optional probes compare electrical conductivity (EC, mS/cm) and acidity (dimensionless pH) in feed and drainage. Repeat a high drainage reading before adjusting the dosing pump.", true),
   ]),
-  step(3, "climate", yellow, "اقلیم و نور گلخانه", "Climate & light", [96,99,98,88,91], ["ghCool","ghMonitor","ghCo2","ghScreen","ghHeat","greenhouse"], [
+  step(3, "climate", yellow, "اقلیم و نور گلخانه", "Climate & light", [96,99,98,88,91], ["ghMonitor"], [
     topic(5, "دما، رطوبت و دی‌اکسید کربن", "Temperature, humidity & CO₂",
-      "در دمای ۲۸٫۳ درجه و رطوبت نسبی ۵۸٪، کسری فشار بخار هوا (VPD) حدود ۱٫۶۲ کیلوپاسکال است. قاعدهٔ نمایش، دریچه‌ها را می‌بندد و پد و فن‌ها را به‌ترتیب فعال می‌کند. پس از تهویه دوباره بسنجید. دی‌اکسید کربن (CO₂) در نمایش جداگانهٔ پایش ۴۳۶ قسمت در میلیون است.",
-      "At 28.3 °C and 58% relative humidity, air vapour pressure deficit (VPD) is about 1.62 kPa. The demo closes vents, wets the pad and stages fans. Recheck temperature and carbon dioxide (CO₂), shown separately at 436 parts per million (ppm) in the monitoring clip."),
+      "در دمای ۲۸٫۳ درجهٔ سلسیوس و رطوبت نسبی ۵۸٪، کسری فشار بخار هوا (VPD) حدود ۱٫۶۲ کیلوپاسکال است. وضعیت فن، پد و دریچهٔ هر سالن را با این داده‌ها مقایسه کنید. دی‌اکسید کربن ۴۳۶ قسمت در میلیون است.",
+      "At 28.3 °C and 58% relative humidity, air vapour pressure deficit (VPD) is about 1.62 kPa. Compare each room’s fans, wet pads and vents with these readings. The CO₂ widget shows 436 parts per million (ppm)."),
     topic(6, "سایه‌بان و تنظیم انرژی", "Shading & energy",
-      "در پایش گلخانه، روشنایی بیرون ۴۱٫۵ و داخل ۳۱٫۵ کیلولوکس است. در نمایش جداگانه، با روشنایی بیرون ۱۴٫۶ کیلولوکس، فرمان پرده از ۶۲٪ به صفر می‌رسد. روشنایی داخل را دوباره بخوانید تا زمان کار چراغ‌های کمکی را تنظیم کنید.",
-      "The monitoring clip shows 41.5 kilolux (klx) outside and 31.5 klx inside. In the shade demo, 14.6 klx outdoors prompts a change from 62% to 0% on both screens. Recheck indoor light before scheduling supplemental lighting."),
+      "روشنایی بیرون ۴۱٫۵ و داخل ۳۱٫۵ کیلولوکس است. درصد بازشدگی دریچه و موقعیت پرده را در ویجت هر سالن ببینید و پیش از تنظیم نور مکمل، روشنایی داخل را دوباره بسنجید.",
+      "The light widget shows 41.5 kilolux (klx) outside and 31.5 klx inside. Compare screen position and vent opening in each room. Recheck indoor light before scheduling supplemental lighting."),
   ]),
   step(3, "crop-health", orange, "سلامت و پیش‌بینی برداشت", "Crop health & harvest", [], [], [
     topic(7, "تشخیص تنش و آفت", "Spot stress and pests",
@@ -81,25 +81,25 @@ export const steps = [
       "روی بوتهٔ نمونه، دوربین ۸ میوه با قطر تقریبی ۶۲ میلی‌متر می‌بیند. با میانگین وزن ۱۲۰ گرم، برداشت پیش‌بینی‌شده برای چهار روز بعد ۹۶۰ گرم است. پیش از برنامه‌ریزی برداشت، رنگ و وزن واقعی چند میوه را بررسی کنید.",
       "The sample plant has eight fruits about 62 mm across. At an estimated 120 g each, the forecast is 0.96 kg in four days. Check the colour and weight of sampled fruit before scheduling the pick.", true),
   ]),
-  step(3, "energy", plum, "انرژی و هشدار خرابی", "Power & fault alerts", [86,87,88], ["ghAlert"], [
+  step(3, "energy", plum, "انرژی و هشدار خرابی", "Power & fault alerts", [86,87,88], [], [
     topic(9, "برق و سلامت تجهیزات", "Power and equipment status",
-      "در نمونهٔ منبع تغذیه، توان خورشیدی ۳۹ وات، ولتاژ باتری ۱۲٫۶ ولت و شارژ گزارش‌شده ۸۱٪ است. اگر فرمان رله با بازخورد موتور نخواند، برق موتور را بررسی کنید. در نمایش قطع ارتباط حسگر میانی، رسیدن پیام تازه را پس از هشدار تأیید کنید.",
-      "The power sample shows 39 W of solar input, 12.6 V battery voltage and 81% reported charge. If relay command and motor feedback disagree, check motor power. In the centre sensor outage clip, verify recovery after the alert with a fresh timestamp."),
+      "توان خورشیدی ۳۹ وات، ولتاژ باتری ۱۲٫۶ ولت و شارژ ۸۱٪ است. فرمان رله و بازخورد موتور را در کنار هم بخوانید. اگر فرمان روشن است و بازخوردی نیست، منبع تغذیه را بررسی کنید.",
+      "The power widget shows 39 W of solar input, 12.6 V battery voltage and 81% charge. Compare relay output with motor feedback. If the relay is on and the motor is idle, check motor power."),
   ]),
-  step(4, "zoning", plum, "پهنه‌بندی زمین", "Mapping management zones", [], ["office-map","office-farms"], [
+  step(4, "zoning", plum, "پهنه‌بندی زمین", "Mapping management zones", [], [], [
     topic(1, "خاک، شیب و سابقهٔ عملکرد", "Soil, slope & past yields",
       "مرز قطعه، شیب به درصد، بافت خاک و عملکرد به تن در هکتار را روی نقشه کنار هم بگذارید. اگر بخش شیب‌دار پس از آبیاری زودتر خشک می‌شود، با سنجش در عمق یکسان نتیجه را تأیید و زمان‌بندی آن بخش را جدا کنید.",
       "Overlay plot boundaries, slope in percent, soil texture and yield in tonnes per hectare. If the slope dries sooner after watering, confirm the difference with probes at equal depth before assigning a separate irrigation schedule."),
   ]),
-  step(4, "orchard-irrigation", blue, "آبیاری در عمق ریشه", "Root-zone irrigation", [11,88,90,91,101], ["orEt","orMonitor","pivotSoil","orchard","pivot"], [
+  step(4, "orchard-irrigation", blue, "آبیاری در عمق ریشه", "Root-zone irrigation", [11,88,90,91,101], ["orMonitor","pivot"], [
     topic(2, "رطوبت در سه عمق", "Read three depths",
       "در این مثال، تنسیومتر در عمق‌های ۳۰، ۶۰ و ۹۰ سانتی‌متر به‌ترتیب ۲۴، ۳۱ و ۳۶ کیلوپاسکال نشان می‌دهد. کشش بیشتر یعنی ریشه برای جذب آب باید نیروی بیشتری صرف کند. پس از آبیاری، زمان افت کشش در هر لایه را ثبت کنید.",
       "At example depths of 30, 60 and 90 cm, the recorded soil water tensions are 24, 31 and 36 kPa respectively. Higher tension means roots must work harder to extract water. Track when each reading falls after irrigation to see how far water penetrates."),
     topic(3, "پمپ، شیر و مصرف آب", "Pumps, valves & water use",
-      "در نمایش باغ، پمپ روشن می‌شود، فرمان بوستر به ۷۰٪ می‌رسد و شیر قطعه ۱۰۸۰ ثانیه باز می‌ماند. دبی پایانی صفر و عدد تجمعی کنتور ۵۳۷ مترمکعب است. عدد ابتدای نوبت را کم کنید تا مصرف همین قطعه به دست آید.",
-      "The orchard rule starts the pump, sets the booster to 70% and opens the plot valve for 1,080 seconds. Flow returns to 0.0 m³/h and the meter ends at 537 m³. Subtract the opening reading to isolate this plot’s consumption."),
+      "ویجت بوستر فرمان ۷۰٪ و زمان شیر ۱۰۸۰ ثانیه را نشان می‌دهد. در پایان آبیاری، دبی صفر و عدد کنتور ۵۳۷ مترمکعب است. برای یافتن مصرف قطعه، قرائت آغازین را کم کنید.",
+      "The booster widget shows 70% drive output and a valve interval of 1,080 seconds. Flow returns to 0.0 m³/h and the meter ends at 537 m³. Subtract the opening reading to isolate this plot’s consumption."),
   ]),
-  step(4, "field-intelligence", lime, "از هواشناسی تا عملکرد", "From weather to yield", [96,104,105,106,107], ["wxMonitor","wxEt","orFrost","weather"], [
+  step(4, "field-intelligence", lime, "از هواشناسی تا عملکرد", "From weather to yield", [96,104,105,106,107], ["wxMonitor","weather"], [
     topic(4, "هشدارهای محلی", "Local warnings",
       "ایستگاه در نمایش، دمای ۲۴٫۱ درجهٔ سلسیوس، رطوبت نسبی ۴۱٪ و باد ۴٫۹ متر بر ثانیه از جهت ۲۹۰ درجه را گزارش می‌کند. برای هشدار سرما، دمای پایین تاج را هم بسنجید. در برنامهٔ آبیاری، بارش مؤثر را از تبخیر و تعرق روزانه کم کنید.",
       "The station shows 24.1 °C, 41% relative humidity and wind at 4.9 m/s from 290°. Check the lower canopy temperature for local frost risk. For irrigation, compare crop evapotranspiration in mm/day with effective rainfall for the same day."),
@@ -264,13 +264,13 @@ export const steps = [
       "در نمونه، توان موتور ۷۵ کیلووات و دور آن ۱۸۰۰ دور در دقیقه (RPM) است. ساعت کار ۴۹۸ و موعد سرویس نمونه ۵۰۰ ساعت است. تغییر مصرف سوخت را پیش و پس از سرویس در بار و دور یکسان بررسی کنید.",
       "The example engine delivers 75 kW at 1,800 revolutions per minute (RPM). The hour meter reads 498 hours against an illustrative service interval of 500 hours. Compare fuel use under similar loads and speeds before and after maintenance.", true),
   ]),
-  step(9, "storage", sky, "از سردخانه تا بسته‌بندی", "Storage & processing", [96,87,88,109], ["grainAir","orCold"], [
+  step(9, "storage", sky, "از سردخانه تا بسته‌بندی", "Storage & processing", [96,87,88,109], [], [
     topic(3, "سردخانه، انبار و سیلو", "Cold rooms, stores & silos",
-      "رطوبت مطلق هوای سیلو در نمایش ۱۷٫۱ و هوای ورودی ۸٫۹ گرم بر مترمکعب است. اختلاف ۸٫۲ گرم بر مترمکعب فرمان راه‌اندازی مرحله‌ای چهار فن را می‌دهد. روند رطوبت هوا را پیگیری و رطوبت خود غله را جداگانه اندازه‌گیری کنید.",
-      "The demo shows absolute humidity of 17.1 g/m³ in the silo and 8.9 g/m³ in the incoming air. The 8.2 g/m³ difference triggers four fans in sequence. Follow the air readings and measure grain moisture separately."),
+      "رطوبت مطلق هوای سیلو ۱۷٫۱ و هوای ورودی ۸٫۹ گرم بر مترمکعب است. اختلاف ۸٫۲ گرم بر مترمکعب را در کنار رطوبت خود دانه که در این نمونه ۱۳٫۲٪ است بررسی کنید.",
+      "Absolute humidity is 17.1 g/m³ in the silo and 8.9 g/m³ in the incoming air. Compare the 8.2 g/m³ difference with the separate grain moisture reading of 13.2%."),
     topic(4, "کمپرسور و درِ سردخانه", "Compressor & door",
-      "در نمایش سردخانه، دما طی ۳۰۰ ثانیه از ۴٫۶ به ۵٫۱ درجهٔ سلسیوس می‌رسد. قاعده کمپرسور را روشن می‌کند و هشدار می‌فرستد. زمان بسته شدن در را با روند دما و انرژی مصرفی کمپرسور بر حسب کیلووات‌ساعت مقایسه کنید.",
-      "In the cold-room clip, temperature rises from 4.6 to 5.1 °C over 300 seconds. The rule starts the compressor and sends an alert. Check when the door closed, whether the temperature recovered and how many kilowatt-hours the compressor used."),
+      "ویجت سردخانه دو قرائت ۴٫۶ و ۵٫۱ درجهٔ سلسیوس را نشان می‌دهد. وضعیت در و کمپرسور را با دما و رطوبت مقایسه کنید و تغییر دما را در یک بازهٔ ۳۰۰ ثانیه‌ای بسنجید.",
+      "The cold-room widget shows readings of 4.6 and 5.1 °C. Compare door and compressor status with temperature and humidity. Check temperature recovery over a 300-second interval."),
     topic(5, "سورت تصویری", "Visual grading",
       "با یک مرجع اندازه، فاصلهٔ پیکسل‌های تصویر را به میلی‌متر تبدیل کنید. دوربین قطر، رنگ و عیب ظاهری میوه را با معیار هر درجه می‌سنجد. از هر خروجی نمونه بگیرید تا خطای جداسازی یا تغییر نور مشخص شود.",
       "Calibrate the camera against a size reference to convert pixels to millimetres. Sort fruit by diameter, colour and visible defects against the chosen grade. Manually sample each outlet to detect incorrect routing or lighting changes.", true),

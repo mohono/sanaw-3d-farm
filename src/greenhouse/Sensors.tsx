@@ -1,3 +1,5 @@
+import { widgetReading } from "../story/now";
+import { instruments } from "../tour/instruments";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -96,7 +98,7 @@ function ClimateScreen() {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, [canvas]);
-  const last = useRef(-10);
+  const last = useRef<number | string[]>(NaN);
   const draw = () => {
     const g = canvas.getContext("2d")!;
     g.fillStyle = "#0e1a1c";
@@ -130,15 +132,10 @@ function ClimateScreen() {
       g.direction = "ltr";
       g.textAlign = "left";
       g.font = "16px Inter, sans-serif";
-      const fanCount = [0, 1, 2].filter((k) => gh.fanSpeed[c * 3 + k] > 2).length;
-      const lines = [
-        cool ? "MODE  fans + pads" : "MODE  vents + fog",
-        `Fans stage  ${fanCount}/3`,
-        `Pad wet  ${Math.round(gh.padWet[c] * 100)}%`,
-        `Vents  ${Math.round(gh.vent[c] * 100)}%`,
-        `Screen  ${Math.round(gh.screen[c] * 100)}%`,
-        `Fog  ${gh.gate[c] > 0.1 ? "ON" : "off"}`,
-      ];
+      const namesEn = ["Mode", "Fans stage", "Pad wet", "Vents", "Screen", "Fog"];
+      const channel = c===0 ? "tomato" : "cucumber";
+      const lines = (widgetReading(channel) ?? instruments[channel].read(gh.t))
+        .map((value,i)=>namesEn[i]+"  "+value);
       lines.forEach((l, i) => g.fillText(l, x + 10, 112 + i * 30));
     }
     g.direction = "rtl";
@@ -150,8 +147,9 @@ function ClimateScreen() {
   };
   useEffect(draw, []); // eslint-disable-line react-hooks/exhaustive-deps
   useFrame(() => {
-    if (gh.t - last.current < 2) return;
-    last.current = gh.t;
+    const tick = widgetReading("tomato") ?? Math.floor(gh.t / 2);
+    if (tick === last.current) return;
+    last.current = tick;
     draw();
   });
   return (

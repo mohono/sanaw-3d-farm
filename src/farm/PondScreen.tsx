@@ -1,24 +1,27 @@
+import { widgetReading } from "../story/now";
+import { instruments } from "../tour/instruments";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { local, RTL } from "../story/lang";
 import { pondTime } from "./pondClock";
-import { pondAt } from "./pondSim";
+
 
 const title = RTL ? "پرورش ماهی" : "Aquaculture";
 const label = RTL ? "شبیه‌سازی" : "Simulation";
 const focus = new URLSearchParams(location.search).get("focus") === "aquaculture";
 
 function readings(t: number) {
-  const s = pondAt(t);
+  const [aerators,feeder,inlet] = widgetReading("inlet") ?? instruments.inlet.read(t);
+  const [oxygen,temperature,ph,level] = widgetReading("pond") ?? instruments.pond.read(t);
   return [
-    [RTL ? "اکسیژن محلول" : "Dissolved oxygen", local(s.oxygen.toFixed(2)) + " mg/L"],
-    [RTL ? "دمای آب" : "Water temperature", local(s.temperature.toFixed(1)) + " °C"],
-    ["pH", local(s.ph.toFixed(2))],
-    [RTL ? "سطح آب" : "Water level", local(s.level.toFixed(1) + "%")],
-    [RTL ? "هواده‌های روشن" : "Aerators running", local(s.resting ? "3 / 4" : "4 / 4")],
-    [RTL ? "غذاده خودکار" : "Feeder", RTL ? (s.feeding ? "فعال" : "آماده") : (s.feeding ? "Feeding" : "Idle")],
-    [RTL ? "شیر ورودی" : "Inlet valve", RTL ? (s.inlet ? "باز" : "بسته") : (s.inlet ? "Open" : "Closed")],
+    [RTL ? "اکسیژن محلول" : "Dissolved oxygen", local(oxygen)],
+    [RTL ? "دمای آب" : "Water temperature", local(temperature)],
+    ["pH", local(ph)],
+    [RTL ? "سطح آب" : "Water level", local(level)],
+    [RTL ? "هواده‌های روشن" : "Aerators running", local(aerators)],
+    [RTL ? "غذاده خودکار" : "Feeder", RTL ? (feeder === "FEED" ? "فعال" : "آماده") : (feeder === "FEED" ? "Feeding" : "Idle")],
+    [RTL ? "شیر ورودی" : "Inlet valve", RTL ? (inlet === "OPEN" ? "باز" : "بسته") : (inlet === "OPEN" ? "Open" : "Closed")],
   ];
 }
 
@@ -32,12 +35,13 @@ export function PondScreen({ position }: { position: [number, number, number] })
     map.colorSpace = THREE.SRGBColorSpace;
     return map;
   }, []);
-  const last = useRef(NaN);
+  const last = useRef<number | string[]>(NaN);
   useEffect(() => () => texture.dispose(), [texture]);
   useFrame(({camera}) => {
     const t = Math.floor(pondTime() * 2) / 2;
-    if (t === last.current || Math.hypot(camera.position.x - position[0], camera.position.z - position[2]) > 60) return;
-    last.current = t;
+    const tick = widgetReading("pond") ?? t;
+    if (tick === last.current || Math.hypot(camera.position.x - position[0], camera.position.z - position[2]) > 60) return;
+    last.current = tick;
     const g = texture.image.getContext("2d")!;
     g.fillStyle = "#0a282c";
     g.fillRect(0, 0, 768, 512);

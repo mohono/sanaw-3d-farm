@@ -17,8 +17,8 @@ export const siteShots: Record<string,Shot[]> = {
   ],
   platform:[
     shot(1,"دفتر و شبکه","Farm office",views.platform),
-    shot(1,"نقشه و دسترسی دوربین","Map & camera access",[133.79,2.78,166.85,133.25,2.49,165,45],{...office,demo:"office-map"}),
-    shot(2,"اپراتور و گزارش شیفت","Operator & shift log",[133.82,2.79,168.23,133.78,2.29,165,49],{...office,demo:"office-reports"}),
+    shot(1,"نقشه و دسترسی دوربین","Map & camera access",[133.79,2.78,166.85,133.25,2.49,165,45],office),
+    shot(2,"اپراتور و گزارش شیفت","Operator & shift log",[133.82,2.79,168.23,133.78,2.29,165,49],office),
     shot(3,"تعریف دستگاه","Device definition",[135.35,2.85,166.41,135.78,2.59,165,43],office),
   ],
   hardware:[
@@ -40,8 +40,8 @@ export const siteShots: Record<string,Shot[]> = {
   ],
   climate:[
     shot(5,"فن و پد","Fans & pad",views.climate),
-    shot(5,"پایش اقلیم","Climate monitoring",views["crop-health"],{demo:"ghMonitor"}),
-    shot(6,"پردهٔ سایه‌بان","Shade screen",[-20,2.8,24,-28,6.2,-4,52],{demo:"ghScreen"}),
+    shot(5,"پایش اقلیم","Climate monitoring",views["crop-health"]),
+    shot(6,"پردهٔ سایه‌بان","Shade screen",[-20,2.8,24,-28,6.2,-4,52]),
     shot(6,"نور مکمل","LED lighting",[-41,3.49,39.12,-41,4.45,35.8,53],tomato),
   ],
   "crop-health":[
@@ -83,7 +83,7 @@ export const siteShots: Record<string,Shot[]> = {
   storage:[
     shot(3,"پایش سیلو","Silo monitoring",views.storage),
     shot(3,"رطوبت دانه","Grain moisture",[165.7,2.19,-169.4,165,1.38,-172,42]),
-    shot(4,"درب و کمپرسور","Door & compressor",[-196.2,2.4,105.4,-201,1.8,103.4,48],{demo:"orCold"}),
+    shot(4,"درب و کمپرسور","Door & compressor",[-196.2,2.4,105.4,-201,1.8,103.4,48]),
     shot(5,"دوربین سورت","Optical grader",[-33.27,2.02,69.94,-33.5,1.59,67.18,48],line),
     shot(6,"شست‌وشو و خشک‌کن","Washer & dryer",[-29.33,2.61,71.69,-29.65,1.4,67.16,46],line),
     shot(7,"ترازو و چاپگر","Scale & printer",[-35.75,1.78,75.99,-36,1.31,74.18,46],line),

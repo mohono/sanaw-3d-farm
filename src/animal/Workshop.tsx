@@ -11,9 +11,7 @@ export const steel = "#abbcc2",
   dark = "#213440",
   teal = "#168881",
   white = "#f7f1df",
-  amber = "#ffac27",
-  red = "#df462d",
-  blue = "#338bc5";
+  amber = "#ffac27";
 export type XYZ = [number, number, number];
 export const sides = [-1, 1];
 export const cycle = (v: number) => v - Math.floor(v);
@@ -43,11 +41,6 @@ export class Model {
     for (let i = 0; i < 5; i++) this.box(dark, x, y + (i * 0.16 - 0.2) * s, z + 0.245 * s, s * 0.75, 0.065 * s, 0.025 * s);
     this.box(c, x, y - 0.48 * s, z + 0.25 * s, s * 0.78, s * 0.15, s * 0.04);
     this.pipe(dark, [x, y - 0.68 * s, z], [x, y - 0.88 * s, z], s * 0.12);
-  }
-  mount(x: number, y: number, z: number, w: number) {
-    this.pipe(steel, [x, 0, z - w * 0.1], [x, y, z - w * 0.1], w * 0.043);
-    this.box(dark, x, y, z - w * 0.066, w * 0.86, w * 0.54, w * 0.11);
-    this.box(teal, x, w * 0.017, z - w * 0.1, w * 0.26, w * 0.034, w * 0.25);
   }
   build() {
     return mergeGeometries(this.parts);

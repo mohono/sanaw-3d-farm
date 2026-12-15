@@ -5,7 +5,7 @@ import { BackSide, Color, Fog, MathUtils } from "three";
 import { Meter } from "../tour/Meter";
 import { Camera, Motion, Rotor, Solid, Stream, amber, blue, ink, ivory, steel, teal, type Model } from "../showcase/model";
 import { dock, pond, pondCentre, reservoir } from "./layout";
-import { population, tip } from "./fishSim";
+import { tip } from "./fishSim";
 import { pondAt } from "./pondSim";
 import { pondTime } from "./pondClock";
 
@@ -86,17 +86,15 @@ export function PondLab({base}:{base:number}) {
     <Underwater base={base}/>
     <Near rect={{x0:-53,x1:-29,z0:180,z1:202}} r={90}>
       <Solid build={lab}/>
-      <Meter position={[chemistry,4,187.033]} width={1.28} title={["آزمایش آب","Water tests"]}
-        rows={["EC 480 µS/cm · 6 NTU","TDS 310 mg/L · 0.3 ppt","TAN 0.12 mg/L","NO₂-N 0.03 mg/L"]}/>
-      <Meter position={[biomass,4,187.033]} width={1.28} title={["رشد ماهی","Growth"]}
-        rows={() => [population.length+" × 600 g",population.length*.6+" kg · FCR 1.4","9.6 kg/day",pondAt(pondTime()).feeding ? "● FEED" : "○ IDLE"]}/>
+      <Meter position={[chemistry,4,187.033]} width={1.28} station="chemistry" />
+      <Meter position={[biomass,4,187.033]} width={1.28} station="growth" input={pondTime} />
       <Camera at={[tip+.34,1.47,188.7]} yaw={1.02} tilt={-.06}/>
       <Motion at={[tip+.24,deck+.37,188]} run={o=>{o.rotation.y=pondAt(pondTime()).feeding ? pondTime()*21 : 0;}}>
         <Solid build={m=>{m.box(amber,0,.014,0,.48,.032,.045);m.box(amber,0,.014,0,.045,.032,.48);}}/>
       </Motion>
       <Solid build={filter}/>
       <Rotor at={[-49.73,2.39,198.82]} rate={t=>t*8} size={1.38}/>
-      <Meter position={[-49.66,3.81,198.33]} width={.92} title={["گردش آب","Recirculation"]} rows={["14 m³/h","1.5 kW"]}/>
+      <Meter position={[-49.66,3.81,198.33]} width={.92} station="filterPump" />
       <Stream count={62} color="#b4e8e7" radius={.036} move={(o,i,t)=>{
         const u=(i/62+t*1.95)%1;
         o.position.set(-46+.066*Math.sin(i*8),2.88-.83*u*u,197.7+.065*Math.cos(i*13));

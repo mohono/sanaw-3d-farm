@@ -7,7 +7,7 @@ import { createServer } from "vite";
 
 globalThis.location ??= { search: "" };
 globalThis.document ??= { createElement: () => ({ getContext: () => null, width: 0, height: 0 }) };
-const vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
+const vite = await createServer({ cacheDir: "node_modules/.vite-checks", server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true, include: [] } });
 try {
   const L = await vite.ssrLoadModule("/src/farm/logistics.ts");
   const R = await vite.ssrLoadModule("/src/farm/route.ts");

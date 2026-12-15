@@ -9,6 +9,7 @@ import { farmClock } from "../kit/clock";
 import { groundAt } from "../land/terrain";
 import { local, RTL } from "../story/lang";
 import type { Shot } from "./shot";
+import { fishLengthCm, plotIndex, plotYield, speedLabel } from "./instruments";
 
 const leaders = makeLeaders();
 const point = new Vector3();
@@ -60,7 +61,7 @@ export function annotate(canvas:HTMLCanvasElement, camera:PerspectiveCamera, lay
   }
   if (layer==="zones" || layer==="health") {
     const health=layer==="health";
-    const values=health?["0.72","0.39","0.61","0.77"]:["22","16","20","24"];
+    const values=health?plotIndex:plotYield;
     for(const [i,c] of [sea,sun,"#7ed1ff",sea].entries()){
       const x=-256+80*(i%2),z=i<2?-182:-49;
       rect(x,z,76,129,c,health?"NDVI  "+values[i]:values[i]+" t/ha");
@@ -78,7 +79,7 @@ export function annotate(canvas:HTMLCanvasElement, camera:PerspectiveCamera, lay
     rect(a,lo,passWidth,hi-lo,sea,"",1.3);
     rect(a+(pass===0?1:-1)*passWidth,lo,passWidth,hi-lo,sun,"",1.3);
     dot([x,groundAt(x,z)+4,z],5,sea);
-    label(w/2,50,local((farm.combine.v*3.6).toFixed(1)+" km/h   ·   "+passWidth.toFixed(2)+" m"));
+    label(w/2,50,local(speedLabel(farm.combine.v)+"   ·   "+passWidth.toFixed(2)+" m"));
   } else if (layer==="network" || layer==="route") {
     const routes:Coord[][]=layer==="route"
       ? [[[-17,2,71],[15,2,71],[15,2,90],[95,2,90],[95,2,319]]]
@@ -111,7 +112,7 @@ export function annotate(canvas:HTMLCanvasElement, camera:PerspectiveCamera, lay
     if (best) {
       const {x,y,size,radius:r}=best;
       g.strokeStyle=sea;g.lineWidth=1.5;g.strokeRect(x-r,y-r*.4,2*r,.8*r);
-      label(x,y-r*.4-18,local((RTL?"طول تقریبی ":"Length ≈ ")+Math.round(size*77)+" cm"));
+      label(x,y-r*.4-18,local((RTL?"طول تقریبی ":"Length ≈ ")+fishLengthCm(size)+" cm"));
     }
   }
 }
