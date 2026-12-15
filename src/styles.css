@@ -26,6 +26,33 @@ body,
   background: radial-gradient(120% 90% at 50% 35%, var(--bg-bottom) 0%, var(--bg-top) 100%);
 }
 
+.farm-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.farm-loading::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  border: 3px solid #16644426;
+  border-top-color: #166444;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .farm-loading::before { animation: farm-loading-spin 0.9s linear infinite; }
+}
+
+@keyframes farm-loading-spin {
+  to { transform: rotate(1turn); }
+}
+
 .topbar {
   position: fixed;
   top: 16px;

@@ -261,9 +261,10 @@ function groundMaterial() {
 }
 
 /** The farmland: hand-drawn fields near the farm, patchwork beyond, fading into the haze. */
-export function Landscape() {
+export function Landscape({ onReady }: { onReady?: () => void }) {
   const geometry = useMemo(terrainGeometry, []);
   const material = useMemo(groundMaterial, []);
   useFrame((s) => (wind.uniforms.uTime.value = cloudClock.x = s.clock.elapsedTime));
-  return <mesh geometry={geometry} material={material} receiveShadow />;
+  // Fiber ignores undefined props, so explicitly restore Three's default after startup.
+  return <mesh geometry={geometry} material={material} receiveShadow onAfterRender={onReady ?? THREE.Mesh.prototype.onAfterRender} />;
 }

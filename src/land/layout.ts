@@ -214,14 +214,15 @@ export function inPolygon(x: number, z: number, pts: Pt[]) {
 
 /** Distance from (x, z) to a polyline. */
 export function distToLine(x: number, z: number, line: Pt[]) {
-  let best = Infinity;
+  let bestSquared = Infinity;
   for (let i = 0; i < line.length - 1; i++) {
     const [ax, az] = line[i], [bx, bz] = line[i + 1];
     const dx = bx - ax, dz = bz - az;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)));
+    const ex = x - (ax + dx * t), ez = z - (az + dz * t);
+    bestSquared = Math.min(bestSquared, ex * ex + ez * ez);
   }
-  return best;
+  return Math.sqrt(bestSquared);
 }
 
 /** Distance from (x, z) to the nearest track centre line. */

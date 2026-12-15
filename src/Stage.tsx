@@ -145,7 +145,7 @@ const LOW_BOUNDS: [number, number] = [9, 14];
 const MAX_DROPS = 2;
 
 /** The hero shot: real photographed sky and horizon, matched sun and haze, the land, and a camera-feed finish. */
-export function Stage() {
+export function Stage({ onReady }: { onReady?: () => void }) {
   const chroma = useMemo(() => new THREE.Vector2(0.0006, 0.0004), []);
   const [tier, setTier] = useState<Tier>(detectTier);
   const [dpr, setDpr] = useState(1);
@@ -190,7 +190,7 @@ export function Stage() {
         {/* image-based light from the same panorama, turned to match the dome */}
         <Environment files={REAL ? "/hdri/goegap_1k.hdr" : "/hdri/straw_1k.hdr"} environmentIntensity={REAL ? 0.78 : 0.7} environmentRotation={[0, -uOffset * Math.PI * 2 + Math.PI / 2, 0]} />
         <Sun tier={tier} />
-        <Part name="land"><Landscape /></Part>
+        <Part name="land"><Landscape onReady={onReady} /></Part>
         <Part name="wheat"><Wheat /></Part>
         <Part name="farm"><Farm tier={tier} /></Part>
         <Part name="verges"><Verges /></Part>

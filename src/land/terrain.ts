@@ -42,9 +42,9 @@ function naturalHeightAt(x: number, z: number) {
   const flat = 1 - smooth(0, 60, Math.hypot(zx, zz));
   // farther away: wider rolling land, then low hills
   const d = Math.hypot(x, z + 100);
-  const rolling = smooth(500, 1200, d) * (fbm(x / 700, z / 700) - 0.45) * 22;
+  const rolling = d <= 500 ? 0 : smooth(500, 1200, d) * (fbm(x / 700, z / 700) - 0.45) * 22;
   // kept low so they stay under the photographed horizon line
-  const hills = smooth(1400, 2400, d) * fbm(x / 1100 + 7, z / 1100 + 3) * 24;
+  const hills = d <= 1400 ? 0 : smooth(1400, 2400, d) * fbm(x / 1100 + 7, z / 1100 + 3) * 24;
   return (near + rise) * (1 - flat) + rolling + hills;
 }
 
@@ -60,7 +60,12 @@ function baseHeightAt(x: number, z: number) {
   let h = naturalHeightAt(x, z);
   for (let i = 0; i < pads.length; i++) {
     const p = pads[i];
-    const d = Math.hypot(Math.max(0, p.x0 - x, x - p.x1), Math.max(0, p.z0 - z, z - p.z1));
+    // Most samples are outside the pad's blend margin on at least one axis.
+    const dx = Math.max(0, p.x0 - x, x - p.x1);
+    if (dx >= p.blend) continue;
+    const dz = Math.max(0, p.z0 - z, z - p.z1);
+    if (dz >= p.blend) continue;
+    const d = Math.hypot(dx, dz);
     if (d < p.blend) h += (padLevels[i] - h) * (1 - smooth(0, p.blend, d));
   }
   return h;
