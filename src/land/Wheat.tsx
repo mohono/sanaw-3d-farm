@@ -51,7 +51,7 @@ export const groundAlpha = GROUND_CARDS ? noiseCut(4096, 448) : "";
 let groundCards: THREE.Texture | null = null;
 export function groundCardsTexture() {
   if (!groundCards) {
-    groundCards = new THREE.TextureLoader().load("/real/crop/ground/cards.webp");
+    groundCards = new THREE.TextureLoader().load(import.meta.env.BASE_URL + "real/crop/ground/cards.webp");
     groundCards.colorSpace = THREE.SRGBColorSpace;
     groundCards.anisotropy = 8;
   }
@@ -64,7 +64,7 @@ let realCards: THREE.Texture | null = null;
 export function wheatTexture() {
   if (CARD_CELLS > 1) {
     if (!realCards) {
-      realCards = new THREE.TextureLoader().load("/real/crop/wheat/cards.webp");
+      realCards = new THREE.TextureLoader().load(import.meta.env.BASE_URL + "real/crop/wheat/cards.webp");
       realCards.colorSpace = THREE.SRGBColorSpace;
       realCards.anisotropy = 8;
     }

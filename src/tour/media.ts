@@ -26,7 +26,7 @@ export function clipsFor(step: Step, subject = 0): Clip[] {
   const widgets = dashboard[step.id][subject].map((id) => ({
     id,
     title: widgetSamples[id],
-    path: "/platform/widgets/" + LANG + "/" + id,
+    path: import.meta.env.BASE_URL + "platform/widgets/" + LANG + "/" + id,
     rec: sample,
     lang: LANG,
     widget: true,
@@ -38,7 +38,7 @@ export function clipsFor(step: Step, subject = 0): Clip[] {
         const key = lang + "/" + theme + "/" + id;
         const rec = files["../story/rec/" + key + ".json"];
         const title = lang === LANG ? names[id] : tx(names[id].fa, names[id].en + " (Persian)");
-        if (rec) return [{ id, title, path: "/platform/rec/" + key, rec, lang, widget: false }];
+        if (rec) return [{ id, title, path: import.meta.env.BASE_URL + "platform/rec/" + key, rec, lang, widget: false }];
       }
     }
     return [];

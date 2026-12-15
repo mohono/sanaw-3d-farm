@@ -30,7 +30,7 @@ export function App() {
     </div>
     {touring ? <Suspense fallback={null}><Presentation ready={!loading} onExit={navigate} /></Suspense> : <>
       <header className="topbar" dir="ltr">
-        <img src="/logo.svg" alt="" width={36} height={18} />
+        <img src={import.meta.env.BASE_URL + "logo.svg"} alt="" width={36} height={18} />
         <span className="brand">SANAW</span>
         <span className="product">Virtual Farm</span>
         <a className="start-tour" href={tourLink(true)} onClick={navigate}>{RTL ? "شروع تور" : "Start Tour"} <span aria-hidden>▶</span></a>

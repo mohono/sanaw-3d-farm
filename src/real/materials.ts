@@ -8,7 +8,7 @@ import { MAX_QUALITY } from "./flag";
 
 const loader = new THREE.TextureLoader();
 const load = (name: string, kind: "diff" | "nor" | "rough", repeat: number, rotate = 0) => {
-  const t = loader.load(`/real/tex/${name}_${kind}.jpg`);
+  const t = loader.load(`${import.meta.env.BASE_URL}real/tex/${name}_${kind}.jpg`);
   if (kind === "diff") t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat, repeat);

@@ -170,8 +170,8 @@ function canopyGeometry() {
 function canopyMaterial() {
   const m = new THREE.MeshStandardMaterial({ map: tex("withered_grass", "diff"), roughness: 0.9 });
   const ears = earsTexture();
-  const tile = USE_TILE ? tileTexture("/real/crop/wheat/colour.jpg", true) : null;
-  const tileNH = USE_TILE ? tileTexture("/real/crop/wheat/nh.png", false) : null;
+  const tile = USE_TILE ? tileTexture(import.meta.env.BASE_URL + "real/crop/wheat/colour.jpg", true) : null;
+  const tileNH = USE_TILE ? tileTexture(import.meta.env.BASE_URL + "real/crop/wheat/nh.png", false) : null;
   const camW = { value: new THREE.Vector3() };
   m.onBeforeRender = (_r, _s, camera) => void camW.value.copy(camera.position);
   m.onBeforeCompile = (sh) => {

@@ -46,7 +46,7 @@ function terrainGeometry() {
  */
 /** The cut field from real geometry (tools/crop/ground.py), a seamless tile, in the realistic version. */
 function stubbleTile() {
-  const t = new THREE.TextureLoader().load("/real/crop/ground/stubble.jpg");
+  const t = new THREE.TextureLoader().load(import.meta.env.BASE_URL + "real/crop/ground/stubble.jpg");
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;

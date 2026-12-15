@@ -44,13 +44,13 @@ async function loadPack(name: string, url: string) {
 /** Read the machines' files before the scene mounts. A missing file only means that machine stays code-built. */
 export async function preloadReal(onProgress?: (done: number, total: number) => void) {
   await MeshoptDecoder.ready;
-  const res = await fetch("/real/manifest.json").catch(() => null);
+  const res = await fetch(import.meta.env.BASE_URL + "real/manifest.json").catch(() => null);
   const names: string[] = res?.ok ? await res.json() : [];
   let done = 0;
   await Promise.all(
     names.map(async (n) => {
       try {
-        await loadPack(n, `/real/machines/${n}.glb`);
+        await loadPack(n, `${import.meta.env.BASE_URL}real/machines/${n}.glb`);
       } catch (e) {
         console.warn("[real] no model for", n, e);
       }
@@ -77,5 +77,5 @@ export async function preloadScenes() {
       console.warn("[real] no scene for", name, e);
     }
   };
-  await Promise.all([...PROPS.map((n) => read(n, `/real/props/${n}.glb`)), ...WALKERS.map((n) => read(n, `/real/people/${n}.glb`))]);
+  await Promise.all([...PROPS.map((n) => read(n, `${import.meta.env.BASE_URL}real/props/${n}.glb`)), ...WALKERS.map((n) => read(n, `${import.meta.env.BASE_URL}real/people/${n}.glb`))]);
 }

@@ -185,7 +185,7 @@ export function Stage({ onReady, touring }: { onReady?: () => void; touring: boo
       <Suspense fallback={null}>
         <Part name="sky"><SkyDome /></Part>
         {/* image-based light from the same panorama, turned to match the dome */}
-        <Environment files={REAL ? "/hdri/goegap_1k.hdr" : "/hdri/straw_1k.hdr"} environmentIntensity={REAL ? 0.78 : 0.7} environmentRotation={[0, -uOffset * Math.PI * 2 + Math.PI / 2, 0]} />
+        <Environment files={import.meta.env.BASE_URL + (REAL ? "hdri/goegap_1k.hdr" : "hdri/straw_1k.hdr")} environmentIntensity={REAL ? 0.78 : 0.7} environmentRotation={[0, -uOffset * Math.PI * 2 + Math.PI / 2, 0]} />
         <Sun tier={tier} />
         <Part name="land"><Landscape onReady={onReady} /></Part>
         <Part name="wheat"><Wheat /></Part>

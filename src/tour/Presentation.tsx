@@ -212,7 +212,7 @@ function Contents({ index, go, dismiss }: { index: number; go: (n: number) => vo
 // In the WebGL fallback keep the last picture visible until the next one decodes.
 function Still({ id, title }: { id: string; title: string }) {
   const [previous, setPrevious] = useState(id);
-  const folder = RTL ? "/tour/" : "/tour/en/";
+  const folder = import.meta.env.BASE_URL + (RTL ? "tour/" : "tour/en/");
   return (
     <>
       {previous !== id && <img className="still-base" src={folder + previous + ".webp"} alt="" />}
@@ -438,7 +438,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
           </>
         )}
         <div className="signature" dir="ltr">
-          <img src="/logo.svg" alt="" width="34" height="17" /> SANAW
+          <img src={import.meta.env.BASE_URL + "logo.svg"} alt="" width="34" height="17" /> SANAW
         </div>
         {illustrated && new URLSearchParams(location.search).get("lite") === "1" && (
           <button className="full-scene" onClick={chooseFull}>

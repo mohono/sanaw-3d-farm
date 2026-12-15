@@ -71,8 +71,8 @@ export function SkyDome() {
       depthWrite: false,
       fog: false,
       uniforms: {
-        uPano: { value: load(REAL ? "/sky/real_pano.jpg" : "/sky/pano.jpg") },
-        uCrop: { value: load(REAL ? "/sky/real_band.jpg" : "/sky/horizon.jpg") },
+        uPano: { value: load(import.meta.env.BASE_URL + (REAL ? "sky/real_pano.jpg" : "sky/pano.jpg")) },
+        uCrop: { value: load(import.meta.env.BASE_URL + (REAL ? "sky/real_band.jpg" : "sky/horizon.jpg")) },
         uOffset: { value: uOffset },
         uCrop0: { value: new THREE.Vector4(c.u0, c.u1, c.e0, c.e1) },
         uHaze: { value: new THREE.Color(sky.haze) },

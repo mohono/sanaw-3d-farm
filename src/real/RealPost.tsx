@@ -23,7 +23,7 @@ export function RealPost() {
   const chroma = useMemo(() => new THREE.Vector2(0.0004, 0.00028), []);
 
   const pano = useMemo(() => {
-    const t = new THREE.TextureLoader().load("/sky/real_pano.jpg");
+    const t = new THREE.TextureLoader().load(import.meta.env.BASE_URL + "sky/real_pano.jpg");
     t.colorSpace = THREE.SRGBColorSpace;
     t.generateMipmaps = true;
     t.minFilter = THREE.LinearMipmapLinearFilter;

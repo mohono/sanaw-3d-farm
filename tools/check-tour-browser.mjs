@@ -1,9 +1,11 @@
-// Run against npm run dev. Supply a port and optionally --3d to exercise WebGL.
+// Supply a port or a full base URL with a trailing slash. Use --equipment for production WebGL.
 import assert from "node:assert/strict";
 import puppeteer from "puppeteer-core";
 import { readFileSync } from "node:fs";
 const ids = Object.keys(JSON.parse(readFileSync("src/tour/views.json")));
-const base = "http://127.0.0.1:" + (process.argv[2] || 5180) + "/?";
+const target = process.argv[2] || "5180";
+const site = new URL(/^\d+$/.test(target) ? "http://127.0.0.1:" + target + "/" : target);
+const base = site.href + "?";
 const browser = await puppeteer.launch({
   executablePath: "/usr/bin/google-chrome", headless: true,
   env:{...process.env,__NV_PRIME_RENDER_OFFLOAD:"1",__GLX_VENDOR_LIBRARY_NAME:"nvidia",__EGL_VENDOR_LIBRARY_FILENAMES:"/usr/share/glvnd/egl_vendor.d/10_nvidia.json"},
@@ -17,7 +19,10 @@ try {
   await page.evaluateOnNewDocument(()=>{window.WebSocket=class extends EventTarget {send(){} close(){}}});
   page.setDefaultTimeout(120000);
   page.on("pageerror", e => {console.error(e.message); errors.push(e.message)});
-  page.on("response", r => {if(r.status()>=400 && r.url().startsWith("http://127.")) errors.push(r.url())});
+  page.on("response", r => {
+    const url = new URL(r.url());
+    if (url.origin === site.origin && (r.status() >= 400 || !url.pathname.startsWith(site.pathname))) errors.push(r.url());
+  });
   const open = async q => page.goto(base + q, {waitUntil:"domcontentloaded"});
   const step = async id => page.waitForSelector('[data-step="' + id + '"]');
   const screenshot = async id => {

@@ -9,7 +9,7 @@ import { treeSlug, type Spec } from "./treeSpecs";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const texLoader = new THREE.TextureLoader();
-const BASE = "/real/trees";
+const BASE = import.meta.env.BASE_URL + "real/trees";
 
 export type TreeVariant = { bark: THREE.Mesh; leaves: THREE.Mesh; height: number; update: (t: number) => void };
 
