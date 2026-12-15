@@ -1,4 +1,5 @@
 import { Stage } from "./Stage";
+import { PondReadings } from "./farm/PondScreen";
 import { Caption } from "./story/Caption";
 import { Dock } from "./story/Dock";
 import { Loader } from "./tour/Loader";
@@ -16,6 +17,7 @@ export function App() {
         <span className="brand">SANAW</span>
         <span className="product">Virtual Farm</span>
       </header>
+      <PondReadings />
       {TOUR && <Dock />}
       {TOUR && <Caption />}
       {TOUR && <TourRail />}

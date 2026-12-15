@@ -595,7 +595,7 @@ export const MOMENTS: Record<MomentId, Moment> = {
       { en: "Irrigation overlay that colours sections from recent readings", fa: "لایهٔ آبیاری که بخش‌ها را بر اساس خوانش‌های اخیر رنگ می‌کند" },
       { en: "Draw lands and sections on the map; areas in hectares", fa: "رسم زمین‌ها و بخش‌ها روی نقشه؛ مساحت به هکتار" },
     ],
-    tags: ["land.A", "land.B", "land.C", "land.D", ...STATIONS, "gateway"],
+    tags: ["land.A", "land.B", "land.C", "land.D", "land.pond", ...STATIONS, "gateway"],
     cloud: SKY_OFFICE,
     lands: true,
   }),

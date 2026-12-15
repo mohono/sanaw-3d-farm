@@ -5,7 +5,9 @@ import { chapters, chapterStart, DURATION, momentSpans } from "./chapters";
 function startAt() {
   const at = typeof location !== "undefined" ? new URLSearchParams(location.search).get("at") : null;
   if (!at) return 0;
+  const chapter = chapters.findIndex(c => c.id === at);
   const span = momentSpans.find((m) => m.id === at);
+  if (!span && chapter >= 0) return chapterStart[chapter];
   return Math.max(0, span ? span.t0 - 3 : Number(at) || 0);
 }
 
@@ -33,6 +35,9 @@ export const tour = {
     let c = 0;
     for (let i = 0; i < chapterStart.length; i++) if (this.time >= chapterStart[i]) c = i;
     return c;
+  },
+  elapsedFrom(id: string) {
+    return this.time - chapterStart[this.chapterNames.indexOf(id)];
   },
   setPlaying(p: boolean) {
     this.playing = p;

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { building, hoop, rail, slabM, vcyl, type SP } from "../kit/build";
 import { farmClock } from "../kit/clock";
 import { storyOn } from "../story/now";
-import { hubShift as H, pumpPad, reservoir, well } from "./layout";
+import { booster, hubShift as H, pumpPad, reservoir, well } from "./layout";
 import { box3, Parts, tube, V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
 import { groundAt } from "../land/terrain";
@@ -77,7 +77,15 @@ function build() {
   p.add("galv", vcyl(wx + 6.1, wz, cy, cy + 0.45, 0.02, 6));
   p.add("white", new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16).rotateX(Math.PI / 2).translate(wx + 6.1, cy + 0.52, wz + 0.02));
   p.add("dark", vcyl(wx + 6.5, wz, cy, cy + 0.35, 0.03, 8));
-  // up the berm, over the crest, and down to pour into the reservoir
+  // Tee upstream of the pond valve. Only the irrigation branch connects to the booster.
+  const tee = wx + 8.6, suctionZ = booster.z + 2.5;
+  p.add("galv", tube(V(tee, cy, wz), V(tee, y + 0.9, suctionZ), R, 16));
+  flange(p, tee + 0.85, cy, wz);
+  flange(p, tee + 1.25, cy, wz);
+  p.add("blue", vcyl(tee + 1.05, wz, cy, cy + 0.42, 0.12));
+  p.add("teal", box3(tee + 0.81, tee + 1.29, cy + 0.4, cy + 0.73, wz - 0.16, wz + 0.16));
+  p.add("dark", tube(V(tee + 1.05, cy + 0.52, wz + 0.16), V(tee + 1.05, y, wz + 0.34), 0.02));
+  // up the berm, over the crest, and down to pour into the pond
   const rx = reservoir.x0, top = y + reservoir.crest + 0.18;
   run(wx + 8.6, rx - 4.6);
   p.add("galv", tube(V(rx - 4.6, cy, wz), V(rx - 1.4, top, wz), R, 16));

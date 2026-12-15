@@ -1,6 +1,6 @@
 import { FARM_NAME, faNum, paintedTexture, TEAL } from "../kit/signs";
-import { fieldA, fieldB, maizeRadius, pivot, pumpPad, reservoir, reservoir2, weatherPlot, yard } from "../farm/layout";
-import { tracks } from "../land/layout";
+import { feedYard, fieldA, maizeRadius, pivot, pond, pumpPad, weatherPlot, yard } from "../farm/layout";
+import { fieldBOutline, tracks } from "../land/layout";
 import { greenhouseLot, shell } from "../greenhouse/layout";
 import { lot as orchardLot, yard as orchardYard } from "../orchard/layout";
 import { estate, hq, mainGate, mainRoadX, ring, solar } from "./layout";
@@ -54,19 +54,20 @@ export function mapTexture() {
     rect(shell, "#aebcc4", "#7f8d95");
     rect({ x0: fieldA.x0, x1: fieldA.x1, z0: fieldA.z0, z1: fieldA.z1 }, "#e3c77e", "#b39550");
     rect(yard, "#c9c6bd", "#8f8b80");
-    rect(fieldB, "#d9cfa6", "#b0a378");
-    g.save();
     g.beginPath();
-    g.rect(X(fieldB.x0), Y(fieldB.z0), (fieldB.x1 - fieldB.x0) * s, (fieldB.z1 - fieldB.z0) * s);
-    g.clip();
+    fieldBOutline.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z)));
+    g.closePath();
+    g.fillStyle = "#d9cfa6";
+    g.fill();
+    g.strokeStyle = "#b0a378";
+    g.stroke();
     g.fillStyle = "#6f9a48";
     g.beginPath();
     g.arc(X(pivot.x), Y(pivot.z), maizeRadius * s, 0, Math.PI * 2);
     g.fill();
-    g.restore();
     rect(pumpPad, "#c9c6bd");
-    rect(reservoir, "#4b7fa6");
-    rect(reservoir2, "#4b7fa6");
+    rect(feedYard, "#c9c6bd");
+    rect(pond, "#267f85");
     rect(hq.pad, "#d6d2c6");
     rect(hq.office, TEAL);
     rect(hq.house, "#9a8a74");
@@ -85,9 +86,9 @@ export function mapTexture() {
     g.beginPath();
     g.moveTo(X(mainRoadX), Y(estate.z1));
     g.lineTo(X(mainRoadX), Y(ring.z0));
-    for (const [start, end] of [tracks.orchard, tracks.greenhouse, tracks.pivotRoad, tracks.west]) {
+    for (const [start, ...points] of [tracks.orchard, tracks.greenhouse, tracks.pivotRoad, tracks.west, tracks.hub, tracks.feed]) {
       g.moveTo(X(start[0]), Y(start[1]));
-      g.lineTo(X(end[0]), Y(end[1]));
+      for (const [x, z] of points) g.lineTo(X(x), Y(z));
     }
     g.stroke();
 
@@ -132,7 +133,7 @@ export function mapTexture() {
       g.fillStyle = "#47544f";
       g.fillText(en, cx, y + 16);
     };
-    margin("ایستگاه آب", "WATER HUB", pumpPad.x1 - 6, (pumpPad.z0 + pumpPad.z1) / 2);
+    label("پرورش ماهی", "AQUACULTURE", ...mid(pond), true);
     margin("نیروگاه خورشیدی", "SOLAR PLANT", solar.x1 - 20, solar.z0 + 75);
     margin("دفتر مرکزی", "HEADQUARTERS", hq.office.x1, (hq.office.z0 + hq.office.z1) / 2);
 

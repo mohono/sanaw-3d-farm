@@ -1,17 +1,16 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { fieldB, maizeRadius, onMaize, pivot, towerRadii } from "./layout";
+import { fieldB, maizeRadius, onMaize, pivot, pivotRadius, towerRadii } from "./layout";
 import { groundAt } from "../land/terrain";
 import { rng, tuftGeometry } from "../land/Wheat";
 import { tex } from "../land/textures";
 import { wind, windGLSL } from "../land/wind";
 import { refreshShadows } from "../perf";
 import { pivotUniform } from "./pivotSim";
-import { pivotRadius } from "./layout";
 
 // Field B's maize under the pivot, in mid-July: about 2.3 m tall, tasselling. A crop this tall
 // can't be a painted ground: its closed canopy is a raised surface at leaf-top height, and
-// where the crop ends (the circle's edge, the pivot's three wheel-rut lanes, the pivot pad)
+// where the crop ends (the circle's edge, the pivot's two wheel-rut lanes, the pivot pad)
 // instanced plants stand as walls, so the canopy reads with its true depth.
 
 /** Canopy top above the ground. */
@@ -28,10 +27,10 @@ float rutDist(vec2 p) {
   return r;
 }`;
 
-/** Distance from (x, z) to the edge of the maize (the watered circle clipped by the square). */
+/** Distance from (x, z) to the circular edge of the maize. */
 function edgeDist(x: number, z: number) {
   const d = Math.hypot(x - pivot.x, z - pivot.z);
-  return Math.min(maizeRadius - d, x - fieldB.x0, fieldB.x1 - x, z - fieldB.z0, fieldB.z1 - z);
+  return maizeRadius - d;
 }
 const rutDist = (x: number, z: number) => {
   const d = Math.hypot(x - pivot.x, z - pivot.z);
@@ -263,14 +262,13 @@ function canopyMaterial() {
         varying vec3 vW;
         float vWet;
         ${windGLSL}
-        ${maizeGLSL}
-        const vec4 FB = vec4(${f(fieldB.x0)}, ${f(fieldB.z0)}, ${f(fieldB.x1)}, ${f(fieldB.z1)});`,
+        ${maizeGLSL}`,
       )
       .replace(
         "#include <map_fragment>",
         `vec2 p = vW.xz;
         float rd = length(p - PV_C);
-        float edge = min(min(${f(maizeRadius)} - rd, min(p.x - FB.x, FB.z - p.x)), min(p.y - FB.y, FB.w - p.y));
+        float edge = ${f(maizeRadius)} - rd;
         // the walls of plants carry the edges; the sheet stops just inside them
         if (edge < 0.9 || rutDist(p) < 0.85 || rd < 6.2) discard;
         // the leaves and tassels themselves (texture rows run along z)
@@ -285,7 +283,7 @@ function canopyMaterial() {
         // just behind the pivot's arm the leaves are wet: darker, and glossy in the low sun
         float ang = atan(p.y - PV_C.y, p.x - PV_C.x);
         float behind = mod(uPivot.x - ang + 3.14159265, 6.2831853) - 3.14159265;
-        vWet = (rd < ${f(pivotRadius + 1)} ? 1.0 : 0.0) * smoothstep(-0.004, 0.003, behind) * (1.0 - smoothstep(0.015, 0.09, behind));
+        vWet = (rd < ${f(pivotRadius + 1)} + uPivot.y * ${f(pivot.gunReach)} ? 1.0 : 0.0) * smoothstep(-0.004, 0.003, behind) * (1.0 - smoothstep(0.015, 0.09, behind));
         c *= 1.0 - 0.32 * vWet;
         diffuseColor.rgb *= c;`,
       )

@@ -2,8 +2,12 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { gate, hoop, posts, slabM, stripGeometry, vcyl } from "../kit/build";
-import { emitDust } from "./Dust";
-import { booster, hydrants, pivot, pumpPad, reservoir, reservoir2, well } from "./layout";
+import { Aquaculture } from "./Aquaculture";
+import { pondTime } from "./pondClock";
+import { WIND_DIR, windGLSL } from "../land/wind";
+import { pondAt } from "./pondSim";
+import type { Tier } from "../perf";
+import { booster, dock, hydrants, pivot, pond, pondCentre, pumpPad, reservoir, well } from "./layout";
 import { box3, Parts, tube, uvMeters, V } from "../kit/geo";
 import { fenceMaterials } from "../kit/fence";
 import { siteMaterials, type SiteFinish } from "../kit/site";
@@ -15,13 +19,8 @@ import { refreshShadows } from "../perf";
 import { storyOn, storyOnFor } from "../story/now";
 import type { Pt } from "./layout";
 
-// The estate's field water, on the main road between the two fields, the way irrigated farms in Kermanshah run it: the well fills an embanked
-// storage reservoir (استخر ذخیره) lined with black HDPE; a booster station draws from it on a
-// floating intake and feeds the pivot at steady pressure through the buried main, and Field
-// A's hydrants through a buried lateral. Chemigation injects on the booster's discharge.
-// Fenced, with a life ring and escape ropes, as any farm pond must be. A second reservoir, the
-// same, stands on the pivot's other side, filled from the main.
-
+// One well feeds two branches. The fish pond has its own inlet while the booster
+// feeds the pivot and field hydrants directly, with chemigation on its discharge.
 const R = reservoir;
 const g0 = () => groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2) + 0.15;
 
@@ -52,7 +51,7 @@ function basin(B: Basin, y: number, p: Parts<SiteFinish>) {
   // a life-ring post on the south crest, escape ropes with floats down the inner slope
   p.add("galv", vcyl(B.x0 + 8, B.z1 + 1.0, crest, crest + 1.6, 0.04, 8));
   p.add("red", new THREE.TorusGeometry(0.33, 0.07, 8, 18).translate(B.x0 + 8, crest + 1.2, B.z1 + 1.05));
-  const inset = basinInset(B);
+  const inset = pond.x0 - B.x0;
   for (const x of [B.x0 + 14, B.x1 - 5]) {
     p.add("yellow", tube(V(x, crest + 0.1, B.z1 + 0.3), V(x, y + B.water - 0.05, B.z1 - inset - 1.5), 0.015, 4));
     for (let k = 1; k < 4; k++) {
@@ -63,45 +62,70 @@ function basin(B: Basin, y: number, p: Parts<SiteFinish>) {
   return { earth, liner };
 }
 
-/** How far in from the crest's edge the water meets the lined slope. */
-const basinInset = (B: Basin) => (B.slope * (B.crest - B.water)) / (B.crest - B.floor);
-
 /** The water surface, inset to where the lined slope meets it. */
-function waterPlane(B: Basin, y: number) {
-  const inset = basinInset(B);
-  return new THREE.PlaneGeometry(B.x1 - B.x0 - inset * 2, B.z1 - B.z0 - inset * 2).rotateX(-Math.PI / 2).translate((B.x0 + B.x1) / 2, y + B.water, (B.z0 + B.z1) / 2);
+function waterPlane(y: number) {
+  return new THREE.PlaneGeometry(pond.x1 - pond.x0, pond.z1 - pond.z0).rotateX(-Math.PI / 2)
+    .translate(pondCentre.x, y + R.water, pondCentre.z);
 }
 
-/** The crest fence round a basin, with `gaps` (a pipe crossing, the gate), the gate itself, and the warning sign by it. */
-function crestFence(B: Basin, y: number, gaps: [Pt, number][], gateAt: Pt, name: { fa: string; en: string }) {
+/** End fence sections at the gate and each pipe, independently of the post spacing. */
+function crestFence(y: number) {
   const p = new Parts<SiteFinish>();
-  const o = 1.25, c = y + B.crest;
-  const line: Pt[] = [[B.x0 - o, B.z0 - o], [B.x1 + o, B.z0 - o], [B.x1 + o, B.z1 + o], [B.x0 - o, B.z1 + o], [B.x0 - o, B.z0 - o]];
+  const c = y + R.crest;
+  const west = R.x0 - 1.25, east = R.x1 + 1.25, north = R.z0 - 1.25, south = R.z1 + 1.25;
+  const sections: Pt[][] = [
+    [[west, dock.z - 1.8], [west, north], [east, north], [east, south], [west, south], [west, well.z + 0.4]],
+    [[west, well.z - 0.4], [west, dock.z + 1.8]],
+  ];
   const strips: THREE.BufferGeometry[] = [];
-  for (const run of posts(line, 3, gaps)) {
+  for (const run of sections.flatMap((line) => posts(line, 3))) {
     const lifted = run.map((q) => q.setY(c));
     lifted.forEach((q) => p.add("galv", vcyl(q.x, q.z, c - 0.3, c + 1.8, 0.04, 8)));
     for (let i = 0; i < lifted.length - 1; i++) p.add("galv", tube(lifted[i].clone().setY(c + 1.75), lifted[i + 1].clone().setY(c + 1.75), 0.022, 6));
     strips.push(stripGeometry({ pts: lifted, h: 1.7 }));
   }
-  gate(p, V(gateAt[0], c, gateAt[1]), 3.4, -0.5, 1.6);
-  const sign = signBoard(p, gateAt[0] + 5.3, B.z0 - 6.3, -Math.PI / 2, { ...name, faLines: ["شنا و ورود ممنوع · آب عمیق", "عمق ۳ متر"], enLines: ["No swimming · deep water", "3 m deep · keep out"] });
+  gate(p, V(west, c, dock.z - 1.8), 3.4, -Math.PI / 2 - 0.36, 1.6);
+  const sign = signBoard(p, R.x0 - 6.8, dock.z + 4, Math.PI, { fa: "پرورش ماهی", en: "AQUACULTURE", faLines: ["استخر ماهی · ۱٫۵ هکتار", "آب عمیق · شنا ممنوع"], enLines: ["Fish pond · 1.5 ha", "Deep water · No swimming"] });
   return { fence: { parts: p.build(), strips }, sign };
 }
 
-/** The reservoirs' surfaces: grassed berms, the crest track, the black liner, the water. */
+/** The reservoir's surfaces: grassed berms, the crest track, the black liner, the water. */
 function useBasinMaterials() {
   return useMemo(() => {
     const grass = tex("leafy_grass", "diff").clone();
     grass.repeat.set(0.25, 0.25);
     grass.needsUpdate = true;
     const normals = rippleNormals();
-    normals.repeat.set(4, 4);
+    normals.repeat.set((R.x1 - R.x0) / 5.5, (R.z1 - R.z0) / 5);
+    const waterTime = { value: 0 };
+    const water = new THREE.MeshPhysicalMaterial({
+      color: "#336165", transparent: true, opacity: 0.6, roughness: 0.12,
+      normalMap: normals, normalScale: new THREE.Vector2(0.44, 0.44), envMapIntensity: 1.26,
+      clearcoat: 0.84, clearcoatRoughness: 0.12,
+    });
+    // Broad gusts change the tint and break up the sky reflection. The finer
+    // ripples move downwind, independently of the paddlewheel wakes.
+    water.onBeforeCompile = shader => {
+      shader.uniforms.uPondTime = waterTime;
+      shader.vertexShader = "varying vec2 vPond;\n" + shader.vertexShader.replace(
+        "#include <begin_vertex>", "#include <begin_vertex>\nvPond = position.xz;");
+      shader.fragmentShader = "varying vec2 vPond;\nuniform float uPondTime;\n" + windGLSL + "\n" + shader.fragmentShader
+        .replace("#include <color_fragment>", `
+          #include <color_fragment>
+          float breeze = gustAt(vPond, uPondTime * .36);
+          float tint = .5 + .32*breeze + .18*sin(dot(vPond,vec2(.093,-.064)));
+          diffuseColor.rgb *= mix(vec3(.78, .93, 1.18), vec3(1., 1.17, .85), tint);
+        `)
+        .replace("#include <clearcoat_normal_fragment_maps>", `
+          #include <clearcoat_normal_fragment_maps>
+          clearcoatNormal = normalize(mix(clearcoatNormal, normal, .52 + .32*breeze));
+        `);
+    };
     return {
       grass: new THREE.MeshStandardMaterial({ map: grass, color: "#b9c79a", roughness: 0.95, side: THREE.DoubleSide }),
       track: new THREE.MeshStandardMaterial({ color: "#8f8270", roughness: 0.95, side: THREE.DoubleSide }),
       liner: new THREE.MeshStandardMaterial({ color: "#16181a", roughness: 0.38, metalness: 0.05, side: THREE.DoubleSide }),
-      water: new THREE.MeshPhysicalMaterial({ color: "#2c4447", roughness: 0.06, metalness: 0, clearcoat: 1, normalMap: normals, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.1 }),
+      water, waterTime,
       fall: new THREE.MeshBasicMaterial({ color: "#e8eff0", transparent: true, opacity: 0.55, depthWrite: false }),
     };
   }, []);
@@ -110,7 +134,6 @@ function useBasinMaterials() {
 function build() {
   const p = new Parts<SiteFinish>();
   const y = g0();
-  const crest = y + R.crest, toeOff = 1.6 + R.crest * 1.5;
   const { earth, liner } = basin(R, y, p);
 
   // ── the booster station: skid, two end-suction pumps, headers, pressure vessel, panel ──
@@ -118,7 +141,7 @@ function build() {
   p.add("concrete", slabM(bx - 5, bx + 5.4, y - 0.3, y + 0.15, bz - 3.4, bz + 3.5));
   const by = y + 0.15;
   const sz = bz + 2.5, dz = bz + 1.2, py = by + 0.75;
-  p.add("galv", tube(V(bx - 4.2, py, sz), V(bx + 5.0, py, sz), 0.15, 14)); // suction header
+  p.add("galv", tube(V(bx - 4.2, py, sz), V(well.x + 8.6, py, sz), 0.15, 14)); // suction header
   for (const px of [bx - 2, bx + 2]) {
     p.add("galvDark", slabM(px - 0.4, px + 0.4, by, by + 0.2, bz - 1.4, bz + 1.6));
     p.add("blue", new THREE.CylinderGeometry(0.36, 0.36, 0.32, 18).rotateX(Math.PI / 2).translate(px, py, dz)); // volute
@@ -158,11 +181,6 @@ function build() {
   p.add("blue", box3(tx + 1.5, tx + 2.1, by, by + 0.45, tz - 0.3, tz + 0.3));
   p.add("dark", tube(V(tx + 2.1, by + 0.3, tz), V(bx - 3.6, by + 1.7, dz), 0.02, 6));
 
-  // ── the floating intake and its hose over the north crest down to the suction header ──
-  const fx = R.x0 + 3.2, fz = R.z0 + 3.2;
-  const hose: [number, number, number][] = [[fx, y + R.water + 0.1, fz], [fx, crest + 0.15, R.z0 - 0.2], [fx, crest + 0.1, R.z0 - 1.5], [fx - 2, y + 0.6, R.z0 - toeOff + 1], [bx + 5.0, py, sz]];
-  for (let i = 0; i < hose.length - 1; i++) p.add("dark", tube(V(...hose[i]), V(...hose[i + 1]), 0.11, 10));
-
   // ── the buried main to the pivot point, and the lateral to Field A's hydrants: marker posts ──
   const marker = (x: number, z: number) => {
     const gy = groundAt(x, z);
@@ -184,8 +202,6 @@ function build() {
   const trenchZ = hydrants.z[hydrants.z.length - 1] + 14;
   along([[bx + 5, dz], [bx + 5, pumpPad.z0 - 3], [pivot.x + 6, pivot.z]], 25, 10);
   along([[bx - 5, dz], [bx - 5, trenchZ], [hydrants.x, trenchZ], [hydrants.x, hydrants.z[0]]], 40, 12);
-  // and on past the pivot point to the second reservoir's inlet, on its east side
-  along([[pivot.x - 6, pivot.z], [reservoir2.x1 + 1.6 + reservoir2.crest * 1.5 + 1, (reservoir2.z0 + reservoir2.z1) / 2]], 25, 12);
   // the hydrants: a valve box at the ground, the riser, the coupling head with its red handle
   for (const z of hydrants.z) {
     const x = hydrants.x, gy = groundAt(x, z);
@@ -224,42 +240,36 @@ const churnMaterial = new THREE.ShaderMaterial({
     }`,
 });
 
-export function WaterHub() {
+export function WaterHub({ tier }: { tier: Tier }) {
   const { parts, earth, liner } = useMemo(build, []);
   const sm = siteMaterials();
   const y = g0();
   const mats = useBasinMaterials();
-  const water = useMemo(() => waterPlane(R, y), [y]);
-  // the crest fence (gap where the well's pipe crosses, a gate on the north side), and the sign at the gate
-  const { fence, sign } = useMemo(
-    () => crestFence(R, y, [[[R.x0 - 1.25, well.z], 1.6], [[R.x0 + 6, R.z0 - 1.25], 3.6]], [R.x0 + 4.2, R.z0 - 1.25], { fa: "استخر ذخیره آب", en: "WATER STORAGE RESERVOIR" }),
-    [y],
-  );
+  const water = useMemo(() => waterPlane(y), [y]);
+  const { fence, sign } = useMemo(() => crestFence(y), [y]);
   const fallRef = useRef<THREE.Mesh>(null);
   const top = y + R.crest + 0.18 - 0.55;
   useEffect(() => refreshShadows(), []);
 
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.1);
-    const n = mats.water.normalMap!;
-    n.offset.x += dt * 0.004;
-    n.offset.y += dt * 0.0025;
+  useFrame(() => {
+    const time = pondTime();
+    mats.waterTime.value = time;
+    mats.water.normalMap!.offset.set(-time * 0.026 * WIND_DIR[0], time * 0.026 * WIND_DIR[1]);
     // the well's outfall: a column of water dropping into the reservoir, foaming where it lands. The
     // platform story may hold the well pump off; switched on, the water reaches the outfall after a
     // couple of seconds and the column falls from the pipe's mouth.
     const on = storyOn("water.pump");
     const since = storyOnFor("water.pump");
-    const fill = on === undefined ? 1 : since === undefined ? 0 : THREE.MathUtils.smoothstep(since, 1.6, 3.2);
+    const fill = on === undefined ? Number(pondAt(time).inlet) : !on || since === undefined ? 0 : THREE.MathUtils.smoothstep(since, 1.6, 3.2);
     const f = fallRef.current;
     if (f) {
       f.visible = fill > 0.001;
-      f.scale.x = f.scale.z = 1 + Math.sin(performance.now() * 0.02) * 0.06;
+      f.scale.x = f.scale.z = 1 + Math.sin(time * 20) * 0.06;
       f.scale.y = Math.max(fill, 0.001);
       f.position.y = top - ((top - y - R.water) * fill) / 2;
     }
-    churnMaterial.uniforms.uTime.value += dt;
+    churnMaterial.uniforms.uTime.value = time;
     churnMaterial.uniforms.uAmt.value = THREE.MathUtils.smoothstep(fill, 0.6, 1);
-    if (fill > 0.98 && Math.random() < dt * 9) emitDust(R.x0 + 1.25 + (Math.random() - 0.5) * 0.8, y + R.water + 0.15, well.z + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4, 1.6, 0.4, 1.4, 2);
   });
 
   return (
@@ -278,7 +288,12 @@ export function WaterHub() {
       {liner.map((g, i) => (
         <mesh key={"l" + i} geometry={g} material={mats.liner} receiveShadow />
       ))}
-      <mesh geometry={water} material={mats.water} receiveShadow />
+      {/* An opaque layer below the swimming fish keeps the terrain out of the water. */}
+      <mesh geometry={water} position-y={-1.05}>
+        <meshBasicMaterial color="#173a40" />
+      </mesh>
+      <Aquaculture base={y} tier={tier} />
+      <mesh name="reservoir-water" geometry={water} material={mats.water} receiveShadow />
       <mesh ref={fallRef} position={[R.x0 + 1.25, (top + y + R.water) / 2, well.z]} material={mats.fall}>
         <cylinderGeometry args={[0.12, 0.2, top - y - R.water, 10, 1, true]} />
       </mesh>
@@ -296,64 +311,6 @@ export function WaterHub() {
           <meshStandardMaterial color={c as string} emissive={c as string} emissiveIntensity={on ? 2.2 : 0.05} />
         </mesh>
       ))}
-      {/* the intake's float */}
-      <mesh position={[R.x0 + 3.2, y + R.water + 0.1, R.z0 + 3.2]} material={sm.yellow}>
-        <cylinderGeometry args={[0.45, 0.45, 0.4, 16]} />
-      </mesh>
-    </group>
-  );
-}
-
-/**
- * The second storage reservoir, on Field B's west strip: the first one's twin across the pivot, filled
- * through the main, which runs on past the pivot point and comes up over its east berm.
- */
-export function SecondReservoir() {
-  const B = reservoir2;
-  const y = groundAt((B.x0 + B.x1) / 2, (B.z0 + B.z1) / 2) + 0.15;
-  const sm = siteMaterials();
-  const mats = useBasinMaterials();
-  const built = useMemo(() => {
-    const p = new Parts<SiteFinish>();
-    const { earth, liner } = basin(B, y, p);
-    // the inlet: the main comes up out of the ground at the east toe, over the crest, and down to the water
-    const crest = y + B.crest, toe = 1.6 + B.crest * 1.5, iz = (B.z0 + B.z1) / 2;
-    const inlet: [number, number, number][] = [[B.x1 + toe + 1, y - 0.2, iz], [B.x1 + toe + 1, y + 0.4, iz], [B.x1 + 0.8, crest + 0.25, iz], [B.x1 - 0.6, crest + 0.2, iz], [B.x1 - 1.2, y + B.water + 0.25, iz]];
-    for (let i = 0; i < inlet.length - 1; i++) p.add("dark", tube(V(...inlet[i]), V(...inlet[i + 1]), 0.1, 10));
-    p.add("concrete", slabM(B.x1 + toe + 0.4, B.x1 + toe + 1.6, y - 0.3, y + 0.25, iz - 0.6, iz + 0.6));
-    return { parts: p.build(), earth, liner };
-  }, [B, y]);
-  const water = useMemo(() => waterPlane(B, y), [B, y]);
-  const { fence, sign } = useMemo(
-    () => crestFence(B, y, [[[B.x1 + 1.25, (B.z0 + B.z1) / 2], 1.6], [[B.x0 + 6, B.z0 - 1.25], 3.6]], [B.x0 + 4.2, B.z0 - 1.25], { fa: "استخر ذخیره آب ۲", en: "WATER STORAGE RESERVOIR 2" }),
-    [B, y],
-  );
-  useEffect(() => refreshShadows(), []);
-  useFrame((_, delta) => {
-    const n = mats.water.normalMap!;
-    n.offset.x += Math.min(delta, 0.1) * 0.004;
-    n.offset.y += Math.min(delta, 0.1) * 0.0025;
-  });
-  return (
-    <group name="reservoir-2">
-      {[...built.parts].map(([k, g]) => (
-        <mesh key={k} geometry={g} material={sm[k]} castShadow receiveShadow />
-      ))}
-      {[...fence.parts].map(([k, g]) => (
-        <mesh key={"f" + k} geometry={g} material={sm[k]} castShadow receiveShadow />
-      ))}
-      {fence.strips.map((g, i) => (
-        <mesh key={"s" + i} geometry={g} material={fenceMaterials().chain} />
-      ))}
-      <mesh geometry={built.earth.slope} material={mats.grass} receiveShadow />
-      <mesh geometry={built.earth.crest} material={mats.track} receiveShadow />
-      {built.liner.map((g, i) => (
-        <mesh key={"l" + i} geometry={g} material={mats.liner} receiveShadow />
-      ))}
-      <mesh geometry={water} material={mats.water} receiveShadow />
-      <mesh geometry={sign.geo}>
-        <meshStandardMaterial map={sign.tex} roughness={0.6} />
-      </mesh>
     </group>
   );
 }

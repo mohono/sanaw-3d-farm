@@ -10,7 +10,7 @@ import { ESTATE, SECTIONS } from "./lands";
 import { story } from "./now";
 
 // The lands drawn on the ground while the Farms & agronomy chapter plays: the estate's boundary and
-// its four irrigated sections, in the platform map's own colours, as if its drawing lay on the farm.
+// its production areas, in the platform map's own colours, as if its drawing lay on the farm.
 
 /** A rect's outline, following the ground a little above it. */
 function outline(r: Rect, lift: number, step = 8) {

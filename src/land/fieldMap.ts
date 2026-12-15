@@ -1,11 +1,11 @@
 import * as THREE from "three";
 import { ground, world } from "./config";
 import { elevator, lake, railway, river, road2, siding, woodland } from "./world";
-import { fieldB, maizeRadius, pivot, pumpPad, weatherPaths, weatherPlot, yard } from "../farm/layout";
+import { feedYard, maizeRadius, pivot, pumpPad, reservoirPad, weatherPaths, weatherPlot, yard } from "../farm/layout";
 import { grassStrips, lot as orchard, yard as orchardYard } from "../orchard/layout";
 import { hq, solar } from "../estate/layout";
 import { greenhouseLot, shell } from "../greenhouse/layout";
-import { authoredBounds, drives, nearBounds, road, farmstead, offsetLine, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
+import { authoredBounds, drives, fieldBOutline, nearBounds, road, farmstead, offsetLine, plots, village, roadPath, roadWidth, shoulderWidth, trackList, trackWidth, vergeWidth, type Pt } from "./layout";
 
 // The land painted into one data texture the ground shader reads:
 //   R = ground type × STEP, G = crop-row direction (0–1 → 0–π), B = per-field brightness.
@@ -189,19 +189,18 @@ function paint(rect: Rect, width: number, withPatchwork: boolean) {
   {
     const rect = (r: { x0: number; z0: number; x1: number; z1: number }): Pt[] => [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
     g.fillStyle = rgb(ground.stubble, Math.PI / 2, 0.66);
-    poly(rect(fieldB));
+    poly(fieldBOutline);
     g.fill();
-    g.save();
-    poly(rect(fieldB));
-    g.clip();
     g.fillStyle = rgb(ground.maize, 0, 0.55);
     g.beginPath();
     g.arc(X(pivot.x), Z(pivot.z), maizeRadius * sx, 0, Math.PI * 2);
     g.fill();
-    g.restore();
+    g.fillStyle = rgb(ground.meadow, 0, 0.56);
+    poly(rect(reservoirPad));
+    g.fill();
     g.fillStyle = rgb(ground.pad, 0, 0.5);
     // the water hub's gravel only under the well and the booster (the reservoir's berms are grassed)
-    for (const r of [yard, { ...pumpPad, x1: pumpPad.x0 + 25 }]) {
+    for (const r of [yard, pumpPad, feedYard]) {
       poly(rect(r));
       g.fill();
     }

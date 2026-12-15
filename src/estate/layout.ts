@@ -22,8 +22,10 @@ export const ring: Rect = { x0: -270, x1: 340, z0: -206, z1: 310 };
 
 /** The main road's centre line (x), from the regional road through the main gate to the back of the estate. */
 export const mainRoadX = 95;
-/** The cross road between the orchard and greenhouse complex and the pivot field. */
+/** The west end of the cross road sits farther north to clear the full maize circle. */
 export const pivotRoadZ = 138;
+export const orchardRoadZ = pivotRoadZ - 12;
+export const orchardFront = orchardRoadZ - 8;
 
 /** The way in: the main gate on the front edge, and the lorry gate on the farm road at the back (kept shut). */
 export const mainGate = { x: mainRoadX, z: estate.z1, w: 10 };
@@ -58,6 +60,7 @@ export const hedgeLoop: Pt[] = fenceLoop.map(([x, z]) => [
  * place's transformer pole. (Each tap starts on a corner pole of the main line.)
  */
 const W = mainRoadX - 4.5;
+export const waterPole: Pt = [-75, 211];
 export const power = {
   feed: [[W, 532], [W, 314]] as Pt[],
   main: [[W, 314], [W, 258], [W, 198], [W, 151], [W, 133], [W, 78], [W, -143], [330, -143]] as Pt[],
@@ -69,11 +72,11 @@ export const power = {
     /** the solar plant's inverter station */
     solar: [[W, 198], [242, 198]],
     /** the water hub's pump panel, out across Field B's east strip (farm/layout's hub, pole at its north-west corner) */
-    hub: [[W, 198], [18, 198], [18, 211]],
+    hub: [[W, 151], [waterPole[0], 151], waterPole],
     /** the shared greenhouse transformer in the front service yard */
     greenhouse: [[W, 78], [65, 78]],
     /** along the pivot road and along the west track to the orchard's well head (orchard/layout) */
-    orchard: [[W, 133], [-95, 133], [-95.5, 124]],
+    orchard: [[W, 133], [-95, 133], [-95.5, orchardFront - 6]],
   } satisfies Record<string, Pt[]>,
 };
 

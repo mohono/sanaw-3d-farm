@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { fieldB, inRect, pivot, pivotRadius, towerRadii } from "./layout";
+import { fieldB, inRect, maizeRadius, pivot, towerRadii } from "./layout";
 
 // How the center pivot moves: round and round its field, at pivot.revSeconds a turn, much faster
 // than a real one so that you can watch it work. The end tower sets the pace; the inner tower lags
@@ -34,10 +34,9 @@ export function pivotClock(farmT: number, running: boolean) {
   return farmT - held;
 }
 
-/** Whether the end gun is throwing: only in the corners of the square round the pivot, where the field reaches beyond the end of the arm. */
+/** Keep the end sprinkler running wherever the full spray fits inside the field. */
 export function gunOn(theta: number) {
-  const r = pivotRadius + pivot.gunReach * 0.7, half = (fieldB.z1 - fieldB.z0) / 2 - 4;
-  return inRect(pivot.x + Math.cos(theta) * r, pivot.z + Math.sin(theta) * r, { x0: pivot.x - half, z0: pivot.z - half, x1: pivot.x + half, z1: pivot.z + half });
+  return inRect(pivot.x + Math.cos(theta) * maizeRadius, pivot.z + Math.sin(theta) * maizeRadius, fieldB);
 }
 
 /** Shared by reference with the maize canopy: (arm angle, end gun on). */

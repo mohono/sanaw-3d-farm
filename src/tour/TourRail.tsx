@@ -6,7 +6,7 @@ import { chapters, chapterStart } from "./chapters";
 import { tour } from "./state";
 
 /** The chapters' names in Persian. */
-const FA: Record<string, string> = { today: "امروز", digital: "دیجیتال‌شدن", greenhouse: "گلخانه", nursery: "نشاپروری", garden: "باغ", weather: "هواشناسی", fields: "آب و مزارع", grain: "انبار غله", office: "سکو" };
+const FA: Record<string, string> = { today: "امروز", digital: "دیجیتال‌شدن", greenhouse: "گلخانه", nursery: "نشاپروری", garden: "باغ", weather: "هواشناسی", aquaculture: "پرورش ماهی", fields: "آب و مزارع", grain: "انبار غله", office: "سکو" };
 
 const snapshot = () => `${tour.chapter}|${tour.playing}|${tour.fading}`;
 

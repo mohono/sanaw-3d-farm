@@ -2,14 +2,14 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { hq, power } from "../estate/layout";
 import { PANEL as WELL_PANEL } from "../farm/PumpStation";
-import { booster, pivot, pumpPad, reservoir, reservoir2, weatherMast, weatherPlot, yard as grainYard, yardPlan } from "../farm/layout";
+import { booster, pivot, pumpPad, reservoir, reservoirPad, weatherMast, weatherPlot, yard as grainYard, yardPlan } from "../farm/layout";
 import { vcyl } from "../kit/build";
 import { box3, tube, V, type Pt } from "../kit/geo";
 import { Lamps, Near, type Rect } from "../kit/scene";
 import { gatherPaint, type SiteFinish } from "../kit/site";
 import { blocks, blockZ, boiler, house } from "../greenhouse/layout";
 import { paintMaterial } from "../greenhouse/paint";
-import { coldRoom, frostFan, frostFanSouth, head, lot as orchardLot, mains, valves } from "../orchard/layout";
+import { coldRoom, frostFan, frostFanSouth, head, headland, lot as orchardLot, mains, valves } from "../orchard/layout";
 import { polePlaces } from "../land/PowerLine";
 import { groundAt } from "../land/terrain";
 import { refreshShadows } from "../perf";
@@ -212,7 +212,7 @@ const SOIL_POSTS: [number, number, string, boolean][] = [
 const CANOPY_POSTS: [number, number, string, boolean][] = [
   [-232.75, -152.4, "canopyNet", false],
   [-141.75, -152.4, "canopy", false],
-  [-250.25, 87.6, "canopyLow", true],
+  [-250.25, headland.front - 11.9, "canopyLow", true],
 ];
 /** The drip valve boxes, by id: the north block's four on the main, the south block's four on its sub-main. */
 export const valveIds = valves.map((v, i) => `orchard.v${i < 4 ? "N" : "S"}${v.zone}`);
@@ -408,7 +408,7 @@ function places(): Place[] {
 
   // the water hub: its station on the pole, the pumps' controllers on their panels, the flow and the level
   const padY = groundAt((pumpPad.x0 + pumpPad.x1) / 2, (pumpPad.z0 + pumpPad.z1) / 2) + 0.15, skid = padY + 0.15;
-  place("hub", { x0: pumpPad.x0 - 6, x1: pumpPad.x1, z0: pumpPad.z0 - 8, z1: pumpPad.z1 }, 90, (s) => {
+  place("hub", { ...reservoirPad, x0: pumpPad.x0 - 6 }, 90, (s) => {
     const tp = tap(power.taps.hub);
     s.onPole("station", tp, 0, "water.station");
     s.mount("relay", WELL_PANEL.x + 0.36, skid + 1.0, WELL_PANEL.z + 0.575, 0, "water.pump");
@@ -446,16 +446,7 @@ function places(): Place[] {
     toPole(s, "water.flowHub", "water.station", [[vx + 0.2, vz + 0.6], [vx + 0.2, tp.z + 1.2]]);
     toPole(s, "water.pressureHub", "water.station", [[vx + 0.9, vz + 0.6], [vx + 0.9, tp.z + 1.2]]);
     toPole(s, "water.valve", "water.station", [[mx + 0.9, tp.z + 1.2]]);
-    toPole(s, "water.tankHub", "water.station", [[x, R.z1 + 4], [tp.x + 1.2, R.z1 + 4]]);
-    // and the second reservoir's level, across the pivot, its cable buried beside the main
-    const R2 = reservoir2, c2 = groundAt((R2.x0 + R2.x1) / 2, R2.z1 + 3) + 0.15 + R.crest, x2 = R2.x1 - 11, z2 = R2.z1 + 0.7;
-    s.p.add("galv", vcyl(x2, z2, c2 - 0.2, c2 + 1.4, 0.035, 8));
-    s.p.add("galv", tube(V(x2, c2 + 1.2, z2), V(x2, c2 + 1.2, R2.z1 - 1.3), 0.02, 6));
-    s.tankProbe(x2, c2 + 1.18, R2.z1 - 1.3, "water.tank2");
-    s.mount("hub", x2, c2 + 0.65, z2 + 0.03, 0, "water.tank2Hub");
-    const t2 = s.glands.get("water.tank2Hub")!;
-    s.wire("water.tank2", [V(x2, c2 + 1.2, R2.z1 - 1.25), V(x2, c2 + 0.8, z2), t2.clone()], 0.004);
-    toPole(s, "water.tank2Hub", "water.station", [[x2, z2 + 3], [pivot.x - 6, pivot.z + 1.5], [pivot.x + 6, pivot.z + 1.5], [mx + 1.5, pumpPad.z0 - 3], [mx + 1.5, tp.z + 1.2]]);
+    toPole(s, "water.tankHub", "water.station", [[x, R.z1 + 6], [tp.x + 1.2, R.z1 + 6]]);
   });
 
   // the grain yard and the orchard: a station on the pole that feeds them

@@ -5,8 +5,8 @@
 
 import * as THREE from "three";
 import { ground } from "./config";
-import { farmRoad, fieldA } from "../farm/layout";
-import { estate, mainRoadX, pivotRoadZ, ring, solar } from "../estate/layout";
+import { dock, farmRoad, fieldA, fieldB, pondCentre, pumpPad, waterSideZ0 } from "../farm/layout";
+import { estate, mainRoadX, orchardRoadZ, pivotRoadZ, ring, solar } from "../estate/layout";
 import { fenceLine } from "../greenhouse/layout";
 import { yard as orchardYard } from "../orchard/layout";
 
@@ -35,7 +35,9 @@ export const tracks = {
   ] as Pt[],
   /** between the orchard and greenhouse complex and the pivot field */
   pivotRoad: [
-    [ring.x0, pivotRoadZ],
+    [ring.x0, orchardRoadZ],
+    [-135, orchardRoadZ],
+    [-91, pivotRoadZ],
     [mainRoadX, pivotRoadZ],
   ] as Pt[],
   /** between the orchard and the greenhouse, from the pivot road to the back of the estate */
@@ -52,23 +54,27 @@ export const tracks = {
   ] as Pt[],
   /** the farm road, the estate's east side, from the lorry gate on the country road to the front */
   farm: farmRoad,
-  /** from the pivot road down Field B's east strip to the water hub, and down its west strip to the second reservoir */
+  /** from the pivot road to the west edge of the pump station */
   hub: [
-    [44, pivotRoadZ],
-    [44, 205],
+    [pumpPad.x0 - 5, pivotRoadZ],
+    [pumpPad.x0 - 5, pondCentre.z],
+    [pumpPad.x0, pondCentre.z],
   ] as Pt[],
-  reservoir2: [
-    [-232, pivotRoadZ],
-    [-232, 207],
-  ] as Pt[],
+  feed: [[pumpPad.x0 - 5, dock.z], [pumpPad.x0, dock.z]] as Pt[],
   /** from the main road to the solar plant's gate */
   solar: [
     [mainRoadX, solar.gateZ],
     [solar.x0, solar.gateZ],
   ] as Pt[],
 };
+/** The dry ground follows the bend where the two sides of the cross road meet. */
+export const fieldBOutline: Pt[] = [
+  [fieldB.x0, fieldB.z0], [tracks.pivotRoad[1][0], fieldB.z0],
+  [tracks.pivotRoad[2][0], waterSideZ0], [fieldB.x1, waterSideZ0],
+  [fieldB.x1, fieldB.z1], [fieldB.x0, fieldB.z1],
+];
 /** Gravel drives meet the service yards without a grass verge. */
-export const drives = [tracks.greenhouse, tracks.orchard];
+export const drives = [tracks.greenhouse, tracks.orchard, tracks.feed];
 export const trackList: Pt[][] = Object.values(tracks).filter((line) => !drives.includes(line));
 const allTracks = [...trackList, ...drives];
 export const trackWidth = 4.6;

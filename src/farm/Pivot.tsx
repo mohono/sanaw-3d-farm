@@ -17,8 +17,8 @@ import { sunDirection } from "../land/SkyDome";
 import { CANOPY } from "./Maize";
 
 // The center pivot at work over the maize, going round its field: its spans follow the towers, the
-// wheels turn, every spray plate throws its umbrella of water onto the canopy, and out in the
-// corners the end gun swings its jet to and fro. Since it never stops, the arm stays out of the
+// wheels turn, every spray plate throws its umbrella of water onto the canopy, and the end
+// sprinkler sweeps the outer ring. Since it never stops, the arm stays out of the
 // static shadow map; its shadow is a soft strip thrown across the canopy, away from the low sun.
 
 const SPAN = pivot.spans[0];
@@ -26,7 +26,6 @@ const SPAN = pivot.spans[0];
 const N = pivot.spans.length;
 const OVERHANG = pivot.overhang;
 /** End gun: a short jet, in scale with this small machine, swinging ±40° about the arm's line every 36 s. */
-const JET_SCALE = 0.3;
 const GUN_SWING = 0.7, GUN_PERIOD = 36;
 
 function Merged({ parts, cast = false }: { parts: Map<SiteFinish, THREE.BufferGeometry>; cast?: boolean }) {
@@ -70,12 +69,13 @@ function streakTexture(seed: number, along: "u" | "v") {
 
 /** The end gun's jet: a tube along its trajectory, in the gun's frame (+x out, from the nozzle). */
 function jetGeometry(drop: number) {
-  const v = 17.8, a = 0.42, g = 9.81;
+  const start = 0.9, reach = pivot.gunReach - start;
+  const rise = reach * Math.tan(0.42);
   const pts: THREE.Vector3[] = [];
-  for (let t = 0; t < 4; t += 0.08) {
-    const x = Math.cos(a) * v * t, y = Math.sin(a) * v * t - (g * t * t) / 2;
-    pts.push(V(0.9 + x, 0.55 + y, 0));
-    if (y < -drop) break;
+  // Match the nozzle angle and land at the canopy on the outer edge.
+  for (let i = 0; i <= 24; i++) {
+    const u = i / 24;
+    pts.push(V(start + reach * u, 0.55 + rise * u - (rise + drop) * u * u, 0));
   }
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.09, 6, false);
 }
@@ -89,7 +89,7 @@ export function Pivot() {
   const gun = useMemo(gunGeometry, []);
   const wheel = useMemo(towerWheel, []);
   // the jet falls from the gun to the top of the maize
-  const jet = useMemo(() => jetGeometry(PIPE_Y + 0.24 + 0.55 - 2.2), []);
+  const jet = useMemo(() => jetGeometry(PIPE_Y + 0.24 + 0.55 - CANOPY), []);
   const spray = useMemo(sprayGeometry, []);
   const fm = fleetMaterials();
   const sm = siteMaterials();
@@ -172,7 +172,7 @@ export function Pivot() {
       overRef.current.position.copy(pts[N]);
       overRef.current.quaternion.setFromRotationMatrix(over);
     }
-    // the end gun swings to and fro across the arm's line, in the corners only
+    // Swing across the outer ring throughout the turn.
     const on = running && gunOn(st.theta[N - 1]);
     const phase = (farmClock.t % GUN_PERIOD) / GUN_PERIOD;
     const swing = (Math.abs(phase * 2 - 1) * 2 - 1) * GUN_SWING;
@@ -195,7 +195,7 @@ export function Pivot() {
       im.instanceMatrix.needsUpdate = true;
     }
     if (on && gunRef.current && Math.random() < Math.min(delta, 0.1) * 6) {
-      const land = gunRef.current.localToWorld(tmp.v.set(24 * JET_SCALE, -2.4, 0));
+      const land = gunRef.current.localToWorld(tmp.v.set(pivot.gunReach, CANOPY - PIPE_Y - 0.24, 0));
       emitDust(land.x, land.y, land.z, 0, 0.2, 0, 3, 1.5, 4, 2);
     }
     // the arm's shadow
@@ -233,7 +233,7 @@ export function Pivot() {
         <Merged parts={over} />
         <group ref={gunRef} position={[OVERHANG, 0.24, 0]}>
           <Merged parts={gun} />
-          <mesh ref={jetRef} geometry={jet} material={mats.jet} scale={[JET_SCALE, 1, 1]} />
+          <mesh ref={jetRef} geometry={jet} material={mats.jet} />
         </group>
         <mesh position={[OVERHANG, 0.6, 0]}>
           <sphereGeometry args={[0.1, 10, 8]} />

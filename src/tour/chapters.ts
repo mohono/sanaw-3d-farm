@@ -14,6 +14,7 @@
 // that suits the height, so the camera never rushes. Keys with a `moment` are holds while that
 // platform recording plays in the dock; keys with a `caption` show the old way in words.
 
+import { aerators, booster, dock, pivot, pondCentre, reservoir, well } from "../farm/layout";
 import { blockZ, blocks, type Block } from "../greenhouse/layout";
 import { coldRoom, head } from "../orchard/layout";
 import type { CaptionId } from "../story/captions";
@@ -52,6 +53,12 @@ function wingKeys(wing: Block, keys: Key[]) {
   const position = ([x, y, z]: V3): V3 => [x, y, blockZ(wing, z)];
   return keys.map((k) => ({ ...k, p: position(k.p), l: position(k.l) }));
 }
+
+const { x: px, z: pz } = pondCentre;
+const { x: ax, z: az } = aerators[0];
+const { x: dx, z: dz } = dock;
+const tip = dx + dock.length;
+const overview: V3 = [px, 2, pz];
 
 export const chapters: Chapter[] = [
   {
@@ -187,6 +194,21 @@ export const chapters: Chapter[] = [
       // up and back: the garden and the office both in view as the internet drops
       { d: 7, moment: "orOffline", p: [-170, 80, -120], l: [20, 0, 90], fov: 46 },
       { d: L("orOffline") - 7, moment: "orOffline", p: [-160, 76, -112], l: [25, 0, 95] },
+      fly([px - 54, 138, pz + 141], overview, { fov: 51, rest: true }),
+    ],
+  },
+  {
+    id: "aquaculture",
+    title: "Aquaculture",
+    keys: [
+      { d: 6, p: [px - 30, 106, pz + 118], l: overview, rest: true },
+      { d: 3.6, p: [ax + 8, 6, az + 6], l: [ax + 1, 2.5, az], rest: true },
+      { d: 2.4, p: [ax + 5, 5, az + 6], l: [ax + 1, 2.5, az], rest: true },
+      { d: 2.5, p: [tip + 9.4, 12.4, dz + 10.2], l: [tip + 4, 2.3, dz + 1], rest: true },
+      { d: 4.5, p: [tip + 5.4, 11.3, dz + 8], l: [tip + 4.3, 2.25, dz + 1.1], rest: true },
+      { d: 3.5, p: [dx + 5.5, 4.5, dz + 1.65], l: [dx + 5.2, 4.3, dz - 1], rest: true },
+      { d: 3.5, p: [dx + 5.1, 4.38, dz + 1.3], l: [dx + 5.2, 4.3, dz - 1], rest: true },
+      { d: 4, p: [well.x + 5, 19, well.z - 23], l: [well.x + 5, 2, well.z - 4], rest: true },
     ],
   },
   {
@@ -194,19 +216,20 @@ export const chapters: Chapter[] = [
     title: "Water & fields",
     keys: [
       // to the water hub from the north: the pump switched from the dashboard
-      fly([40, 22, 150], [33, 2, 228]),
-      { d: 9, moment: "water", p: [31, 12.5, 170], l: [33, 2, 228], fov: 50 },
-      { d: 4, moment: "water", p: [30.5, 12.8, 168.5], l: [33, 2, 228] },
-      { d: 5, moment: "water", p: [39.5, 6.5, 211.5], l: [46.3, 2.6, 222] },
-      { d: 5, moment: "water", p: [39, 6.3, 212.5], l: [46.3, 2.6, 222] },
-      { d: L("water") - 23, moment: "water", p: [29, 13.5, 164], l: [32, 2, 228] },
+      fly([well.x + 3, 14, 174], [booster.x, 2, 228]),
+      { d: 9, moment: "water", p: [well.x + 4, 12.5, 170], l: [booster.x, 2, 228], fov: 50 },
+      { d: 4, moment: "water", p: [well.x + 3.5, 12.8, 168.5], l: [booster.x, 2, 228] },
+      { d: 5, moment: "water", p: [well.x + 12.5, 6.5, 211.5], l: [reservoir.x0 + 1.3, 2.6, well.z] },
+      { d: 5, moment: "water", p: [well.x + 12, 6.3, 212.5], l: [reservoir.x0 + 1.3, 2.6, well.z] },
+      { d: L("water") - 23, moment: "water", p: [well.x + 2, 13.5, 164], l: [booster.x - 1, 2, 228] },
       // the booster's drive and the main's Pressure Probe
-      fly([40.6, 2.8, 206.6], [36.4, 1.8, 212], { rest: true }),
-      { d: L("hubBooster"), moment: "hubBooster", p: [40.4, 2.8, 206.8], l: [36.4, 1.8, 212] },
+      fly([booster.x + 7.6, 2.8, booster.z - 5.4], [booster.x + 3.4, 1.8, booster.z], { rest: true }),
+      { d: L("hubBooster"), moment: "hubBooster", p: [booster.x + 7.4, 2.8, booster.z - 5.2], l: [booster.x + 3.4, 1.8, booster.z] },
       // over Field B: the soil post out in the circle, then the Cellular Station's rack at the pivot's centre
-      fly([-107.6, 3.4, 247.8], [-112.5, 0.8, 242.4], { rest: true }),
-      { d: 7, moment: "pivotSoil", p: [-107.8, 3.4, 247.6], l: [-112.5, 0.8, 242.4] },
-      { d: L("pivotSoil") - 7, moment: "pivotSoil", p: [-79.8, 3.0, 230.2], l: [-85, 1.4, 225.2] },
+      fly([pivot.x + 40, 72, pivot.z + 63], [pivot.x, 0, pivot.z]),
+      fly([pivot.x - 19.6, 3.4, pivot.z + 23.8], [pivot.x - 24.5, 0.8, pivot.z + 18.4], { rest: true }),
+      { d: 7, moment: "pivotSoil", p: [pivot.x - 19.8, 3.4, pivot.z + 23.6], l: [pivot.x - 24.5, 0.8, pivot.z + 18.4] },
+      { d: L("pivotSoil") - 7, moment: "pivotSoil", p: [pivot.x + 8.2, 3.0, pivot.z + 6.2], l: [pivot.x + 3, 1.4, pivot.z + 1.2] },
     ],
   },
   {

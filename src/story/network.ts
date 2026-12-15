@@ -32,7 +32,7 @@ export const PARENT: Record<DeviceId, DeviceId> = {
   "grain.station": "gateway",
   "maize.station": "cloud",
   // each station's modules
-  ...under("water.station", ["water.pump", "water.booster", "water.valve", "water.flowHub", "water.pressureHub", "water.tankHub", "water.tank2Hub"]),
+  ...under("water.station", ["water.pump", "water.booster", "water.valve", "water.flowHub", "water.pressureHub", "water.tankHub"]),
   ...under("wheat.station", ["wheat.climateHub", "wheat.soilHub", "wheat.solar"]),
   ...under("maize.station", ["maize.pivot", "maize.climateHub", "maize.soilHub", "maize.solar", "maize.pressureHub", "maize.soil2Hub"]),
   // the greenhouse: a station per compartment, a relay per fan (smart/ghFans)
@@ -46,7 +46,6 @@ export const PARENT: Record<DeviceId, DeviceId> = {
   // the probes, each on its Sensor Hub (the wind's transmitters on the hubs' 4–20 mA inputs)
   "water.flow": "water.flowHub",
   "water.tank": "water.tankHub",
-  "water.tank2": "water.tank2Hub",
   "water.pressure": "water.pressureHub",
   "wheat.soil": "wheat.soilHub",
   "maize.soil": "maize.soilHub",

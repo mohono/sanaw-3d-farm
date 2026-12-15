@@ -1,3 +1,4 @@
+import { pondLevel } from "../farm/pondSim";
 import { weatherMast } from "../farm/layout";
 import { gustAt, wind, WIND_DIR } from "../land/wind";
 import { fanId, fanRelays, ghRoof, ghStation, ghSuffix } from "../smart/ghFans";
@@ -205,14 +206,11 @@ export const STORY_DEVICES: Record<DeviceId, StoryDevice> = {
   "water.booster": drive({ en: "Booster pump", fa: "پمپ تقویت فشار" }, 65),
   "water.flowHub": hub({ en: "Main line flow hub", fa: "هاب دبی خط اصلی" }),
   "water.pressureHub": hub({ en: "Main line pressure hub", fa: "هاب فشار خط اصلی" }),
-  "water.tankHub": hub({ en: "Reservoir hub", fa: "هاب استخر" }),
-  "water.tank2Hub": hub({ en: "Second reservoir hub", fa: "هاب استخر دوم" }),
+  "water.tankHub": hub({ en: "Pond level hub", fa: "هاب استخر ماهی" }),
   "water.pressure": dev({ en: "Main line pressure", fa: "فشار خط اصلی" }, P.pressure, { structure: 94, row: (time) => clean(94, [3.4 + wander(time, 9) * 0.05]) }),
-  "water.tank2": tank({ en: "Second reservoir", fa: "استخر ذخیرهٔ دوم" }, () => 62.4),
   // the booster's main to the pivot
   "water.flow": flow({ en: "Main line flow", fa: "دبی خط اصلی" }, () => 2.6, 1284.6),
-  // the reservoir fills while the well pump runs
-  "water.tank": tank({ en: "Reservoir", fa: "استخر ذخیره" }, (s) => 75.8 + (s.on["water.pump"] ? Math.min(s.onAgo["water.pump"] ?? 0, 600) * 0.012 : 0)),
+  "water.tank": tank({ en: "Fish pond level", fa: "سطح آب استخر ماهی" }, () => pondLevel),
 
   // Field A, the wheat
   "wheat.station": station({ en: "Field A station", fa: "ایستگاه مزرعهٔ الف" }),

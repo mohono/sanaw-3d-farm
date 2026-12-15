@@ -1,5 +1,6 @@
 // Everything about the land in one place. Units are metres; +x right, +z toward the viewer, y up.
 
+import { fieldB, pivot, pondCentre } from "../farm/layout";
 import { greenhouseLot } from "../greenhouse/layout";
 import { lot as orchardLot } from "../orchard/layout";
 import { REAL } from "../real/flag";
@@ -88,7 +89,18 @@ const defaultCamera = REAL ? droneCamera : {
 const focus = typeof location !== "undefined" ? new URLSearchParams(location.search).get("focus") : null;
 const focusLot = focus === "greenhouse" ? greenhouseLot : focus === "garden" ? orchardLot : null;
 const focusX = focusLot ? (focusLot.x0 + focusLot.x1) / 2 : 0;
-export const camera = focusLot ? {
+const fieldX = (fieldB.x0 + fieldB.x1) / 2;
+export const camera = focus === "aquaculture" ? {
+  ...defaultCamera,
+  position: [pondCentre.x - 54, 138, pondCentre.z + 141] as [number, number, number],
+  target: [pondCentre.x - 10, 0, pondCentre.z] as [number, number, number],
+  fov: 51,
+} : focus === "pivot" ? {
+  ...defaultCamera,
+  position: [fieldX, 200, pivot.z + 246] as [number, number, number],
+  target: [fieldX, 0, pivot.z] as [number, number, number],
+  fov: 53,
+} : focusLot ? {
   ...defaultCamera,
   position: [focusX + (focus === "garden" ? -154 : 154), 208, 211] as [number, number, number],
   target: [focusX, 0, 9] as [number, number, number],

@@ -744,3 +744,30 @@ body,
 .lite-open:hover {
   background: rgba(47, 191, 155, 0.15);
 }
+
+.pond-readings {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  color: #f3fcfa;
+  background: rgba(8, 39, 43, .9);
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffffff3b;
+  box-shadow: 0 8px 26px #0e292934;
+  border-radius: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pond-readings summary { padding: 12px 16px; cursor: pointer; }
+.pond-readings summary::marker { color: #70deb8; }
+.pond-readings small { margin-inline-start: 10px; color: #94e5ce; }
+.pond-readings dl { margin: 0; padding: 0 16px 10px; }
+.pond-readings dl div { display: flex; justify-content: space-between; gap: 20px; padding: 7px 0; border-top: 1px solid #ffffff21; }
+.pond-readings dd { margin: 0; color: #a6f2d8; font-weight: 600; }
+@media (max-width: 1350px) {
+  .tour-rail { max-width: 98vw; overflow-x: auto; }
+  .tour-rail button { padding-inline: 8px; }
+}
+@media (max-width: 650px) {
+  .pond-readings { top: 68px; right: 10px; font-size: 11px; }
+}

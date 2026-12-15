@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { gate } from "../kit/build";
 import { fenceMaterials, fenceStrips, securityFence } from "../kit/fence";
-import { fieldB, pivotRadius, weatherPlot, yard, yardLane, yardPlan } from "./layout";
+import { maizeRadius, pumpPad, waterSideZ0, weatherPlot, yard, yardLane, yardPlan } from "./layout";
 import { signBoard, type SignText } from "../kit/signs";
 import { Parts, V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
@@ -14,11 +14,11 @@ import type { Pt } from "./layout";
 // farm road. Field signs at the field entrances, at the yard gate and on the weather station's
 // enclosure. (The estate's boundary fence is the estate's own: see src/estate.)
 
-const ha = ((Math.PI * pivotRadius * pivotRadius) / 10000).toFixed(1);
+const ha = ((Math.PI * maizeRadius * maizeRadius) / 10000).toFixed(1);
 /** The signs: where each stands, which way it faces, what it says. */
 const SIGNS: { at: Pt; facing: number; t: SignText }[] = [
   { at: [100.8, 30], facing: Math.PI, t: { fa: "مزرعه الف", en: "FIELD A", faLines: ["گندم آبی · 6.1 هکتار", "برداشت در حال انجام"], enLines: ["Irrigated wheat · 6.1 ha", "Harvest in progress"] } },
-  { at: [60, fieldB.z0 - 1.2], facing: -Math.PI / 2, t: { fa: "مزرعه ب · پیوت ۱", en: "FIELD B · PIVOT 1", faLines: [`ذرت · ${ha} هکتار آبی`, "چاه و ایستگاه پمپاژ: کنار پیوت"], enLines: [`Maize · ${ha} ha irrigated`, "Well & pumps: beside the pivot"] } },
+  { at: [pumpPad.x0 - 10, waterSideZ0 - 1.2], facing: -Math.PI / 2, t: { fa: "مزرعه ب · پیوت ۱", en: "FIELD B · PIVOT 1", faLines: [`ذرت · ${ha} هکتار آبی`, "چاه و ایستگاه پمپاژ: کنار پیوت"], enLines: [`Maize · ${ha} ha irrigated`, "Well & pumps: beside the pivot"] } },
   { at: [100.4, -171], facing: Math.PI, t: { fa: "انبار غله", en: "GRAIN YARD", faLines: ["باسکول در ادامه مسیر", "رانندگان به اتاق باسکول مراجعه کنند"], enLines: ["Weighbridge ahead", "Drivers report to the scale house"] } },
   { at: [weatherPlot.x - weatherPlot.size / 2 - 0.4, weatherPlot.z - 2.6], facing: Math.PI, t: { fa: "ایستگاه هواشناسی", en: "WEATHER STATION", faLines: ["ایستگاه مرجع مزرعه", "ورود افراد متفرقه ممنوع"], enLines: ["Site reference station", "Authorised access only"] } },
   { at: [yardLane.scaleX - 13.5, yardLane.z + 3.4], facing: Math.PI, t: { fa: "باسکول", en: "WEIGHBRIDGE", faLines: ["آهسته · روی باسکول توقف کنید"], enLines: ["Dead slow · stop on the deck"] } },

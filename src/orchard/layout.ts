@@ -4,6 +4,8 @@
 // Two tractor lanes cross the rows. The middle rows run continuously through the
 // change of variety and irrigation zone. All service buildings face the front road.
 
+import { orchardFront } from "../estate/layout";
+
 export type Rect = { x0: number; x1: number; z0: number; z1: number };
 export type Block = "net" | "main" | "golab" | "front" | "s1" | "s2" | "s3";
 
@@ -11,7 +13,7 @@ export const ROW_GAP = 3.5;
 export const IN_ROW = 1.25;
 export const TREE_H = 3;
 
-export const lot: Rect = { x0: -262, x1: -98, z0: -192, z1: 130 };
+export const lot: Rect = { x0: -262, x1: -98, z0: -192, z1: orchardFront };
 export const yard: Rect = { ...lot, z0: lot.z1 - 29 };
 /** The buildings face south, leaving a driveway along their front. */
 export const buildingLine = yard.z1 - 6;

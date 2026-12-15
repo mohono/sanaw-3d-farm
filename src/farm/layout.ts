@@ -1,13 +1,13 @@
 // The estate's arable land: where everything on it stands. Field A, east of the greenhouse, is
 // ripe wheat under a live harvest; behind it, on the back edge, the grain yard. Field B, at the front
 // of the estate's west side, is a small center pivot irrigating maize, fed from the water hub
-// across the main road (the well, the reservoir and the booster), which also feeds Field A's
+// to its east (the well and the booster), which also feeds Field A's
 // hydrants. The weather station in the HQ corner serves the whole estate.
 // Metres; +x right, +z toward the hero camera (the back of the farm is −z).
 //
 // Imports only the (import-free) estate outline: the terrain, the field map and the shaders all read it.
 
-import { ring } from "../estate/layout";
+import { orchardRoadZ, pivotRoadZ, ring, waterPole } from "../estate/layout";
 
 export type Pt = [number, number];
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
@@ -68,12 +68,13 @@ export const farmRoad: Pt[] = [
   [ring.x1, ring.z1],
 ];
 
-/** Field B: the field the pivot sits in, at the front of the estate, as wide as the orchard and the greenhouse behind it. */
-export const fieldB: Rect = { x0: -262, z0: 146, x1: 86, z1: 302 };
+/** Field B bounds. Only the west side extends north toward the orchard. */
+export const fieldB: Rect = { x0: -262, z0: orchardRoadZ + 8, x1: 86, z1: ring.z1 - 8 };
+export const waterSideZ0 = pivotRoadZ + 8;
 
-/** The center pivot, in the middle of Field B: two 35 m spans and a 5 m overhang; the end gun throws a little further in the corners. */
+/** The center pivot sits midway between the west cross road and the ring road. */
 export const pivot = {
-  x: (fieldB.x0 + fieldB.x1) / 2,
+  x: fieldB.x0 + (fieldB.x1 - fieldB.x0) / 4,
   z: (fieldB.z0 + fieldB.z1) / 2,
   spans: [35, 35],
   overhang: 5,
@@ -88,24 +89,36 @@ export const pivotRadius = towerRadii[towerRadii.length - 1] + pivot.overhang;
 /** Maize grows out to here; beyond it the corners stay dry. */
 export const maizeRadius = pivotRadius + pivot.gunReach;
 
-/**
- * The water hub: the well, the storage reservoir and the booster station, on Field B's east strip
- * beside the pivot it feeds (Field A's hydrants take a lateral along the pivot road). It was designed
- * in Field B's old corner and moved whole: everything in it is laid out from its first spot plus this
- * shift.
- */
-export const hubShift = { x: -333, z: 104 };
+/** Anchor the pump station's local coordinates to the supply pole on its west side. */
+export const hubShift = { x: waterPole[0] - 351, z: waterPole[1] - 107 };
 const hub = <T extends { x: number; z: number }>(p: T): T => ({ ...p, x: p.x + hubShift.x, z: p.z + hubShift.z });
 const hubRect = <T extends Rect>(r: T): T => ({ ...r, x0: r.x0 + hubShift.x, x1: r.x1 + hubShift.x, z0: r.z0 + hubShift.z, z1: r.z1 + hubShift.z });
-export const pumpPad: Rect = hubRect({ x0: 348, z0: 103, x1: 405, z1: 137 });
-/**
- * The embanked storage reservoir (استخر ذخیره), lined with black HDPE: the inner edge of its crest,
- * and heights above the pad of the crest, the water and the floor (dug a little below ground).
- */
-export const reservoir = hubRect({ x0: 378, x1: 401, z0: 111, z1: 132, crest: 2.6, water: 2.05, floor: -0.8, slope: 3.2 });
-/** The second storage reservoir, on Field B's west strip: the first one mirrored across the pivot, filled through the main. */
-export const reservoir2 = { ...reservoir, x0: 2 * pivot.x - reservoir.x1, x1: 2 * pivot.x - reservoir.x0 };
-/** The well (vertical-turbine pump) and the booster station that feeds the pivot and the hydrants from the reservoir. */
+export const pumpPad: Rect = hubRect({ x0: 348, z0: 103, x1: 373, z1: 137 });
+/** The fish pond's area is measured at the waterline, inside the sloped liner. */
+const bank = { crest: 2.6, water: 2.05, floor: -0.8, slope: 3.2 };
+const inset = bank.slope * (bank.crest - bank.water) / (bank.crest - bank.floor);
+const width = 122, length = 15000 / width;
+const west = pumpPad.x1 + 5 + inset;
+export const pondCentre = { x: west + width / 2, z: (waterSideZ0 + fieldB.z1) / 2 };
+export const pond: Rect = {
+  x0: west, x1: west + width, z0: pondCentre.z - length / 2, z1: pondCentre.z + length / 2,
+};
+export const reservoir = {
+  ...bank, x0: pond.x0 - inset, x1: pond.x1 + inset, z0: pond.z0 - inset, z1: pond.z1 + inset,
+};
+export const dock = { x: reservoir.x0, z: pondCentre.z - 36, length: 12 };
+export const feedYard: Rect = { x0: pumpPad.x0, x1: reservoir.x0 - 6, z0: dock.z - 19, z1: dock.z + 7 };
+// The four wakes circulate clockwise around the pond.
+export const aerators = [
+  { x: pondCentre.x - 31, z: pondCentre.z - 32, yaw: 0 },
+  { x: pondCentre.x + 31, z: pondCentre.z - 32, yaw: -Math.PI / 2 },
+  { x: pondCentre.x + 31, z: pondCentre.z + 32, yaw: Math.PI },
+  { x: pondCentre.x - 31, z: pondCentre.z + 32, yaw: Math.PI / 2 },
+];
+export const reservoirPad: Rect = {
+  x0: reservoir.x0 - 6, x1: reservoir.x1 + 6, z0: reservoir.z0 - 6, z1: reservoir.z1 + 6,
+};
+/** The well (vertical-turbine pump) and the booster station that feeds the pivot and the hydrants directly from the well. */
 export const well = hub({ x: 360, z: 118 });
 export const booster = hub({ x: 366, z: 108 });
 /** Field A's hydrants: fixed-sprinkler risers along its west edge, fed by a buried lateral from the booster. */
@@ -165,17 +178,16 @@ export const yardLane = { z: -160, scaleX: 136, pitX: 176 };
 /** Ground graded flat: each pad is levelled to its mean height, blending back into the land over `blend` metres. */
 export const pads: (Rect & { blend: number })[] = [
   { ...yard, x0: yard.x0 - 4, x1: yard.x1 + 4, z0: yard.z0 - 4, blend: 30 },
-  { ...pumpPad, blend: 25 },
+  { ...reservoirPad, x0: pumpPad.x0, blend: 25 },
   { x0: weatherPlot.x - weatherPlot.size / 2 - 3, z0: weatherPlot.z - weatherPlot.size / 2 - 3, x1: weatherPlot.x + weatherPlot.size / 2 + 3, z1: weatherPlot.z + weatherPlot.size / 2 + 3, blend: 15 },
-  { x0: reservoir2.x0 - 8, z0: reservoir2.z0 - 8, x1: reservoir2.x1 + 8, z1: reservoir2.z1 + 8, blend: 20 },
 ];
 
 /** Is (x, z) inside the rectangle? */
 export const inRect = (x: number, z: number, r: Rect) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
-/** Is (x, z) on Field B's maize (inside the square and the watered circle, off the pivot pad)? */
+/** Inside the watered circle, excluding the central equipment pad. */
 export function onMaize(x: number, z: number) {
   const d = Math.hypot(x - pivot.x, z - pivot.z);
-  return inRect(x, z, fieldB) && d < maizeRadius && d > 5;
+  return d < maizeRadius && d > 5;
 }
 
 /**

@@ -12,7 +12,7 @@ import { Dust } from "./Dust";
 import { Maize } from "./Maize";
 import { Pivot } from "./Pivot";
 import { PumpStation } from "./PumpStation";
-import { SecondReservoir, WaterHub } from "./WaterHub";
+import { WaterHub } from "./WaterHub";
 import { Support } from "./Support";
 import { Baler } from "./Baler";
 import { Plough } from "./Plough";
@@ -68,8 +68,7 @@ export function Farm({ tier }: { tier: Tier }) {
     ["maize", <Maize />],
     ["pivot", <Pivot />],
     ["pump", <PumpStation />],
-    ["hub", <WaterHub />],
-    ["reservoir2", <SecondReservoir />],
+    ["hub", <WaterHub tier={tier} />],
     ["weather", <WeatherStation />],
     ["fences", <FarmFences />],
     ["combine", <Combine />],
