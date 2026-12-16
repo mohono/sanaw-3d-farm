@@ -6,10 +6,10 @@ The tour uses simulated readings and recorded SANAW dashboards. You can run it w
 
 ## Run locally
 
-Install [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/) 22.12 or newer with npm. Then run these commands in a terminal to get the branch with the guided tour.
+Install [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org/) 22.12 or newer with npm. Then run these commands in a terminal.
 
 ```sh
-git clone --branch redesign/photoreal --single-branch https://github.com/mohono/sanaw-3d-farm.git
+git clone https://github.com/mohono/sanaw-3d-farm.git
 cd sanaw-3d-farm
 npm ci
 npm run dev
