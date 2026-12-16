@@ -27,15 +27,15 @@ export const steps = [
       "وقتی سهمیهٔ آب منطقه کم می‌شود، عملکرد هر قطعه را کنار تازه‌ترین آمار مصرف آب بگذارید. برای انتخاب الگوی کشت، ببینید از هر مترمکعب آب چند کیلو محصول سالم به دست آمده است.",
       "Divide marketable harvest by the irrigation volume for the same plot and season. The example yields 3 kg per cubic metre. Compare this figure across crops alongside planted area and the regional water budget."),
   ]),
-  step(1, "platform", plain, "داشبورد و مدیریت کارکنان", "One connected workspace", [96,95], ["ghMonitor","orMonitor","wxMonitor"], [
-    topic(1, "میز کار هر بخش از مزرعه", "Infrastructure & security",
-      "در ساناو برای هر گروه میز کار جداگانه بسازید. نگهبان تصویر دوربین‌های ورودی را می‌بیند، مسئول آبیاری به پمپ‌ها دسترسی دارد و مدیر وضعیت همهٔ بخش‌ها را روی نقشه دنبال می‌کند.",
+  step(1, "platform", plain, "اتاق مدیریت مزرعه", "Farm management office", [96,95], ["office-farms","office-map","office-dashboards","arrival","office-reports","ghMonitor","orMonitor","wxMonitor"], [
+    topic(1, "از نقشهٔ مزرعه تا میز کار هر گروه", "Infrastructure & security",
+      "مدیر از پشت میز خود وضعیت همهٔ بخش‌ها را روی نقشهٔ ساناو می‌بیند. هر گروه هم میز کار خودش را دارد. نگهبان به دوربین‌های ورودی دسترسی دارد و مسئول آبیاری به پمپ‌ها و شیرها.",
       "Compare each map marker’s last message time with its reporting interval. If several sensors fall silent together, check their shared gateway. Assign camera access separately so the security team can review footage without changing device settings."),
-    topic(2, "از هشدار تا گزارش شیفت", "Dashboards & staff",
-      "برای سالن یک زنجیرهٔ قواعد تعریف کنید تا با افزایش دما، فن روشن شود و مسئول شیفت خبر بگیرد. در گزارش شیفت ببینید فن چه زمانی روشن شد و دما چقدر تغییر کرد.",
+    topic(2, "بعد از هشدار چه اتفاقی افتاد؟", "Dashboards & staff",
+      "با بالا رفتن دمای گلخانه، طبق قاعده‌ای که در ساناو تعریف کرده‌اید فن روشن می‌شود و مسئول شیفت هشدار می‌گیرد. در گزارش، نمودار دما را با زمان کارکرد فن مقایسه کنید.",
       "The office widget shows readings of 28.3 °C and 26.5 °C. The shift lead can compare fan relay status and cycle count with the temperature change."),
-    topic(3, "راه‌اندازی سالن جدید", "Administration & documentation",
-      "در بخش مدیریت، مدل دستگاه، واحد اندازه‌گیری و فرمان‌هایش را یک‌بار تعریف و مستند کنید. موقع تجهیز سالن بعدی یا به‌روزرسانی دستگاه‌ها، تیم فنی به همان مشخصات دسترسی دارد.",
+    topic(3, "افزودن تجهیزات سالن جدید", "Administration & documentation",
+      "تیم فنی مدل هر دستگاه، واحدها و فرمان‌هایش را در بخش مدیریت تعریف و مستند می‌کند. پس از اتصال حسگرهای سالن جدید، مدیر از همین اتاق اولین داده‌های آن‌ها را در داشبورد می‌بیند.",
       "Document the command number, field names and units for each model. Device 95 reports two pressures and their difference in bar. Replay its sample after an update and confirm the dashboard still shows a drop of 0.62 bar."),
   ]),
   step(2, "hardware", plain, "اتصال و کنترل تجهیزات", "How devices communicate", [96,88,91,86,84,85,30603], ["arrival"], [

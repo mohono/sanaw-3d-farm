@@ -5,6 +5,8 @@ export type Shot = {
   en: string;
   pose: number[];
   via?: number[][];
+  /** Minimum horizontal span at the subject, in metres. */
+  minWidth?: number;
   minHeight?: number;
   seconds?: number;
   track?: "combine";

@@ -49,7 +49,7 @@ export function TourRig({ ready }: { ready: boolean }) {
     const dx = combine ? combine.x - 123 : 0, dz = combine ? combine.z - 38 : 0;
     if (rig.pose !== pose) {
       if (step === "aeration" && shot.topic === 5) cueFeeder();
-      flight.flyTo(camera, pose, dx, dz, shot.via);
+      flight.flyTo(camera, pose, dx, dz, shot.via, shot.minWidth);
       rig.clearance = Math.min(shot.minHeight ?? 1.5, camera.position.y - heightAt(camera.position.x,camera.position.z));
       rig.pose = pose;
       dt = 0;

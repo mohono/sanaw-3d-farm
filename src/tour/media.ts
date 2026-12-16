@@ -6,8 +6,12 @@ import widgetSamples from "./widget-samples.json";
 
 export type Clip = { id: string; title: Tx; path: string; rec: Recording; lang: string; widget: boolean };
 
-// Only recordings that stay on widgets or devices throughout the clip.
+// Full platform recordings available alongside the individual widget samples.
 const names: Record<string, Tx> = {
+  "office-farms": tx("مدیریت مزرعه‌ها", "Farm management"),
+  "office-map": tx("نقشهٔ مزرعه", "Farm map"),
+  "office-dashboards": tx("داشبورد و نمودارها", "Dashboard charts"),
+  "office-reports": tx("گزارش‌ها", "Reports"),
   arrival: tx("کشف دستگاه‌ها", "Device discovery"),
   ghMonitor: tx("ویجت‌های گلخانه", "Greenhouse widgets"),
   orMonitor: tx("ویجت‌های باغ", "Orchard widgets"),
@@ -17,10 +21,16 @@ const names: Record<string, Tx> = {
   weather: tx("ویجت‌های هواشناسی", "Weather widgets"),
 };
 const files = import.meta.glob<Recording>(
-  "../story/rec/*/*/{arrival,ghMonitor,orMonitor,pivot,water,weather,wxMonitor}.json",
+  "../story/rec/*/*/{office-*,arrival,ghMonitor,orMonitor,pivot,water,weather,wxMonitor}.json",
   { eager: true, import: "default" },
 );
 const sample: Recording = { duration: 6, cues: [] };
+
+// In the office the first four recordings follow the camera, one per view.
+export function defaultClip(step: Step, subject: number, clips: Clip[]) {
+  if (step.id !== "platform") return 0;
+  return Math.max(0, clips.findIndex(c => c.id === step.clips[subject]));
+}
 
 export function clipsFor(step: Step, subject = 0): Clip[] {
   const widgets = dashboard[step.id][subject].map((id) => ({

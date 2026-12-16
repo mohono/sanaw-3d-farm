@@ -28,7 +28,48 @@ try {
   const screenshot = async id => {
     if (process.env.TOUR_SHOTS) await page.screenshot({path: process.env.TOUR_SHOTS + "/" + id + ".jpg", quality:85});
   };
-  if (process.argv.includes("--equipment")) {
+  if (process.argv.includes("--office")) {
+    await page.setViewport({width:1180,height:720});
+    await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
+    await open("tour=1&at=platform&tier=low");
+    for (const [subject,clip] of ["office-farms","office-map","office-dashboards","arrival"].entries()) {
+      if (subject) await page.select(".subjects select",String(subject));
+      await page.waitForSelector(`[data-step="platform"][data-subject="${subject}"][data-moving=false]`);
+      await page.waitForFunction(clip=>{
+        const video = document.querySelector("video");
+        return video?.src.endsWith("/fa/light/"+clip+".mp4") && video.currentTime>0 && video.readyState>=2;
+      },{},clip);
+      await page.waitForFunction(subject=>{
+        const scene=window.__scene;
+        return ["monitor-map","monitor-chart","office-dashboards"].every(id=>scene.getObjectByName("sanaw-"+id)?.material.map.image?.width)
+          && scene.getObjectByName("sanaw-playback")?.visible===(subject>0);
+      },{},subject);
+      const state=await page.evaluate(()=>{
+        const camera=window.__camera;
+        const screens=["monitor-map","monitor-chart","office-dashboards"].map(id=>window.__scene.getObjectByName("sanaw-"+id));
+        const active=window.__scene.getObjectByName("sanaw-playback");
+        return {
+          inside:camera.position.z<164 && camera.position.z>150 && camera.position.x>112 && camera.position.x<140,
+          sources:screens.map(s=>s.material.map.image.src),
+          playing:active.visible && active.material.map.image===document.querySelector("video"),
+          index:screens.findIndex(s=>s.position.x===active.position.x),
+          time:document.querySelector("video").currentTime,
+        };
+      });
+      assert(state.inside);
+      assert.equal(new Set(state.sources).size,3);
+      assert.equal(state.playing,subject>0);
+      if (subject) assert.equal(state.index,subject-1);
+      if (subject===1) assert(state.time>=13);
+      if (subject===2) assert(state.time>=22);
+      await screenshot("office-"+subject);
+    }
+    await page.select(".demo select","0");
+    await page.waitForFunction(()=>!window.__scene.getObjectByName("sanaw-playback").visible);
+    await page.click(".directions button:last-child");
+    await page.waitForSelector('[data-step="hardware"][data-moving=false]');
+    console.log("Office entry, three SANAW dashboards, monitor playback and exit passed");
+  } else if (process.argv.includes("--equipment")) {
     // Works on a production build too. Check the actual Persian presenter view.
     await page.setViewport({width:1366,height:768});
     await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);

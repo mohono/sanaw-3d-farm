@@ -32,9 +32,9 @@ try {
   const camera = new PerspectiveCamera(50,1.1);
   const flight = new Flight(false);
   flight.opening(camera);
-  function retarget(pose,via) {
+  function retarget(pose,via,minWidth) {
     const position = camera.position.clone(), rotation = camera.quaternion.clone(), lens = camera.fov;
-    flight.flyTo(camera, pose,0,0,via);
+    flight.flyTo(camera, pose,0,0,via,minWidth);
     assert(!flight.advance(camera,0));
     assert(camera.position.distanceTo(position)<1e-7 && rotation.angleTo(camera.quaternion)<1e-6);
     assert.equal(camera.fov,lens);
@@ -74,15 +74,23 @@ try {
   assert.deepEqual(Object.keys(shots).sort(),steps.map(s=>s.id).sort());
   for (const {id,topics} of steps) {
     assert.deepEqual(new Set(shots[id].map(s=>s.topic)),new Set(topics.map(t=>t.number)),id);
-    for (const [i,{pose,fa,en,via=[]}] of shots[id].entries()) {
+    for (const [i,{pose,fa,en,via=[],minWidth}] of shots[id].entries()) {
       const frame = frameId(id,i);
       assert(fa && en && [...via,pose].every(p=>p.length===7 && p.every(Number.isFinite)),frame);
-      retarget(pose,via);
+      retarget(pose,via,minWidth);
       let n=0;
       while (!flight.advance(camera,1/30)) {
         assert(++n<1200 && Number.isFinite(camera.position.y+camera.fov),frame);
+        const {x,y,z}=camera.position;
+        if ((id==="platform" || id==="hardware") && z>=163.88 && z<=165.1 && x>112 && x<140 && y<5) {
+          assert(Math.abs(x-126)<1 && y<3.3,frame+" must pass through the open office doors");
+        }
       }
       assert(flight.target.distanceTo(new Vector3(...pose.slice(3,6)))<1e-6,frame);
+      if (id==="platform") {
+        const width=2*camera.position.distanceTo(flight.target)*Math.tan(camera.fov*Math.PI/360)*camera.aspect;
+        assert(width >= (i===0 ? 4.6 : 1.5), frame+" must fit the monitors");
+      }
       assert(statSync("public/tour/"+frame+".webp").size>0,frame);
       assert(statSync("public/tour/en/"+frame+".webp").size>0,frame);
     }

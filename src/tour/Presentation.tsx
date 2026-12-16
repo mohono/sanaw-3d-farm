@@ -7,7 +7,7 @@ import { chooseFull } from "./lite";
 import { Architecture } from "./Illustration";
 import { shots, frameId } from "./shots";
 import { engineering } from "./engineering";
-import { clipsFor, type Clip } from "./media";
+import { clipsFor, defaultClip, type Clip } from "./media";
 import { sections, steps, type Step } from "./scenario";
 import registry from "./registry.json";
 import { Icon } from "./Icon";
@@ -91,6 +91,12 @@ function Player({ clip, pause, onResume, done }: { clip: Clip; pause: () => void
   useLayoutEffect(() => {
     demonstration.state = stateAt(clip.rec.cues, 0);
     const video = ref.current;
+    if (!clip.widget && video) {
+      // Skip the shared menu navigation so the close-up opens on the selected screen.
+      if (clip.id === "office-map") video.currentTime = 13;
+      if (clip.id === "office-dashboards") video.currentTime = 22;
+      demonstration.video = video;
+    }
     let callback = 0;
     if (clip.widget && video) {
       demonstration.widgetFrame = 0;
@@ -104,6 +110,7 @@ function Player({ clip, pause, onResume, done }: { clip: Clip; pause: () => void
     }
     return () => {
       if (callback) video?.cancelVideoFrameCallback(callback);
+      demonstration.video = undefined;
       demonstration.widgetFrame = undefined;
       demonstration.state = undefined;
     };
@@ -233,7 +240,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
   const [index, setIndex] = useState(() => indexOf(new URLSearchParams(location.search).get("at")));
   const [menu, setMenu] = useState(false);
   const [automatic, setAutomatic] = useState(false);
-  const [selected, setSelected] = useState(0);
+  const [choice, setSelected] = useState<number>();
   const [ended, setEnded] = useState(false);
   const [revision, setRevision] = useState(0);
   const [subject, setSubject] = useState(0);
@@ -243,6 +250,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
   const step = steps[index],
     last = index === steps.length - 1;
   const clips = clipsFor(step, subject);
+  const selected = choice ?? defaultClip(step, subject, clips);
   const sequence = shots[step.id];
   const shot = sequence[subject];
   const activeTopic = step.topics.findIndex((item) => item.number === shot.topic);
@@ -273,7 +281,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
     setPlaying(run);
     if (!run) setAutomatic(false);
     setSubject(n);
-    setSelected(0);
+    setSelected(undefined);
     setArrived(false);
     setEnded(false);
   }

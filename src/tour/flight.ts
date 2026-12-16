@@ -34,6 +34,7 @@ export class Flight {
   private lift = 0;
   private elapsed = 0;
   private duration = 0;
+  private minWidth = 0;
   private pose = views.overview;
 
   constructor(private readonly reduced: boolean) {}
@@ -48,7 +49,8 @@ export class Flight {
     camera.updateProjectionMatrix();
   }
 
-  flyTo(camera: PerspectiveCamera, pose: number[], dx = 0, dz = 0, via: number[][] = []) {
+  flyTo(camera: PerspectiveCamera, pose: number[], dx = 0, dz = 0, via: number[][] = [], minWidth = 0) {
+    this.minWidth = minWidth;
     const route = inside(this.end.fromArray(pose)) ? [entrance] : via;
     // Retrace only the doors we actually passed. Two subjects sharing a room
     // can move directly between them without a trip back to the outside.
@@ -134,7 +136,11 @@ export class Flight {
     this.direction.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     this.target.copy(camera.position).addScaledVector(this.direction, range);
     camera.lookAt(this.target);
-    const lens = overview ? overviewFov(camera.aspect) : pose[6] - (this.reduced ? 0 : 2 + zoom * 1.5);
+    let lens = overview ? overviewFov(camera.aspect) : pose[6] - (this.reduced ? 0 : 2 + zoom * 1.5);
+    if (this.minWidth && !this.path.length) {
+      const halfWidth = this.offset.length() * (1 - push) * camera.aspect;
+      lens = Math.max(lens, radToDeg(2 * Math.atan(this.minWidth / (2 * halfWidth))));
+    }
     camera.fov = lerp(this.fov, lens, t) + 6 * dip * (1 - this.descent);
     if (t === 1 && this.path.length) {
       if (this.exits > 0) { this.entered.pop(); this.exits--; }

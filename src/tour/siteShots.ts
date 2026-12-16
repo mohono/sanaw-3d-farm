@@ -5,7 +5,9 @@ function shot(topic:number,fa:string,en:string,pose:number[],options:Partial<Sho
   return {topic,fa,en,pose,...options};
 }
 
-const office = { via:[[136,3.2,170,136,2.4,165,52]] };
+// Shared approach through the HQ canopy and open double doors, also used in reverse.
+const office = { via:[[126,2.7,169.5,126,2.4,164,58],[126,2.55,162.6,126,2.3,157,54]] };
+const monitor = { ...office, minWidth: 1.55 };
 const line = { via:[[-34,3.4,86,-34,1.4,70,53]] };
 const dock = { via:[[-21,3.6,86,-21,1.5,72,51]] };
 const tomato = { via:[[-41,4.81,44,-41,3,33,55]] };
@@ -16,17 +18,17 @@ export const siteShots: Record<string,Shot[]> = {
     shot(2,"مقایسهٔ قطعه‌ها","Plot comparison",[-83,301,248,-79,0,45,57],{overlay:"zones"}),
   ],
   platform:[
-    shot(1,"دفتر و شبکه","Farm office",views.platform),
-    shot(1,"نقشه و دسترسی دوربین","Map & camera access",[133.79,2.78,166.85,133.25,2.49,165,45],office),
-    shot(2,"اپراتور و گزارش شیفت","Operator & shift log",[133.82,2.79,168.23,133.78,2.29,165,49],office),
-    shot(3,"تعریف دستگاه","Device definition",[135.35,2.85,166.41,135.78,2.59,165,43],office),
+    shot(1,"اتاق مدیریت مزرعه","Farm management office",views.platform,{ ...office, minWidth: 4.65 }),
+    shot(1,"نقشهٔ مزرعه","Farm map",[124.79,2.44,158.46,124.62,2.35,157,46],monitor),
+    shot(2,"نمودارهای داشبورد","Dashboard charts",[126,2.4,158.46,126,2.35,157,46],monitor),
+    shot(3,"داشبورد تجهیزات","Device dashboard",[127.23,2.43,158.46,127.38,2.35,157,46],monitor),
   ],
   hardware:[
     shot(1,"گره‌های محلی","Local devices",views.hardware),
-    shot(1,"فن و رله","Fan & relay",[137.47,2.48,166.84,137.53,2.27,165,46],office),
-    shot(2,"گیت‌وی و سیم‌کارت","Gateway & SIM",[138.78,2.58,166.62,138.79,2.31,165,47],office),
+    shot(1,"فن و رله","Fan & relay",[129.87,2.53,158.85,129.95,2.36,157,46],office),
+    shot(2,"گیت‌وی و سیم‌کارت","Gateway & SIM",[131.4,2.61,158.62,131.4,2.44,157,47],office),
     shot(2,"مسیر ارسال داده","Network paths",[119,209,337,32,1,87,56],{overlay:"network"}),
-    shot(3,"شبیه‌ساز و نسخهٔ جدید","Simulator & update",[138.04,2.3,166.34,138.43,1.96,165.29,44],office),
+    shot(3,"شبیه‌ساز و نسخهٔ جدید","Simulator & update",[130.65,2.36,158.34,131.04,2.01,157.29,44],office),
   ],
   "greenhouse-irrigation":[
     shot(3,"اختلاف فشار فیلتر","Filter pressure drop",views["greenhouse-irrigation"]),

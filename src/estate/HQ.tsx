@@ -43,7 +43,11 @@ function buildOffice(p: SP, flat: SP) {
   const { x0, x1, z0, z1, eave, rise } = office;
   const g = levelAt(office), y = g + 0.14, cx = (x0 + x1) / 2;
   flat.add("concrete", slabM(x0 - 0.5, x1 + 0.5, g - 0.3, y, z0 - 0.5, z1 + 0.5));
-  building(p, x0, x1, z0, z1, y, eave, rise);
+  building(p, x0, x1, z0, z1, y, eave, rise, true);
+  // Leave the central doorway clear through the full thickness of the facade.
+  p.add("clad", slabM(x0, cx - 1.1, y, y + eave, z1 - .12, z1),
+    slabM(cx + 1.1, x1, y, y + eave, z1 - .12, z1),
+    slabM(cx - 1.1, cx + 1.1, y + 2.5, y + eave, z1 - .12, z1));
   // the long south front on the car park: windows either side of the entrance
   for (let x = x0 + 2.2; x < x1 - 1; x += 3.1) if (Math.abs(x - cx) > 2.6) windowIn(p, "z+", z1, x, y + 1, y + 2.75, 0.95);
   for (let x = x0 + 3; x < x1 - 1; x += 5.5) windowIn(p, "z-", z0, x, y + 1.7, y + 2.75, 0.8);
@@ -51,9 +55,12 @@ function buildOffice(p: SP, flat: SP) {
     windowIn(p, "x-", x0, z, y + 1, y + 2.75, 0.95);
     windowIn(p, "x+", x1, z, y + 1, y + 2.75, 0.95);
   }
-  // the entrance: glass double doors under a teal canopy on two posts, with a step and a walk to the car park
-  p.add("glass", box3(cx - 1.1, cx + 1.1, y, y + 2.5, z1, z1 + 0.05));
-  p.add("frame", box3(cx - 0.03, cx + 0.03, y, y + 2.5, z1, z1 + 0.07), box3(cx - 1.18, cx + 1.18, y + 2.5, y + 2.62, z1, z1 + 0.07));
+  // Glass doors swung open under the canopy.
+  for (const x of [cx - 1.1, cx + 1.1]) {
+    p.add("glass", box3(x - .025, x + .025, y, y + 2.5, z1, z1 + 1.08));
+    p.add("frame", box3(x - .04, x + .04, y, y + 2.5, z1 + 1.06, z1 + 1.12));
+  }
+  p.add("frame", box3(cx - 1.18, cx + 1.18, y + 2.5, y + 2.62, z1, z1 + 0.07));
   for (const s of [-1, 1]) p.add("frame", box3(cx + s * 1.1 - 0.06, cx + s * 1.1 + 0.06, y, y + 2.5, z1, z1 + 0.07));
   p.add("teal", box3(cx - 2.6, cx + 2.6, y + 3.05, y + 3.25, z1, z1 + 2.8));
   for (const s of [-1, 1]) p.add("teal", vcyl(cx + s * 2.4, z1 + 2.6, y, y + 3.05, 0.08, 10));
