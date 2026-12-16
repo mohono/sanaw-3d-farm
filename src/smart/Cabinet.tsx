@@ -6,7 +6,7 @@ import { paintedTexture } from "../kit/signs";
 import { groundAt } from "../land/terrain";
 import { Solid, ink, steel, teal, amber, ivory, type Model } from "../showcase/model";
 import { demonstration } from "../story/now";
-import { circuit, slotAt, type Cabinet } from "./topology";
+import { circuit, patchLead, slotAt, workbench, type Cabinet } from "./topology";
 
 const metal = "#bbc5c7",
   rubber = "#232d35",
@@ -204,7 +204,7 @@ function tower(m: Model) {
 
 export function OfficeLink() {
   return (
-    <group position={[4.6, 1.08, 0]} name="management-link">
+    <group position={workbench} name="management-link">
       <group name="hat-esp32" position={[-0.45, 0.38, 0.16]} scale={3.6}>
         <Solid
           build={(m) => {
@@ -220,8 +220,7 @@ export function OfficeLink() {
         build={(m) => {
           m.box(steel, -0.45, 0.346, 0.12, 0.63, 0.66, 0.041);
           m.box(ink, -0.45, 0.035, 0.15, 0.68, 0.069, 0.33);
-          m.rod("#18a6c8", [-0.3, 0.27, 0.25], [-0.12, 0.071, 0.32], 0.013);
-          m.rod("#18a6c8", [-0.12, 0.071, 0.32], [0.27, 0.089, 0.29], 0.013);
+          for (let i = 1; i < patchLead.length; i++) m.rod("#18a6c8", patchLead[i - 1], patchLead[i], 0.013);
         }}
       />
       <group name="fog-pc-tower" position={[0.5, 0, 0.011]}>

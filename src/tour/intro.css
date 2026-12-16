@@ -21,7 +21,6 @@
   background: #ffffff14;
   color: #e5fff7;
   font-weight: 600;
-  transition: background 0.15s;
 }
 .hops span + span::before {
   content: "›";
@@ -41,8 +40,7 @@
   background: #ffc472;
 }
 .trace-sample,
-.operator,
-.local-rule {
+.operator {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -95,7 +93,7 @@
   height: 3px;
   background: #19af81;
 }
-.vista[data-step="overview"][data-subject="6"]::after {
+.vista[data-cut="true"]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -117,7 +115,7 @@
   .stop-fan svg {
     transform: none !important;
   }
-  .vista[data-step="overview"][data-subject="6"]::after {
+  .vista[data-cut="true"]::after {
     display: none;
   }
 }
@@ -151,14 +149,214 @@
     margin-bottom: 6px;
   }
 }
-.office-still {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
+
+.sample-route span {
+  flex: 1;
+  justify-content: center;
+  font-size: clamp(9px, 0.76vw, 12px);
+  padding-inline: 1px;
+  white-space: nowrap;
 }
-.vista:has(.office-still) :is(.subjects, .signature, .full-scene) {
-  z-index: 1;
+.sample-route {
+  gap: 2px;
+}
+.sample-route span + span::before {
+  content: none;
+}
+.sample-track {
+  height: 2px;
+  margin-block: 11px 4px;
+  background: #ffffff47;
+}
+.sample-track i {
+  position: relative;
+  display: block;
+  height: 100%;
+  background: #ffcf65;
+}
+.sample-track i::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: -3px;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: #ffcf65;
+  box-shadow: 0 0 0 4px #ffcf6533;
+}
+@media (max-width: 430px) {
+  .intro .sample-route span {
+    font-size: 9px;
+    padding-inline: 0;
+  }
+  .intro .sample-route svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sample-track {
+    display: none;
+  }
+}
+
+.traffic-counts,
+.traffic-counts span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.traffic-counts {
+  gap: 5px;
+  margin-block: 8px;
+}
+.traffic-counts span {
+  flex: 1;
+  background: #ffffff10;
+  border-radius: 6px;
+  padding: 5px 7px;
+  gap: 3px;
+  font-size: clamp(10px, 0.92vw, 13px);
+}
+.traffic-counts bdi {
+  font-size: 15px;
+  font-weight: 700;
+}
+.traffic-counts span:last-child {
+  background: #21775f;
+}
+.hat-traffic bdi {
+  color: #b4ffdb;
+  font-variant-numeric: tabular-nums;
+}
+.packets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  font-size: 12px;
+}
+.packets > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid #ffffff24;
+  padding: 6px 0;
+}
+.packets span {
+  color: #d4ede5;
+}
+.packets bdi {
+  white-space: nowrap;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .packets > div:not([data-version="0"]) {
+    animation: receive-packet 1s ease-out;
+  }
+  @keyframes receive-packet {
+    from {
+      background: #2c7d63;
+    }
+  }
+}
+@media (max-width: 430px) {
+  .packets {
+    font-size: 10px;
+    column-gap: 6px;
+  }
+}
+.intro .arrival {
+  flex-wrap: wrap;
+}
+.intro .signal header {
+  gap: 6px;
+}
+.intro .signal header small {
+  white-space: nowrap;
+}
+.intro .signal header strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 430px) {
+  .intro .arrival bdi {
+    font-size: 14px;
+  }
+  .intro .arrival {
+    font-size: 11px;
+    gap: 4px;
+  }
+}
+/* Magnify the recorded Greenhouse A card, 210 x 292 in a 1600 x 1000 capture.
+   SANAW mirrors its widget grid for the Persian workspace. */
+.climate-detail {
+  pointer-events: none;
+  position: absolute;
+  inset-inline-start: 14%;
+  top: 24%;
+  height: min(50%, 365px);
+  aspect-ratio: 210 / 292;
+  background-size: 761.905% 342.466%;
+  background-position: 6.55% 22%;
+  border-radius: 6%;
+  box-shadow:
+    0 0 0 3px #72efbd,
+    0 9px 46px #042c27a6;
+  transform-origin: 20% 20%;
+}
+.climate-detail:dir(rtl) {
+  background-position: 93.38% 22%;
+  transform-origin: 80% 20%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .climate-detail {
+    animation: magnify-reading 0.45s ease-out both;
+  }
+  @keyframes magnify-reading {
+    from {
+      opacity: 0;
+      transform: scale(0.45);
+    }
+  }
+}
+
+.intro .sample-route span {
+  padding-inline: 0;
+}
+@media (max-width: 370px) {
+  .intro .sample-route span {
+    font-size: 8px;
+  }
+}
+.flow-detail {
+  inset-inline-start: 56%;
+  background-position: 76.33% 22%;
+}
+.flow-detail:dir(rtl) {
+  background-position: 23.31% 22%;
+}
+
+/* The recorded flow widget has a separate instantaneous rate below its main number. */
+.flow-detail::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4.5%;
+  top: 61%;
+  width: 45%;
+  height: 24%;
+  border-radius: 9px;
+  box-shadow: 0 0 0 3px #ffc14c;
+}
+
+/* Keep the cable in view above the scene selector, even on a short phone. */
+.vista[data-cable="true"] {
+  background: #0a2e2a;
+}
+.vista[data-cable="true"] .tour-still {
+  object-fit: contain;
+}
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  .vista[data-cable="true"] :is(.tour-still, .annotation) {
+    height: calc(100% - 38px);
+  }
 }

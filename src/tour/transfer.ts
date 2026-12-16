@@ -1,8 +1,18 @@
 import { Vector3, type PerspectiveCamera } from "three";
-import { circuit, slotAt, hat, fog, terminals, type Point } from "../smart/topology";
-import { source } from "./intro";
+import { hq } from "../estate/layout";
+import { groundAt } from "../land/terrain";
+import { circuit, slotAt, patchLead, workbench, terminals, type Point } from "../smart/topology";
+import { introAt } from "./intro";
+import { ethernetAt } from "./network";
 
-// Highlight the cable under the probe, the cabinet bus and the office patch lead.
+const officeX = (hq.office.x0 + hq.office.x1) / 2;
+const officeZ = (hq.office.z0 + hq.office.z1) / 2;
+const benchY = groundAt(officeX, officeZ) + workbench[1];
+const ethernet = patchLead.map<Point>(([x, y, z]) => [
+  officeX + workbench[0] + x, benchY + y, officeZ + workbench[2] + z,
+]);
+
+// Highlight the probe cable, the cabinet bus and the office patch lead.
 // The illustrated frames use the same lens with an object-fit cover crop.
 export function drawTransfer(canvas: HTMLCanvasElement, camera: PerspectiveCamera, time: number, still = false) {
   const ctx = canvas.getContext("2d");
@@ -16,25 +26,33 @@ export function drawTransfer(canvas: HTMLCanvasElement, camera: PerspectiveCamer
   }
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const width = still ? Math.max(w, h * camera.aspect) : w;
+  const fit = canvas.closest('[data-cable="true"]') ? Math.min : Math.max;
+  const width = still ? fit(w, h * camera.aspect) : w;
   const height = still ? width / camera.aspect : h;
   function project(p: Point) {
     const v = new Vector3(...p).project(camera);
     return { x: (w + v.x * width) / 2, y: (h - v.y * height) / 2 };
   }
-  let points: Point[], progress: number;
-  if (time >= 9 && time < 12) {
-    const [x, y, z] = terminals[source];
-    points = [
-      [x, y - 0.025, z],
-      [x, y - 0.07, z],
-      [x, y - 0.115, z],
-    ];
-    progress = (time - 9) / 2;
-  } else if (time >= 18 && time < 23) {
-    const { cab, slot } = circuit(source);
-    const [ed, y] = slotAt(slot),
+  const f = introAt(time);
+  let points: Point[], progress: number | undefined;
+  let traffic: number[] = [];
+  if (f.view === "sensor" && f.transit > 0) {
+    const [x, y, z] = terminals[f.channel];
+    points = f.flow
+      ? [
+          [x, y, z],
+          [x, y - 1.32, z + 0.2],
+        ]
+      : [
+          [x, y, z],
+          [x, y + 0.17, z],
+        ];
+    progress = Math.min(1, f.transit * 2.5);
+  } else if (f.view === "boards" && (f.hop === "endDevice" || f.hop === "accessPoint")) {
+    const { cab, slot } = circuit(f.channel);
+    const [ed, row] = slotAt(slot),
       [ap] = slotAt(0);
+    const y = row + groundAt(cab.x, cab.z);
     const busY = y - 0.089;
     points = [
       [cab.x + ed, y, cab.z + 0.18],
@@ -42,12 +60,11 @@ export function drawTransfer(canvas: HTMLCanvasElement, camera: PerspectiveCamer
       [cab.x + ap, busY, cab.z + 0.18],
       [cab.x + ap, y, cab.z + 0.18],
     ];
-    // Poll in the first second, then show the EndDevice reply.
-    if (time < 19) points.reverse();
-    progress = time < 19 ? time - 18 : time - 19;
-  } else if (time >= 60.5 && time < 65) {
-    points = [hat, [130.3, 1.99, 157.25], [130.48, 1.79, 157.32], [130.87, 1.79, 157.29], fog];
-    progress = (time - 60.5) / 1.5;
+    progress = f.hop === "accessPoint" ? 1 : f.transit;
+  } else if (f.view === "ethernet" || f.view === "stream") {
+    points = ethernet;
+    traffic = ethernetAt(f.network ? f.networkTime : time);
+    if (f.view === "ethernet") progress = f.fog ? 1 : f.hop === "hat" ? f.transit : undefined;
   } else return;
   const route = points.map(project);
   const distances = route.slice(1).map((b, i) => Math.hypot(b.x - route[i].x, b.y - route[i].y));
@@ -59,20 +76,25 @@ export function drawTransfer(canvas: HTMLCanvasElement, camera: PerspectiveCamer
   ctx.lineWidth = 2;
   ctx.strokeStyle = "#ffcc5e";
   ctx.stroke();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || progress > 1) return;
-  let left = progress * distances.reduce((a, b) => a + b, 0);
-  for (const [i, d] of distances.entries()) {
-    if (left <= d && d > 0) {
-      const a = route[i],
-        b = route[i + 1];
-      ctx.beginPath();
-      ctx.arc(a.x + ((b.x - a.x) * left) / d, a.y + ((b.y - a.y) * left) / d, 6, 0, 2 * Math.PI);
-      ctx.fillStyle = "#ffb629";
-      ctx.fill();
-      ctx.strokeStyle = "white";
-      ctx.stroke();
-      break;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const length = distances.reduce((a, b) => a + b, 0);
+  const packet = (fraction: number, featured: boolean) => {
+    let left = fraction * length;
+    for (const [i, d] of distances.entries()) {
+      if (left <= d + 1e-6 && d > 0) {
+        const a = route[i],
+          b = route[i + 1];
+        ctx.beginPath();
+        ctx.arc(a.x + ((b.x - a.x) * left) / d, a.y + ((b.y - a.y) * left) / d, featured ? 8 : Math.min(5, Math.max(2.5, length / 24)), 0, 2 * Math.PI);
+        ctx.fillStyle = featured ? "#ffb629" : "#62ffd1";
+        ctx.fill();
+        ctx.strokeStyle = featured ? "white" : "#064c42";
+        ctx.stroke();
+        break;
+      }
+      left -= d;
     }
-    left -= d;
-  }
+  };
+  for (const position of traffic) packet(position, false);
+  if (progress !== undefined) packet(progress, true);
 }

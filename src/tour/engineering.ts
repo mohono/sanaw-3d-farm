@@ -7,9 +7,9 @@ function example(formula: string, fa: string, en: string): Example {
 // Worked examples are snapshots. Keep assumed inputs distinct from meter totals and clip durations.
 const examples: Record<string, Example[]> = {
   overview: [
-    example("28.3 °C − 26.5 °C = 1.8 °C",
-      "در این مثال، پس از روشن شدن فن، دمای گلخانه از ۲۸٫۳ به ۲۶٫۵ درجه رسیده است.",
-      "In this example the greenhouse cools from 28.3 °C to 26.5 °C after the fan starts."),
+    example("28.5 °C − 26.5 °C = 2.0 °C",
+      "در این مثال، پس از روشن شدن فن، دمای گلخانه از ۲۸٫۵ به ۲۶٫۵ درجه رسیده است.",
+      "In this example the greenhouse cools from 28.5 °C to 26.5 °C after the fan starts."),
     example("180 s ÷ 60 s/min = 3 min",
       "زمان فرمان رله بر حسب ثانیه است. پیش از اجرا، آن را با زمان‌بندی دقیقه‌ای تطبیق دهید.",
       "The relay timer takes seconds. Compare its duration with the schedule in minutes before starting."),

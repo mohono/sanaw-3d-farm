@@ -26,7 +26,7 @@ try {
     const {shots,frameId} = await import("/src/tour/shots.ts");
     const {circuit} = await import("/src/smart/topology.ts");
     const {introAt} = await import("/src/tour/intro.ts");
-    window.fanFrame=on=>introAt(on?79:72);
+    window.introAt= introAt;
     const {annotate} = await import("/src/tour/annotations.ts");
     const canvas = document.createElement("canvas");
     canvas.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:100";
@@ -39,12 +39,16 @@ try {
     return Object.entries(shots).flatMap(([step,sequence])=>sequence.map((shot,n)=>({step,id:frameId(step,n),pose:shot.pose,layer:shot.overlay==="network"?undefined:shot.overlay,cutaway:shot.cutaway,cabinet:shot.cabinet,door:shot.cabinet && circuit(shot.cabinet).cab.id})));
   });
   const targets=process.argv.slice(3).filter(s=>s!=="--en");
+  const captured=new Set();
   for (const {step,id,pose,layer,cutaway,cabinet,door} of frames) {
+    if (captured.has(id)) continue;
+    captured.add(id);
     if(targets.length && !targets.includes(id) && !targets.includes(step)) continue;
     const frame = await page.evaluate(({pose,id,cabinet,cutaway})=>{
       const c=window.__camera;
       window.__stillStory.shot={cabinet,cutaway};
-      window.__stillStory.intro = /^overview-[67]$/.test(id) ? window.fanFrame(id==="overview-7") : undefined;
+      const at = {"overview-6":72,"overview-7":79,"overview-10":51}[id];
+      window.__stillStory.intro = at ? window.introAt(at) : undefined;
       window.__vf_farm.seek(id.startsWith("poultry")?6.4:10);
       c.position.fromArray(pose);
       window.__stillTarget.fromArray(pose,3);
@@ -60,6 +64,15 @@ try {
     await page.evaluate(layer=>window.drawLayer(layer),layer);
     if(errors.length) throw Error(errors.join(", "));
     await page.screenshot({path:out+"/"+id+".webp",type:"webp",quality:86});
+    if (id==="overview-5" || id==="overview-10") {
+      const flow = id==="overview-10";
+      const changed = await page.evaluate(flow=>{
+        window.__stillStory.intro = window.introAt(flow ? 54 : 31);
+        return window.__frames;
+      },flow);
+      await page.waitForFunction((f,asset) => window.__frames>f+4 && window.__scene.getObjectByName("sanaw-monitor-prior")?.material.map.image?.src.endsWith(asset),{},changed,flow ? "flow-received.webp" : "monitor-received.webp");
+      await page.screenshot({path:out+"/"+id+"-received.webp",type:"webp",quality:92});
+    }
     console.log(id);
   }
 } finally { await browser.close(); }

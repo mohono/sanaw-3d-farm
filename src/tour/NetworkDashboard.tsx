@@ -4,31 +4,37 @@ import { cabinets } from "../smart/topology";
 import { RTL, local, t } from "../story/lang";
 import { demonstration } from "../story/now";
 import { drawTransfer } from "./transfer";
-import { drawNetwork, networkAt } from "./network";
-import { Icon } from "./Icon";
+import { cloudSeconds, drawNetwork, ethernetSeconds, networkAt, packetCount } from "./network";
 import type { Shot } from "./shot";
 
-export function NetworkDashboard({ time }: { time: number }) {
-  const { readings, count } = networkAt(time);
+// Show receipt at HAT first. Dashboard widgets trail each packet by both
+// the Ethernet transfer and the upload, even across the cut into the office.
+export function HatTraffic({ time, stream }: { time: number; stream: boolean }) {
+  const { readings, count } = networkAt(time - ethernetSeconds - cloudSeconds);
+  const hat = packetCount(time);
+  const fog = packetCount(time - ethernetSeconds);
   return (
-    <section className="network-dashboard signal" aria-label={RTL ? "داشبورد مزرعه" : "Farm dashboard"}>
+    <section className="hat-traffic signal">
       <header>
-        <strong>
-          <Icon name="tower" /> {RTL ? "داشبورد فاگ" : "Fog dashboard"}
-        </strong>
+        <strong>{stream ? "HAT → Ethernet → Fog PC" : local(cabinets.length + " APs → HAT")}</strong>
         <small>{RTL ? "شبیه‌سازی" : "Simulation"}</small>
       </header>
-      <div className="network-stats">
-        <span dir="ltr">{local(String(cabinets.length))} APs → HAT → Fog PC</span>
+      <div className="traffic-counts" dir="ltr">
         <span>
-          {RTL ? "دریافتی" : "Received"} <bdi data-count={count}>{local(String(count))}</bdi>
+          HAT <bdi data-count={hat}>{local(String(hat))}</bdi>
+        </span>
+        <span>
+          Fog PC <bdi data-fog={fog}>{local(String(fog))}</bdi>
+        </span>
+        <span>
+          {RTL ? "داشبورد" : "Dashboard"} <bdi data-delivered={count}>{local(String(count))}</bdi>
         </span>
       </div>
-      <div className="network-values">
+      <div className="packets">
         {readings.map(({ id, value, version, ...channel }) => (
-          <div key={id + version} data-channel={id} data-version={version} data-updated={version > 0}>
+          <div key={id + version} data-channel={id} data-version={version}>
             <span>{t(channel)}</span>
-            <bdi dir="ltr">{local(value)}</bdi>
+            <bdi dir="ltr">{version ? local(value) : "—"}</bdi>
           </div>
         ))}
       </div>

@@ -18,7 +18,7 @@ try {
   // Keep the loaded page stable when regenerating screenshots on a dev server.
   await page.evaluateOnNewDocument(()=>{window.WebSocket=class extends EventTarget {send(){} close(){}}});
   page.setDefaultTimeout(120000);
-  page.on("pageerror", e => {console.error(e.message); errors.push(e.message)});
+  page.on("pageerror", e => {console.error(e.stack); errors.push(e.message)});
   page.on("response", r => {
     const url = new URL(r.url());
     if (url.origin === site.origin && (r.status() >= 400 || !url.pathname.startsWith(site.pathname))) errors.push(r.url());
@@ -34,23 +34,24 @@ try {
   }
   async function checkHardware(){
     await screenshot("hardware3d");
-    for(const [index,name] of [[1,"close-cabinet"],[2,"east-cabinet"],[3,"network"],[4,"tower"],[5,"cloud"],[6,"rule"]]){
+    for(const [index,name] of [[1,"west-cabinet"],[2,"close-cabinet"],[3,"tower"],[4,"cloud"],[5,"meter"],[6,"pump-cabinet"],[9,"network"],[10,"stream"],[11,"rule"]]){
       await selectIntro(index);
-      if(index===1 || index===2) await page.waitForFunction(id=>window.__scene.getObjectByName("cabinet-door-"+id)?.rotation.y < -1.96,{},index===1?"ghAW":"ghAE");
-      if(index===3)await page.waitForSelector('.network-values [data-version="1"]');
-      if(index===4)assert(await page.evaluate(()=>!!window.__scene.getObjectByName("fog-pc-tower")));
-      if(index===5)await page.waitForSelector('.arrival[data-changed=true]');
+      if(index===1 || index===2) await page.waitForFunction(()=>window.__scene.getObjectByName("cabinet-door-ghAW")?.rotation.y < -1.96);
+      if(index===6)await page.waitForFunction(()=>window.__scene.getObjectByName("cabinet-door-water")?.rotation.y < -1.96);
+      if(index===9)await page.waitForSelector('.packets [data-version="1"]');
+      if(index===3 || index===10)assert(await page.evaluate(()=>!!window.__scene.getObjectByName("fog-pc-tower")));
+      if(index===4)await page.waitForSelector('.arrival[data-changed=true]');
       await screenshot(name);
     }
     await page.waitForSelector('.telemetry[data-channel="ghA.climate"]');
-    console.log("Both cabinet doors, network dashboard, Fog tower and rule chain passed");
+    console.log("West cabinet and boards, HAT traffic, Fog tower and rule chain passed");
   }
   if(process.argv.includes("--intro")){
     await page.setViewport({width:1366,height:768});
     await open("tour=1&at=overview&tier=low&lang=en"+(process.argv.includes("--lite")?"&lite=1":""));
     await step("overview");
     await page.waitForSelector(".intro");
-    assert.equal(await page.$$eval(".subjects option",els=>els.length),8);
+    assert.equal(await page.$$eval(".subjects option",els=>els.length),13);
     await page.waitForFunction(()=>document.querySelector(".scene-progress")?.style.width!=="0%");
     const start=Date.now();
     async function waitFor(selector,name){
@@ -58,13 +59,22 @@ try {
       console.log(name, (Date.now()-start)/1000);
       await screenshot("intro-"+name);
     }
-    await waitFor('.trace-sample[data-arrived=true]',"sample");
-    for(const i of [1,2,3]) await waitFor(`[data-subject="${i}"][data-moving=false]`,"scene"+i);
-    await waitFor('.network-dashboard [data-version="4"]',"packets");
-    await waitFor('.local-rule',"fog");
-    await waitFor('.intro[data-scene="5"] .arrival[data-changed=false]',"prior");
-    await waitFor('.intro[data-scene="5"] .arrival[data-changed=true]',"dashboard");
-    assert.match(await page.$eval('.arrival',el=>el.innerText),/28.3/);
+    for (const [prefix,channel,value] of [["climate","ghA.climate","28.5 °C · 59 %"],["flow","water.flow","2.7 m³/h"]]) {
+      await waitFor(`[data-channel="${channel}"] .trace-sample[data-arrived=true]`,prefix+"-sample");
+      for (const hop of ["endDevice","accessPoint","hat","fog","cloud"]) {
+        await waitFor(`.intro[data-hop="${hop}"] [data-channel="${channel}"]`,prefix+"-"+hop);
+        assert.equal(await page.$(".arrival,.live-widget"),null,"Reading displayed before dashboard delivery");
+        assert.equal(await page.$eval(".trace-sample bdi",el=>el.innerText),value);
+      }
+      await waitFor('.intro[data-hop="dashboard"] .arrival[data-changed=true]',prefix+"-dashboard");
+      assert.equal(await page.$eval(".arrival bdi",el=>el.innerText),value);
+      await new Promise(resolve=>setTimeout(resolve,560));
+      await screenshot("intro-"+prefix+"-detail");
+    }
+    await waitFor('.intro[data-view="network"] .packets [data-version="1"]',"packets");
+    await waitFor('.intro[data-view="stream"] [data-delivered="22"]',"stream");
+    const counts=await page.$$eval(".traffic-counts bdi",els=>els.map(e=>Number(e.textContent)));
+    assert(counts[0]>counts[1] && counts[1]>counts[2]);
     await waitFor('.intro[data-relay=true][data-reported=false]',"start");
     await waitFor('.intro[data-relay=true][data-reported=true]',"on");
     await waitFor('.stop-fan[data-click=true]',"click");
@@ -75,7 +85,7 @@ try {
     assert(duration>=87 && duration<100, duration);
     await page.click('.subjects [aria-label="Replay"]');
     await page.waitForSelector('.intro[data-scene="0"] .trace-sample[data-arrived=false]');
-    await selectIntro(7);
+    await selectIntro(12);
     await page.waitForSelector('.stop-fan[data-click=true]');
     await page.waitForSelector('.intro[data-stage=confirmed][data-reported=false]');
     await page.click(".directions button:last-child");
@@ -121,8 +131,8 @@ try {
     await page.setViewport({width:1366,height:768});
     await open("tour=1&at=hardware&lang=en&lite=1");
     await page.waitForSelector(".subjects select");
-    await selectIntro(3);
-    await page.waitForSelector(".network-values");
+    await selectIntro(9);
+    await page.waitForSelector(".packets");
     const count=()=>page.$eval("[data-count]",el=>Number(el.dataset.count));
     await page.waitForFunction(()=>Number(document.querySelector("[data-count]")?.dataset.count)>4);
     await screenshot("lite-network");
@@ -131,24 +141,37 @@ try {
     await new Promise(resolve=>setTimeout(resolve,750));
     assert.equal(await count(),before);
     await page.click('.subjects [aria-label="Resume"]');
-    await page.waitForFunction(()=>Number(document.querySelector("[data-count]")?.dataset.count)>=22);
-    assert.equal(await page.$$eval('.network-values [data-version="0"]',els=>els.length),0);
+    await page.waitForFunction(()=>Number(document.querySelector("[data-delivered]")?.dataset.delivered)>=22);
+    assert.equal(await page.$$eval('.packets [data-version="0"]',els=>els.length),0);
     await page.setViewport({width:360,height:640});
     await screenshot("lite-network-mobile");
-    console.log("All six dashboard channels updated and the map paused and resumed");
+    await page.setViewport({width:1366,height:768});
+    await screenshot("lite-stream");
+    console.log("All six HAT traffic channels updated and the map paused and resumed");
   } else if (process.argv.includes("--office")) {
     await page.setViewport({width:1180,height:720});
     await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
     await open("tour=1&at=platform&tier=low");
-    await page.waitForSelector('[data-step="overview"][data-subject="4"][data-moving=false]');
-    await selectIntro(5);
-    await page.waitForFunction(()=>window.__scene.getObjectByName("sanaw-playback")?.visible);
-    const version=()=>page.evaluate(()=>window.__scene.getObjectByName("sanaw-playback").material.map.version);
-    const before=await version();
+    await page.waitForSelector('[data-step="overview"][data-subject="3"][data-moving=false]');
+    await selectIntro(4);
+    const screen = (name,asset) => page.waitForFunction((name,asset) =>
+      window.__scene.getObjectByName("sanaw-"+name)?.material.map.image?.src?.endsWith("/fa/light/"+asset+".webp"),
+      {},name,asset);
+    await screen("monitor-chart","monitor-chart");
+    await screen("office-dashboards","office-dashboards");
+    await screen("monitor-prior","monitor-prior");
     await page.waitForSelector(".arrival[data-changed=true]");
-    await page.waitForFunction(v=>window.__scene.getObjectByName("sanaw-playback").material.map.version>v,{},before);
+    await screen("monitor-prior","monitor-received");
     assert.equal(await page.$("video"),null);
+    await page.waitForSelector(".climate-detail");
+    await new Promise(resolve=>setTimeout(resolve,600));
     await screenshot("office-dashboard");
+    await selectIntro(8);
+    await screen("monitor-prior","flow-prior");
+    await screen("monitor-prior","flow-received");
+    await page.waitForSelector(".flow-detail");
+    await new Promise(resolve=>setTimeout(resolve,600));
+    await screenshot("office-flow");
     await selectIntro(0);
     await checkHardware();
   } else if (process.argv.includes("--equipment")) {
@@ -333,10 +356,10 @@ try {
         }
         if(n<ids.length-1) await page.click(".directions button:last-child");
       }
-      assert.equal(count,72);
+      assert.equal(count,77);
       if(width===360) {
-        assert.equal(views,99);
-        assert.equal(withoutVideo,99);
+        assert.equal(views,104);
+        assert.equal(withoutVideo,104);
         console.log(views,"views checked including",withoutVideo,"without video");
         await page.select(".subjects select","0");
         await page.waitForSelector('.speaking[data-topic="0"]');

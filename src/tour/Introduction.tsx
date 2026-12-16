@@ -1,40 +1,54 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { paintOffice } from "./officeScreen";
 import { circuit } from "../smart/topology";
 import { RTL, local } from "../story/lang";
 import { demonstration } from "../story/now";
-import { Icon } from "./Icon";
-import { introAt, introScenes, source, target, threshold, type IntroFrame } from "./intro";
+import { introAt, introScenes, target, threshold, type IntroFrame } from "./intro";
 import { Widget } from "./LiveDemo";
-import { NetworkDashboard } from "./NetworkDashboard";
+import { HatTraffic } from "./NetworkDashboard";
 import { SignalTrail } from "./SignalTrail";
 import "./intro.css";
 
 const tr = (fa: string, en: string) => (RTL ? fa : en);
-const west = tr("غرب گلخانه", "West greenhouse");
-const fan = tr("فن", "Fan");
+const west = tr("گلخانهٔ الف · غرب", "Greenhouse A · West");
+const fan = tr("فن مرحلهٔ ۳", "Fan stage 3");
 const cloud = tr("ابر", "Cloud");
 const dashboard = tr("داشبورد", "Dashboard");
 const relay = tr("رله", "Relay");
 
+const water = tr("خط اصلی آب", "Main water line");
+const meter = tr("دبی‌سنج", "Flow meter");
+const pump = tr("ایستگاه پمپاژ", "Pumping station");
+// Allocate space for the longer board names and move the dot from centre to centre.
+const widths = [13, 18, 19, 10, 12, 12, 16];
+const centres = widths.map((w, i) => widths.slice(0, i).reduce((sum, n) => sum + n, 0) + w / 2);
 function route(f: IntroFrame): [string[], number, string] {
-  const { time, phase, manual, progress } = f;
-  if (time < 29)
+  const { phase, manual, progress } = f;
+  if (f.view !== "fan") {
+    const labels = {
+      sensor: !f.measured
+        ? f.flow
+          ? tr("اندازه‌گیری دبی آب", "Measuring water flow")
+          : tr("اندازه‌گیری دما و رطوبت", "Measuring air temperature and humidity")
+        : f.transit
+          ? tr("ارسال با کابل به برد", "Cable to EndDevice")
+          : tr("خوانش حسگر", "Sensor reading"),
+      endDevice: f.transit
+        ? "EndDevice → RS485 → AccessPoint"
+        : tr("دریافت در برد EndDevice", "EndDevice received the reading"),
+      accessPoint: f.transit
+        ? "AccessPoint → LoRa → HAT"
+        : tr("دریافت در اکسس‌پوینت", "AccessPoint received the reading"),
+      hat: f.transit ? "HAT → Ethernet → Fog PC" : tr("دریافت در هت", "Received by HAT"),
+      fog: f.transit ? "Fog PC → MQTT → " + cloud : tr("ثبت داده در فاگ", "Recorded by Fog PC"),
+      cloud: tr("دریافت در ابر ساناو", "SANAW cloud received the reading"),
+      dashboard: tr("به‌روزرسانی داشبورد ساناو", "SANAW dashboard updated"),
+    };
     return [
-      ["DHT22", "EndDevice", "AccessPoint"],
-      time < 15 ? 0 : time < 18 || (time >= 19 && time < 20) ? 1 : 2,
-      time < 15
-        ? tr("اندازه‌گیری", "Measuring")
-        : time < 18
-          ? tr("اتصال سیمی", "Wired probe")
-          : time < 19
-            ? tr("درخواست اکسس‌پوینت", "AccessPoint poll")
-            : "RS485",
+      [f.flow ? tr("دبی‌سنج", "Flow") : "DHT22", "EndDevice", "AccessPoint", "HAT", "Fog PC", cloud, dashboard],
+      f.index,
+      labels[f.hop],
     ];
-  if (time < 65)
-    return [["AccessPoint", "HAT", "Fog PC"], time < 54 ? 0 : f.fog ? 2 : 1, f.fog ? "Ethernet · TCP" : "LoRa"];
-  if (time < 72)
-    return [["Fog PC", cloud, dashboard], time < 67 ? 0 : f.delivered ? 2 : 1, time < 67 ? "MQTT" : "Socket.IO"];
+  }
   const path = [dashboard, cloud, "Fog", "HAT", "AP", "ED", relay];
   const feedback = phase === "applied" || phase === "confirmed";
   const nodes = feedback ? path.reverse() : manual ? path : path.slice(2);
@@ -75,13 +89,11 @@ function Operator({ frame: f }: { frame: IntroFrame }) {
 }
 
 function Control({ frame: f }: { frame: IntroFrame }) {
-  const { phase, manual, dashboard: value, confirmedOn } = f;
-  const changed = f.delivered && (f.time < 72 || phase === "confirmed" || (manual && phase === "ready"));
+  const { phase, manual, confirmedOn } = f;
+  const changed = f.view !== "fan" || phase === "confirmed" || (manual && phase === "ready");
   const status =
-    f.time < 72
-      ? f.delivered
-        ? tr("به‌روز شد", "Updated")
-        : tr("آخرین داده", "Last reading")
+    f.view !== "fan"
+      ? tr("به‌روز شد", "Updated")
       : phase === "ready"
         ? manual
           ? tr("خوانش جدید", "New reading")
@@ -93,33 +105,41 @@ function Control({ frame: f }: { frame: IntroFrame }) {
             : tr("تأیید شد", "Confirmed");
   return (
     <>
-      <div className="arrival" key={value.stamp + phase} data-changed={changed} role="status">
-        <strong>{west}</strong>
-        <bdi dir="ltr">{local(value.temperature + " °C")}</bdi>
+      <div className="arrival" key={f.stamp + phase} data-changed={changed} role="status">
+        <strong>{f.flow ? water : west}</strong>
+        <bdi dir="ltr">{local(f.value)}</bdi>
         <span>{status}</span>
       </div>
-      <Widget
-        design="relay"
-        title={west}
-        sample={[value.temperature + " °C  " + value.humidity + " %", confirmedOn ? "1" : "0"]}
-        extra={{ target, label: fan, icon: "exhaust-fan-digital" }}
-      />
-      {manual ? (
-        <Operator frame={f} />
-      ) : (
-        <div className="decision">
-          <span data-lit={f.triggered}>{tr("قاعدهٔ فاگ", "Fog rule")}</span>
-          <bdi dir="ltr" data-lit={f.triggered}>
-            {local("> " + threshold + " °C")}
-          </bdi>
-          <span data-lit={f.on}>
-            {fan} · {local("180 s")}
-          </span>
-          <span data-lit={confirmedOn}>
-            {relay} · {confirmedOn ? "ON" : "OFF"}
-          </span>
+      {f.view !== "fan" ? (
+        <div className="trace-sample">
+          <strong>{tr("زمان اندازه‌گیری حسگر", "Sample time")}</strong>
+          <time dir="ltr">{local(f.stamp)}</time>
         </div>
+      ) : (
+        <Widget
+          design="relay"
+          title={west}
+          sample={[f.reading.temperature + " °C  " + f.reading.humidity + " %", confirmedOn ? "1" : "0"]}
+          extra={{ target, label: fan, icon: "exhaust-fan-digital" }}
+        />
       )}
+      {f.view === "fan" &&
+        (manual ? (
+          <Operator frame={f} />
+        ) : (
+          <div className="decision">
+            <span data-lit={f.triggered}>{tr("قاعدهٔ فاگ", "Fog rule")}</span>
+            <bdi dir="ltr" data-lit={f.triggered}>
+              {local("> " + threshold + " °C")}
+            </bdi>
+            <span data-lit={f.on}>
+              {fan} · {local("180 s")}
+            </span>
+            <span data-lit={confirmedOn}>
+              {relay} · {confirmedOn ? "ON" : "OFF"}
+            </span>
+          </div>
+        ))}
       {(phase === "sending" || phase === "applied") && (
         <SignalTrail
           time={phase === "sending" ? 4.8 + 2.2 * f.progress : 7 + 2 * (f.progress - 1)}
@@ -128,20 +148,6 @@ function Control({ frame: f }: { frame: IntroFrame }) {
       )}
     </>
   );
-}
-
-export function OfficeStill({ delivered }: { delivered: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const display = document.createElement("canvas");
-    display.width = 960;
-    display.height = 600;
-    paintOffice(display, introAt(delivered ? 69 : 65));
-    canvas.getContext("2d")!.drawImage(display, 160, 139, 839, 524);
-  }, [delivered]);
-  return <canvas className="office-still" ref={ref} width={1152} height={810} aria-hidden />;
 }
 
 type Props = {
@@ -164,7 +170,10 @@ export function Introduction({ setStill, scene, ready, arrived, playing, done }:
       id: number;
     function tick(now: number) {
       if (!document.hidden) {
-        clock.current = Math.min(arrived ? seconds : travel, clock.current + Math.min(0.2, (now - last) / 1000));
+        clock.current = Math.min(
+          arrived ? seconds : travel,
+          clock.current + Math.max(0, Math.min(0.2, (now - last) / 1000)),
+        );
         setElapsed(clock.current);
         if (arrived && clock.current >= seconds) {
           complete.current();
@@ -179,15 +188,14 @@ export function Introduction({ setStill, scene, ready, arrived, playing, done }:
   }, [playing, ready, arrived, seconds, travel]);
 
   const f = introAt(start + elapsed);
-  const networkTime = Math.max(0, elapsed - travel);
   const [nodes, active, link] = route(f);
-  const updated = scene === 5 ? f.delivered : f.speed > 0;
+  const updated = f.view === "dashboard" ? f.delivered : f.speed > 0;
   useLayoutEffect(() => setStill(updated), [updated, setStill]);
   useLayoutEffect(() => {
     demonstration.intro = f;
-    demonstration.state = { on: { [target]: f.on }, since: {}, level: {} };
-    demonstration.walkthroughSlot = scene === 1 && active === 1 ? circuit(source).slot : 0;
-    if (scene === 3) demonstration.networkTime = networkTime;
+    demonstration.state = { on: { "ghA.fan1": true, "ghA.fan2": true, [target]: f.on }, since: {}, level: {} };
+    demonstration.walkthroughSlot = f.hop === "accessPoint" ? 0 : circuit(f.channel).slot;
+    demonstration.networkTime = f.network ? f.networkTime : undefined;
   });
   useLayoutEffect(
     () => () => {
@@ -195,45 +203,68 @@ export function Introduction({ setStill, scene, ready, arrived, playing, done }:
     },
     [],
   );
-  const { temperature, humidity, stamp } = f.reading;
+  const centre = centres[f.index];
+  const position = centre + f.transit * ((centres[f.index + 1] ?? centre) - centre);
+  const tracking = !f.network && f.view !== "fan";
   return (
-    <section className="intro" data-scene={scene} data-stage={f.phase} data-relay={f.on} data-reported={f.confirmedOn}>
-      <div className="telemetry" data-channel={source}>
-        <div className="signal">
-          <header>
-            <strong>{link}</strong>
-            <small>
-              {tr("شبیه‌سازی", "Simulation")} · {local(Math.floor(f.time) + " / 90 s")}
-            </small>
-          </header>
-          <div dir="ltr" className="hops">
-            {nodes.map((name, i) => (
-              <span key={name} data-active={active === i} data-past={i < active}>
-                {name === "Fog PC" && <Icon name="tower" />}
-                {name}
-              </span>
-            ))}
-          </div>
-        </div>
-        {scene < 6 && (
-          <div className="trace-sample" data-arrived={f.measured}>
-            <div>
-              <strong>DHT22</strong> · {west}
-              <small dir="ltr">{f.measured ? local(stamp) : "—"}</small>
+    <section
+      className="intro"
+      data-hop={tracking ? f.hop : undefined}
+      data-view={f.view}
+      data-scene={scene}
+      data-stage={f.phase}
+      data-relay={f.on}
+      data-reported={f.confirmedOn}
+    >
+      <div className="telemetry" data-channel={f.network ? "farm" : f.channel}>
+        {f.network ? (
+          <HatTraffic time={f.networkTime} stream={f.view === "stream"} />
+        ) : (
+          <>
+            <div className="signal">
+              <header>
+                <strong dir="auto">{link}</strong>
+                <small>
+                  {tr("شبیه‌سازی", "Simulation")} · {local(Math.floor(f.time) + " / 90 s")}
+                </small>
+              </header>
+              <div dir="ltr" className={tracking ? "hops sample-route" : "hops"}>
+                {nodes.map((name, i) => (
+                  <span
+                    key={name}
+                    style={tracking ? { flex: widths[i] } : undefined}
+                    data-active={active === i}
+                    data-past={i < active}
+                  >
+                    {name}
+                  </span>
+                ))}
+              </div>
+              {tracking && (
+                <div
+                  dir="ltr"
+                  className="sample-track"
+                  aria-hidden
+                  style={{ marginLeft: centres[0] + "%", marginRight: 100 - centres[6] + "%" }}
+                >
+                  <i style={{ width: (100 * (position - centres[0])) / (centres[6] - centres[0]) + "%" }} />
+                </div>
+              )}
             </div>
-            <bdi dir="ltr">{f.measured ? local(temperature + " °C · " + humidity + " %") : "— °C · — %"}</bdi>
-          </div>
-        )}
-        {scene >= 5 && <Control frame={f} />}
-        {scene === 4 && f.fog && (
-          <div className="local-rule">
-            {tr("ارزیابی قاعده در فاگ", "Evaluating on Fog")}{" "}
-            <bdi dir="ltr">{local(temperature + " °C > " + threshold + " °C")}</bdi>
-          </div>
+            {!f.delivered && (
+              <div className="trace-sample" data-arrived={f.measured}>
+                <div>
+                  <strong>{f.flow ? meter : "DHT22"}</strong> · {f.flow ? pump : west}
+                  <small dir="ltr">{f.measured ? local(f.stamp) : "—"}</small>
+                </div>
+                <bdi dir="ltr">{f.measured ? local(f.value) : f.flow ? "— m³/h" : "— °C · — %"}</bdi>
+              </div>
+            )}
+            {f.delivered && <Control frame={f} />}
+          </>
         )}
         <div className="scene-progress" style={{ width: (100 * elapsed) / seconds + "%" }} />
       </div>
-      {scene === 3 && <NetworkDashboard time={networkTime} />}
     </section>
   );
 }

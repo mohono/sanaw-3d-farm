@@ -91,7 +91,7 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
     for (let k = 0; k < 3; k++) {
       const g = c * 3 + k;
       const frame = demonstration.intro;
-      if (g === 0 && frame) {
+      if (g === 2 && frame) {
         gh.fanSpeed[g] = FAN_TOP * frame.speed;
         gh.fanAngle[g] = FAN_TOP * frame.fullSpeedSeconds;
         gh.shutter[g] = -1.2 * Math.min(1, 3 * frame.speed);

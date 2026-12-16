@@ -5,9 +5,9 @@ import { Flight } from "./flight";
 import { farm } from "../farm/state";
 import { groundAt, heightAt } from "../land/terrain";
 import { demonstration } from "../story/now";
-import { local } from "../story/lang";
+import { local, RTL } from "../story/lang";
 import { circuit, slotAt, terminals, hat, fog } from "../smart/topology";
-import { introScenes, source, target } from "./intro";
+import { introScenes, target } from "./intro";
 import { drawTransfer } from "./transfer";
 import { annotate } from "./annotations";
 
@@ -74,7 +74,7 @@ export function TourRig({ ready }: { ready: boolean }) {
     const layer = shot.overlay;
     camera.updateMatrixWorld();
     if (rig.overlay) {
-      const transfer = intro && (subject === 0 || subject === 1 || subject === 4) && demonstration.intro;
+      const transfer = intro && !layer && intro.view !== "fan" && intro.view !== "dashboard" && demonstration.intro;
       rig.overlay.hidden = !arrived || (!layer && !transfer);
       if (arrived && transfer) drawTransfer(rig.overlay, camera, transfer.time);
       if (arrived && layer) annotate(rig.overlay, camera, layer);
@@ -90,9 +90,10 @@ export function TourRig({ ready }: { ready: boolean }) {
       const [x, y] = slotAt(demonstration.walkthroughSlot ?? 0);
       at = [cab.x + x + 0.037, groundAt(cab.x, cab.z) + y + 0.051, cab.z + 0.207];
     } else if (intro && frame) {
-      if (shot.cutaway) at = [terminals[source][0], terminals[source][1] + 0.045, terminals[source][2]];
-      if (subject === 4) at = frame.fog ? fog : hat;
-      if (subject >= 6) at = terminals[target];
+      if (frame.view === "sensor") at = terminals[frame.channel];
+      if (frame.view === "ethernet") at = frame.fog ? fog : hat;
+      if (frame.view === "stream") at = fog;
+      if (frame.view === "fan") at = terminals[target];
     }
     if (!arrived || !at) {
       tag.hidden = true;
@@ -103,17 +104,18 @@ export function TourRig({ ready }: { ready: boolean }) {
     const inset = shot.cabinet ? Math.min(24, 8400 / gl.domElement.clientWidth) : 24;
     tag.style.left = MathUtils.clamp((1 + p.x) * 50, inset, 100 - inset) + "%";
     tag.style.top = MathUtils.clamp((1 - p.y) * 50, shot.cabinet ? 19 : 34, 81) + "%";
+    const probe = frame?.flow ? (RTL ? "دبی‌سنج" : "Flow meter") : "DHT22";
     const text =
       intro && frame
         ? shot.cabinet
           ? demonstration.walkthroughSlot
             ? "ESP32  ·  EndDevice"
             : "AccessPoint  ·  LoRa"
-          : shot.cutaway
+          : frame.view === "sensor"
             ? frame.measured
-              ? "DHT22  ·  " + frame.reading.temperature + " °C"
-              : "DHT22"
-            : subject === 4
+              ? probe + "  ·  " + frame.value
+              : probe
+            : frame.view === "ethernet" || frame.view === "stream"
               ? frame.fog
                 ? "Fog PC  ·  Ethernet"
                 : "ESP32  ·  HAT"

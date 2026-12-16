@@ -1,11 +1,12 @@
 import { IntroStill } from "./NetworkDashboard";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEventHandler } from "react";
-import { RTL, local, t } from "../story/lang";
+import { LANG, RTL, local, t } from "../story/lang";
 import { stateAt } from "../story/cues";
 import { demonstration } from "../story/now";
 import { tourLink } from "./flag";
 import { chooseFull } from "./lite";
-import { Introduction, OfficeStill } from "./Introduction";
+import { introScenes } from "./intro";
+import { Introduction } from "./Introduction";
 import { LiveDemo } from "./LiveDemo";
 import { demos } from "./telemetry";
 import { shots, frameId } from "./shots";
@@ -257,7 +258,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
   const [revision, setRevision] = useState(0);
   const [subject, setSubject] = useState(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get("at") === "platform") return 4;
+    if (params.get("at") === "platform") return introScenes.findIndex((s) => s.view === "ethernet");
     const scene = Number(params.get("scene"));
     return index === 0 && Number.isInteger(scene) && scene >= 1 && scene <= shots.overview.length ? scene - 1 : 0;
   });
@@ -272,7 +273,10 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
   const sequence = shots[step.id];
   const shot = sequence[subject];
   // The two fan captures show the stopped and running machine.
-  const still = intro && subject >= 6 ? (updated ? 7 : 6) : subject;
+  const scene = intro ? introScenes[subject] : undefined;
+  const still = scene?.view === "fan" ? introScenes.findIndex((s) => s.view === "fan") + Number(updated) : subject;
+  const received = scene?.view === "dashboard" && updated;
+  const flow = scene?.view === "dashboard" && scene.recording === "flow";
   const demo = demos[step.id + "/" + subject];
   const activeTopic = step.topics.findIndex((item) => item.number === shot.topic);
   const clip = clips.at(selected);
@@ -461,15 +465,37 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
 
   return (
     <>
-      <div className="vista" data-step={step.id} data-subject={subject} data-moving={!showing}>
-        {illustrated && <Still id={frameId(step.id, still)} title={t(shot)} />}
-        {illustrated && intro && subject === 5 && <OfficeStill delivered={updated} />}
-        {illustrated && intro && [0, 1, 3, 4].includes(subject) && <IntroStill shot={shot} />}
+      <div
+        className="vista"
+        data-step={step.id}
+        data-subject={subject}
+        data-moving={!showing}
+        data-cable={illustrated && (scene?.view === "ethernet" || scene?.view === "stream")}
+        data-cut={scene?.travel === 0 && shot.pose !== sequence[subject - 1]?.pose}
+      >
+        {illustrated && <Still id={frameId(step.id, still) + (received ? "-received" : "")} title={t(shot)} />}
+        {illustrated && scene && scene.view !== "dashboard" && scene.view !== "fan" && <IntroStill shot={shot} />}
         {!illustrated && (
           <>
             <canvas className="annotation" hidden aria-hidden />
             <div className="device-pin" hidden />
           </>
+        )}
+        {received && (
+          <div
+            className={flow ? "climate-detail flow-detail" : "climate-detail"}
+            aria-hidden="true"
+            style={{
+              backgroundImage:
+                "url(" +
+                import.meta.env.BASE_URL +
+                "platform/rec/" +
+                LANG +
+                "/light/" +
+                (flow ? "flow" : "monitor") +
+                "-received.webp)",
+            }}
+          />
         )}
         <div className="signature" dir="ltr">
           <img src={import.meta.env.BASE_URL + "logo.svg"} alt="" width="34" height="17" /> SANAW

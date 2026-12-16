@@ -12,18 +12,26 @@ const line = { via:[[-34,3.4,86,-34,1.4,70,53]] };
 const dock = { via:[[-21,3.6,86,-21,1.5,72,51]] };
 const tomato = { via:[[-41,4.81,44,-41,3,33,55]] };
 
-const fanView = [-43.75,2.4,37.28,-44.2,2.13,40,47];
+const officeLink = [131.44,2.59,159.05,130.58,2.27,157.18,43];
+const officeScreen = [126,2.4,158.46,126,2.35,157,46];
+const link = { ...office, minWidth: 2.15 };
+const fanView = [-46.95,2.4,37.28,-47.4,2.13,40,47];
 
 export const siteShots: Record<string,Shot[]> = {
   overview:[
     shot(1,"حسگر دما و رطوبت","DHT22 probe",[-41.50,2.51,36.48,-41.55,2.417,36,43],{...tomato,minWidth:.28,cutaway:true}),
-    shot(2,"تابلوی خورشیدی غرب","West solar cabinet",[-40.96,2.04,45.66,-41,1.92,44.18,38],{cabinet:"ghA.climate",minWidth:1.32,via:[[-40.7,2.14,47.55,-41,1.76,44,55]]}),
-    shot(3,"تابلوی خورشیدی شرق","East solar cabinet",[36.42,2.28,46.6,36,1.76,44.2,45],{cabinet:"ghA.climate2",minWidth:1.85}),
-    shot(4,"شبکهٔ مزرعه","Farm network",[75,560,443,118,0,66,63],{overlay:"network",minWidth:990}),
-    shot(5,"هت و رایانهٔ فاگ","HAT and Fog PC",[131.44,2.59,159.05,130.58,2.27,157.18,43],{...office,minWidth:2.15}),
-    shot(6,"ابر و داشبورد ساناو","Cloud and dashboard",[126,2.4,158.46,126,2.35,157,46],monitor),
-    shot(7,"کنترل خودکار","Automatic control",fanView,tomato),
-    shot(8,"کنترل دستی","Operator control",fanView,tomato),
+    shot(2,"تابلوی خورشیدی غرب","West solar cabinet",[-40.7,2.14,47.55,-41,1.76,44,55],{cabinet:"ghA.climate",minWidth:2.55}),
+    shot(3,"از برد حسگر تا اکسس‌پوینت","EndDevice to AccessPoint",[-40.96,2.04,45.66,-41,1.92,44.18,38],{cabinet:"ghA.climate",minWidth:1.32}),
+    shot(4,"دادهٔ گلخانه در ساختمان مدیریت","Greenhouse · HAT to Fog",officeLink,link),
+    shot(5,"داشبورد اقلیم گلخانه","Greenhouse dashboard",officeScreen,monitor),
+    shot(6,"دبی‌سنج خط اصلی","Main line flow meter",[-60.48,1.98,223.94,-60.95,1.31,222,44],{minWidth:1.75}),
+    shot(7,"تابلوی ایستگاه پمپاژ","Pumping station cabinet",[-76,2.05,239.82,-76,1.94,238.18,39],{cabinet:"water.flow",minWidth:1.32}),
+    shot(8,"دادهٔ پمپاژ در ساختمان مدیریت","Water · HAT to Fog",officeLink,link),
+    shot(9,"داشبورد دبی آب","Water dashboard",officeScreen,monitor),
+    shot(10,"شبکهٔ مزرعه","Farm network",[75,560,443,118,0,66,63],{overlay:"network",minWidth:990}),
+    shot(11,"جریان داده‌ها از هت به فاگ","All readings from HAT to Fog",officeLink,link),
+    shot(12,"کنترل خودکار","Automatic control",fanView,tomato),
+    shot(13,"کنترل دستی","Operator control",fanView,tomato),
   ],
   "greenhouse-irrigation":[
     shot(3,"اختلاف فشار فیلتر","Filter pressure drop",views["greenhouse-irrigation"]),

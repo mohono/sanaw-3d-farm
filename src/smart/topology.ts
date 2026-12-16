@@ -1,5 +1,5 @@
 import { maizeEdge, wheatMargin } from "./layout";
-import { pumpPad, yardPlan, aerators } from "../farm/layout";
+import { well, pumpPad, yardPlan, aerators } from "../farm/layout";
 import { head, valves } from "../orchard/layout";
 
 // Each key names a physical circuit. Its value is the registered workload, not
@@ -138,6 +138,13 @@ section("grain", "سیلو", "Grain", 158, -174, {
 section("cold", "سردخانه", "Cold room", -199, 99, { "orchard.cold": 109, "orchard.coldComp": 88 });
 section("pack", "بسته‌بندی", "Packing", -28, 77, { "pack.line": 88, "pack.temp": 109 });
 
+// Local coordinates on the office workbench, shared by the cable mesh and packet animation.
+export const workbench: Point = [4.6, 1.08, 0];
+export const patchLead: Point[] = [
+  [-0.3, 0.27, 0.25],
+  [-0.12, 0.071, 0.32],
+  [0.27, 0.089, 0.29],
+];
 export const hat: Point = [130.15, 2.1, 157.25],
   fog: Point = [131.1, 2.14, 157.25];
 export const antenna = (c: Cabinet): Point => [c.x + 0.66, 3.35, c.z];
@@ -145,6 +152,7 @@ export const antenna = (c: Cabinet): Point => [c.x + 0.66, 3.35, c.z];
 export const terminals: Record<string, Point> = {
   "ghA.climate": [-41.55, 2.42, 36],
   "ghA.fan1": [-44.2, 2.2, 40],
+  "ghA.fan3": [-47.4, 2.2, 40],
   "ghA.soil": [-41.9, 1.14, 36],
   "ghA.light": [-41, 4.35, 36],
   "ghA.lights": [-41.8, 4.54, 36],
@@ -175,6 +183,7 @@ export const terminals: Record<string, Point> = {
   "house1.fan": [454.95, 5.76, -123.82],
   "house2.flow": [461.23, 5.23, -76],
   "house2.silo": [406.09, 14.21, -77.32],
+  "water.flow": [well.x + 5.05, 1.56, well.z + 0.14],
   "pond.temp": [-42.8, 2.85, 186.4],
   "pond.level": [-48, 2.65, 222],
   "pond.inlet": [-48, 2.65, 222],

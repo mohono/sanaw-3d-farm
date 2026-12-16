@@ -13,12 +13,13 @@ const vite = await createServer({ cacheDir: "node_modules/.vite-checks",
 
 try {
   const { steps } = await vite.ssrLoadModule("/src/tour/scenario.ts");
+  const { sample: introSample } = await vite.ssrLoadModule("/src/tour/intro.ts");
   const { engineering } = await vite.ssrLoadModule("/src/tour/engineering.ts");
   const { population } = await vite.ssrLoadModule("/src/farm/fishSim.ts");
   const { pondAt } = await vite.ssrLoadModule("/src/farm/pondSim.ts");
   const prose = id => steps.find(s => s.id === id).topics.map(t => t.detail.en).join(" ");
   assert.equal(steps.length, 28);
-  assert.equal(steps.flatMap(s => s.topics).length, 72);
+  assert.equal(steps.flatMap(s => s.topics).length, 77);
   assert.deepEqual(engineering("unknown"), []);
   for (const step of steps) {
     const rows = engineering(step.id);
@@ -61,7 +62,7 @@ try {
   const [solar, , percentage] = device(86);
   assert.equal(40.5 / 50 * 100, percentage);
   const expected = {
-    overview: [temperature - 26.5, device(88)[1] / 60],
+    overview: [introSample.temperature - 26.5, device(88)[1] / 60],
     "greenhouse-irrigation": [inlet - outlet, device(101)[0] * 15 / 60],
     fertigation: [20 / 100 * 100, 2.4 - 2], climate: [vpd], "crop-health": [8 * 120 / 1000],
     energy: [solar * 4, percentage], zoning: [3 / 100 * 100], "orchard-irrigation": [537 - 534],
@@ -84,7 +85,7 @@ try {
       assert.equal(printed, expected[id][i].toFixed(digits), formula);
     }
   }
-  console.log(`Verified 72 bilingual topics, ${steps.flatMap(s => engineering(s.id)).length} calculations and recorded and simulated readings.`);
+  console.log(`Verified 77 bilingual topics, ${steps.flatMap(s => engineering(s.id)).length} calculations and recorded and simulated readings.`);
 } finally {
   await vite.close();
 }

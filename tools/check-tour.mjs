@@ -11,7 +11,7 @@ try {
   const {stateAt} = await vite.ssrLoadModule("/src/story/cues.ts");
   // The actual fills and one-based bullet positions from the supplied five-page PDF.
   const expected = [
-    "218169:12345678",
+    "218169:123456789abcd",
     "5983b0:123 bbe33d:4 ffff38:56 ff972f:78 a1467e:9",
     "a1467e:1 5983b0:23 bbe33d:4579a ffff38:6 ffb66c:8",
     "ffff6d:16 ffb66c:2345 bbe33d:78 a1467e:9",
@@ -22,7 +22,7 @@ try {
   ];
   assert.equal(steps.length,28);
   assert.equal(sections.length,expected.length);
-  assert.equal(steps.flatMap(s=>s.topics).length,72);
+  assert.equal(steps.flatMap(s=>s.topics).length,77);
   for (const [i,groups] of expected.entries()) {
     const actual = steps.filter(s=>s.section===i).map(s=>s.color.slice(1)+":"+s.topics.map(t=>t.number.toString(16)).join(""));
     assert.deepEqual(actual,groups.split(" "),sections[i].en);
@@ -94,7 +94,7 @@ try {
       }
       if (travel!==undefined) assert(Math.abs(n/30-travel)<.15,frame+" travel time");
       assert(flight.target.distanceTo(new Vector3(...pose.slice(3,6)))<1e-6,frame);
-      if (id==="overview" && i===5) {
+      if (id==="overview" && introScenes[i].view==="dashboard") {
         const width=2*camera.position.distanceTo(flight.target)*Math.tan(camera.fov*Math.PI/360)*camera.aspect;
         assert(width >= 1.5, frame+" must fit the monitors");
       }
@@ -142,9 +142,9 @@ try {
   }
   const mapIndex=shots.overview.findIndex(shot=>shot.overlay==="network");
   const stops=shots.overview.slice(0,mapIndex).filter(shot=>shot.cabinet);
-  assert.deepEqual(stops.map(shot=>circuit(shot.cabinet).cab.id),["ghAW","ghAE"]);
-  assert(stops[0].pose[6]<stops[0].via[0][6],"Zoom inside the first cabinet");
-  const { networkAt } = await vite.ssrLoadModule("/src/tour/network.ts");
+  assert.deepEqual(stops.map(shot=>circuit(shot.cabinet).cab.id),["ghAW","ghAW","water"]);
+  assert(stops[1].pose[6]<stops[0].pose[6],"Zoom inside the first cabinet");
+  const { networkAt, ethernetAt, ethernetSeconds, packetCount } = await vite.ssrLoadModule("/src/tour/network.ts");
   const initial=networkAt(0), first=networkAt(1.7), round=networkAt(6.6);
   assert.equal(initial.count,0);
   assert.equal(first.count,1);
@@ -154,19 +154,43 @@ try {
   assert(round.readings.every((item,i)=>item.version===1 && item.value!==initial.readings[i].value));
   assert.equal(introScenes.length, shots.overview.length);
   assert.equal(introScenes.reduce((t,s)=>{assert.equal(s.start,t);return t+s.seconds},0),90);
-  assert.equal(introScenes[mapIndex].seconds-introScenes[mapIndex].travel,21);
-  assert(networkAt(21).count>=3*cabinets.length);
-  assert(initial.readings.every(c=>c.id!==source));
+  const wide = introScenes[mapIndex];
+  assert.equal(wide.view,"network");
+  assert.equal(introScenes[mapIndex+1].view,"stream");
+  assert(networkAt(wide.seconds-wide.travel).count>=cabinets.length);
+  for (const t of [7,9,10,13.9]) {
+    const dots = ethernetAt(t);
+    assert.equal(dots.length,packetCount(t)-packetCount(t-ethernetSeconds));
+    assert(dots.length>=5 && dots.every(p=>p>=0 && p<1));
+  }
   assert.equal(circuit(source).structure,96);
+  assert.equal(circuit("water.flow").structure,101);
   assert.equal(circuit(target).structure,88);
   assert.equal(circuit(source).cab,circuit(target).cab);
+  assert.notEqual(circuit(source).cab,circuit("water.flow").cab);
   const packet = introAt(8).reading;
-  assert.equal(packet.temperature,28.3);
-  assert.equal(packet.humidity,58);
-  for(const time of [14,26,52,62,69,76]) assert.deepEqual(introAt(time).reading,packet);
-  assert(!introAt(61).fog && introAt(62).triggered);
-  assert.equal(introAt(68).dashboard.temperature,26.5);
-  assert.deepEqual(introAt(69).dashboard,packet);
+  assert.equal(packet.temperature,28.5);
+  assert.equal(packet.humidity,59);
+  for(const [start,end,channel,value,asset] of [[0,32,source,"28.5 °C · 59 %","monitor"],[32,55,"water.flow","2.7 m³/h","flow"]]){
+    const route=Array.from({length:(end-start)*10},(_,i)=>introAt(start+i/10));
+    assert.deepEqual([...new Set(route.map(f=>f.hop))],["sensor","endDevice","accessPoint","hat","fog","cloud","dashboard"]);
+    assert(route.every((f,i)=>!i || f.index+f.transit>=route[i-1].index+route[i-1].transit));
+    assert(route.every(f=>f.channel===channel && f.value===value && f.screen===asset+(f.delivered?"-received":"-prior")));
+    assert(route.every(f=>!f.network && (!f.delivered || f.view==="dashboard")));
+  }
+  assert(!/poll|درخواست/.test(JSON.stringify(steps[0])));
+  for(const lang of ["en","fa"]) {
+    const captures = "public/platform/rec/"+lang+"/light/";
+    const readings = read("src/story/rec/"+lang+"/light/greenhouse.json").cues.filter(e=>e.from===source);
+    for(const [key,f,i] of [["prior",introAt(28),0],["received",introAt(30),1]]){
+      assert.equal(readings[i].v,f.dashboard.temperature+" °C · "+f.dashboard.humidity+" %");
+      for(const type of ["monitor","flow"]) assert(statSync(captures+type+"-"+key+".webp").size>0);
+    }
+    for (const n of [4,8]) assert(statSync("public/tour/"+(lang==="en"?"en/":"")+frameId("overview",n)+"-received.webp").size>0);
+  }
+  assert(!introAt(24).fog && introAt(25).triggered);
+  assert.equal(introAt(28).dashboard.temperature,27.9);
+  assert.deepEqual(introAt(30).dashboard,packet);
   for(const [t,phase,on,reported] of [[74,"sending",false,false],[75,"applied",true,false],
     [77,"confirmed",true,true],[81,"ready",true,true],[84,"sending",true,true],
     [86,"applied",false,true],[88,"confirmed",false,false]]) {
@@ -207,5 +231,5 @@ try {
   const cues = id => read("src/story/rec/fa/light/"+id+".json").cues;
   assert.equal(stateAt(cues("ghMonitor"),11).reading,"436 ppm");
   assert.equal(stateAt(cues("pivot"),7).on["maize.pivot"],true);
-  console.log("28 stops, 72 bilingual topics, PDF fills, device references, media and cue replay passed");
+  console.log("28 stops, 77 bilingual topics, PDF fills, device references, media and cue replay passed");
 } finally { await vite.close(); }

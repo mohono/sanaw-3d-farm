@@ -1,10 +1,8 @@
 import { Vector3, type PerspectiveCamera } from "three";
 import { antenna, cabinets, circuit, hat } from "../smart/topology";
-import { sample, source } from "./intro";
 import { local } from "../story/lang";
-import { towerPath } from "./towerPath";
 
-// Each AccessPoint sends once per round. Spread the six dashboard samples
+// Each AccessPoint sends once per round. Spread six other field samples
 // through the round so individual readings are easy to follow.
 export const channels = [
   {
@@ -44,6 +42,19 @@ export function networkAt(time: number) {
     return { ...channel, ...link, value: sample(link.version), incoming: sample(link.version + 1) };
   });
   return { count, links, readings };
+}
+
+// A packet leaves HAT at the same instant it arrives over LoRa.
+// Keep the highlighted reading distinct from background Ethernet traffic.
+export const ethernetSeconds = 1.4;
+export const cloudSeconds = 1.1;
+export function ethernetAt(time: number) {
+  const count = packetCount(time);
+  const packets = [];
+  for (let n = packetCount(time - ethernetSeconds); n < count; n++) {
+    packets.push((time - transit - n * spacing) / ethernetSeconds);
+  }
+  return packets;
 }
 
 const pt = new Vector3();
@@ -98,32 +109,6 @@ export function drawNetwork(canvas: HTMLCanvasElement, camera: PerspectiveCamera
     dot(px, py, r + 1, gold);
     dot(px, py, r * 0.58, "#fff");
   }
-  // Reserve the final LoRa transmission for the traced probe. Background
-  // values from this cabinet are measured by the separate middle-row sensor.
-  const west = project(antenna(circuit(source).cab));
-  const trace = Math.min(1, Math.max(0, (time - 17) / 3));
-  g.beginPath();
-  g.moveTo(west.x, west.y);
-  g.lineTo(hub.x, hub.y);
-  g.strokeStyle = gold;
-  g.lineWidth = 3;
-  g.stroke();
-  if (trace > 0) {
-    const x = west.x + (hub.x - west.x) * trace,
-      y = west.y + (hub.y - west.y) * trace;
-    if (!reduced) {
-      dot(x, y, 10, "#ffc94560");
-      dot(x, y, 6, gold);
-    }
-    g.fillStyle = ink;
-    g.beginPath();
-    g.roundRect(west.x - 53, west.y - 38, 106, 26, 8);
-    g.fill();
-    g.fillStyle = gold;
-    g.textAlign = "center";
-    g.font = "bold 12px sans-serif";
-    g.fillText(local("DHT22 · " + sample.temperature + " °C"), west.x, west.y - 20);
-  }
   const pulse = time < transit ? 0 : 1 - ((time - transit) % spacing) / spacing;
   dot(hub.x, hub.y, 10 + (reduced ? 0 : 6 * pulse), "#ffcb5a55");
   dot(hub.x, hub.y, 8, ink);
@@ -134,21 +119,17 @@ export function drawNetwork(canvas: HTMLCanvasElement, camera: PerspectiveCamera
   if (small) g.scale(0.73, 0.73);
   g.fillStyle = ink;
   g.beginPath();
-  g.roundRect(-75, -16, 150, 32, 8);
+  g.roundRect(-33, -16, 66, 32, 8);
   g.fill();
   g.direction = "ltr";
   g.textAlign = "left";
   g.font = "bold 13px sans-serif";
   g.fillStyle = "white";
-  g.fillText("HAT  →", -63, 5);
-  g.fillText("Fog PC", 14, 5);
-  g.translate(-14, -12);
-  g.lineWidth = 1.8;
-  g.strokeStyle = mint;
-  g.stroke(new Path2D(towerPath));
+  g.textAlign = "center";
+  g.fillText("HAT", 0, 5);
   g.restore();
-  const sending = readings.find((r) => r.cab !== circuit(source).cab && r.progress !== null && r.progress < 0.46);
-  if (!sending || trace > 0) return;
+  const sending = readings.find((r) => r.progress !== null && r.progress < 0.46);
+  if (!sending) return;
   const origin = project(antenna(sending.cab));
   g.save();
   g.font = "bold " + (small ? 11 : 14) + "px sans-serif";

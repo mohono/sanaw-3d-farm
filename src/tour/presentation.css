@@ -470,23 +470,4 @@
 .wire span:last-child{display:inline-flex;align-items:center;justify-content:center;gap:2px}
 .wire svg{width:1.12em;height:1.12em}
 .vista:has(.network-still) .tour-still{object-fit:contain;background:#0a2e2a}
-.network-dashboard{margin:0 0 12px;padding:14px}
-.network-dashboard strong,.network-stats{display:flex;align-items:center;gap:6px}
-.network-dashboard strong{font-size:16px}
-.network-stats{justify-content:space-between;margin:9px 0;color:#d4ede5;font-size:12px}
-.network-stats bdi{color:#92ffcc;font-size:17px;font-weight:700;display:inline-block;min-width:2ch}
-.network-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.network-values>div{border-radius:9px;padding:10px 12px;color:#113e35;background:#f4faf7}
-.network-values span{font-size:12px;color:#42635c}
-.network-values bdi{display:block;font-size:20px;font-weight:700;line-height:1.45;text-align:inherit}
-.network-values>div[data-updated=true]{animation:packet-arrival .95s ease-out}
 @keyframes packet-arrival{from{background:#ffcf6a;box-shadow:inset 4px 0 #e7a235}40%{background:#94efbc}}
-@media(prefers-reduced-motion:reduce){.network-values>div[data-updated=true]{animation:none}}
-@media(max-width:820px),(max-aspect-ratio:1/1),(max-height:700px){
- .network-dashboard{padding:9px}
- .network-dashboard strong{font-size:14px}
- .network-stats{font-size:11px;margin:4px 0}
- .network-values{gap:4px}
- .network-values>div{padding:4px 10px}
- .network-values bdi{font-size:16px}
-}

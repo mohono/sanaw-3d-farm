@@ -1,3 +1,4 @@
+import { introScenes } from "./intro";
 import type { Shot } from "./shot";
 import { animalShots } from "./animalShots";
 import { siteShots } from "./siteShots";
@@ -21,4 +22,7 @@ export const shots: Record<string,Shot[]> = {
     {topic:8,fa:"زیست‌توده و رشد",en:"Biomass & growth",pose:[-36,6.6,194,-33,1.7,186,52]},
   ],
 };
-export const frameId = (id:string, subject:number) => subject ? id+"-"+subject : id;
+export const frameId = (id:string, subject:number) => {
+  const asset = id === "overview" ? introScenes[subject].asset : subject;
+  return asset ? id+"-"+asset : id;
+};

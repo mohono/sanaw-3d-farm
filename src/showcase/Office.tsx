@@ -1,61 +1,41 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { type Mesh, SRGBColorSpace, TextureLoader, CanvasTexture } from "three";
+import { type MeshBasicMaterial, SRGBColorSpace, TextureLoader } from "three";
 import { paintedTexture } from "../kit/signs";
 import { LANG, RTL } from "../story/lang";
-import { paintOffice } from "../tour/officeScreen";
 import { demonstration } from "../story/now";
 import { hq } from "../estate/layout";
 import { Camera, ink, ivory, Solid, Staff, Station, type Model, steel, teal } from "./model";
 import {OfficeLink} from "../smart/Cabinet";
 
+// Match the recorded 16:10 workspace directly to the office displays.
 const monitors = [
-  { x: -1.38, screen: "monitor-map" },
-  { x: 0, screen: "monitor-chart" },
+  { x: -1.38, screen: "monitor-chart" },
+  { x: 0, screen: "monitor-prior" },
   { x: 1.38, screen: "office-dashboards" },
 ];
 
-function ActiveScreen() {
-  const screen = useRef<Mesh>(null!);
-  const last = useRef("");
-  const texture = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width=960;
-    canvas.height=600;
-    const map = new CanvasTexture(canvas);
-    map.colorSpace = SRGBColorSpace;
-    return map;
-  },[]);
-  useEffect(() => () => texture.dispose(),[texture]);
-  useFrame(() => {
-    const frame = demonstration.intro;
-    screen.current.visible = !!frame;
-    if (!frame || last.current === frame.dashboard.stamp) return;
-    paintOffice(texture.image,frame);
-    last.current = frame.dashboard.stamp;
-    texture.needsUpdate = true;
-  });
-  return <mesh ref={screen} name="sanaw-playback" position={[0,1.66,.005]} visible={false}>
-    <planeGeometry args={[1.28,.8]}/>
-    <meshBasicMaterial map={texture} toneMapped={false}/>
-  </mesh>;
-}
-
 function Screens() {
+  const center = useRef<MeshBasicMaterial>(null!);
   const textures = useMemo(() => {
     const loader = new TextureLoader();
-    return monitors.map(({ screen }) => {
+    const names = [...monitors.map(m => m.screen), "monitor-received", "flow-prior", "flow-received"];
+    return Object.fromEntries(names.map(screen => {
       const map = loader.load(import.meta.env.BASE_URL + "platform/rec/" + LANG + "/light/" + screen + ".webp");
       map.colorSpace = SRGBColorSpace;
-      map.anisotropy = 4;
-      return map;
-    });
+      map.anisotropy = 8;
+      return [screen, map] as const;
+    }));
   }, []);
-  useEffect(() => () => textures.forEach(texture => texture.dispose()), [textures]);
-  return <>{monitors.map(({ x, screen }, i) => (
+  useEffect(() => () => Object.values(textures).forEach(texture => texture.dispose()), [textures]);
+  useFrame(() => {
+    const texture = textures[demonstration.intro?.screen ?? "monitor-prior"];
+    if (texture.image) center.current.map = texture;
+  });
+  return <>{monitors.map(({ x, screen }) => (
     <mesh key={screen} name={"sanaw-" + screen} position={[x, 1.66, .002]}>
       <planeGeometry args={[1.28, .8]}/>
-      <meshBasicMaterial map={textures[i]} toneMapped={false}/>
+      <meshBasicMaterial ref={x===0 ? center : undefined} map={textures[screen]} toneMapped={false}/>
     </mesh>
   ))}</>;
 }
@@ -140,7 +120,6 @@ export function Office() {
     <Camera at={[-3.38,2.99,-.31]} yaw={.65}/>
     <Staff at={[-3.05,.16,.95]} role="manager" yaw={1.04}/>
     <Screens/>
-    <ActiveScreen/>
     <OfficeLink/>
   </Station>;
 }
