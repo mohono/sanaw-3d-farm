@@ -1,3 +1,4 @@
+import { demonstration } from "../story/now";
 import { useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -29,7 +30,7 @@ function StillView({ pose }: { pose: number[] }) {
     camera.near = 0.5;
     camera.updateProjectionMatrix();
     set({ controls: controls as never });
-    if (import.meta.env.DEV) Object.assign(window, { __stillTarget: controls.target });
+    if (import.meta.env.DEV) Object.assign(window, { __stillTarget: controls.target, __stillStory: demonstration });
   }, [camera, set, controls, px, py, pz, lx, ly, lz, fov]);
   return null;
 }

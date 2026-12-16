@@ -1,3 +1,4 @@
+import {storyOn,storyOnFor} from "../story/now";
 import { PondLab } from "./PondLab";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -10,11 +11,10 @@ import { aerators, dock, feedYard, reservoir } from "./layout";
 import { pondTime } from "./pondClock";
 import { pondAt, pondPhase } from "./pondSim";
 import { Fish } from "./Fish";
-import { PondScreen } from "./PondScreen";
 
 const deck = reservoir.crest + 0.06;
 const feeder = dock.x + dock.length - 0.65;
-const screen = dock.x + 5.2;
+const probeRail = dock.x + 5.2;
 
 // Local heights measured from the machinery pad, on the same datum as the pond liner.
 function shore(p: SP) {
@@ -57,15 +57,12 @@ function shore(p: SP) {
     box3(feeder - 0.22, feeder + 0.22, deck + 0.18, deck + 0.58, z - 0.24, z + 0.24));
   p.add("galv", tube(V(feeder, deck + 0.4, z), V(end + 0.24, deck + 0.38, z), 0.088),
     vcyl(end + 0.24, z, deck + 0.3, deck + 0.36, 0.2));
-  // Water quality cabinet, sunshade, data cable and probes below the north rail.
+  // Water quality cable and probes below the north rail.
   const at = z - 1.06;
-  p.add("galv", vcyl(screen, at - 0.10, deck, deck + 1.6, 0.065));
-  p.add("white", box3(screen - 0.71, screen + 0.71, deck + 1, deck + 1.98, at - 0.22, at + 0.04));
-  p.add("teal", box3(screen - 0.78, screen + 0.78, deck + 1.98, deck + 2.04, at - 0.3, at + 0.32));
   p.add("dark", tube(V(x - 1, deck - 0.2, at), V(feeder, deck - 0.2, at), 0.035));
   for (const offset of [-0.4, 0, 0.4]) {
-    const px = screen + offset;
-    p.add("dark", tube(V(px, deck + 1.1, at - 0.14), V(px, deck + 0.14, at - 0.65), 0.02));
+    const px = probeRail + offset;
+    p.add("dark", tube(V(px, deck - .2, at), V(px, deck + 0.14, at - 0.65), 0.02));
     p.add("blue", vcyl(px, at - 0.65, reservoir.water - 0.55, deck + 0.15, 0.052));
   }
 }
@@ -134,11 +131,12 @@ function Paddle({ wheel, index, low }: { wheel: THREE.BufferGeometry; index: num
   const rotor = useRef<THREE.Mesh>(null), trail = useRef<THREE.Mesh>(null), spray = useRef<THREE.InstancedMesh>(null);
   const matrix = useMemo(() => new THREE.Matrix4(), []);
   useFrame(({camera}) => {
-    const t = pondTime(), state = pondAt(t), idle = index === 3 && state.resting;
+    const id="pond.aerator"+(index+1);
+    const t = storyOn(id)!==undefined?storyOnFor(id)??0:pondTime(), state = pondAt(t), idle = storyOn(id)===false || index === 3 && state.resting;
     rotor.current!.rotation.z = (index === 3 ? state.runTime : t) * speed + index;
     const drift = t * speed / 9 + index * 2.37, phase = pondPhase(t);
     foam.uniforms.time.value = drift;
-    foam.uniforms.strength.value = index === 3
+    foam.uniforms.strength.value = storyOn(id)===false?0:index === 3
       ? 1 - THREE.MathUtils.smoothstep(phase, 34, 36) + THREE.MathUtils.smoothstep(phase, 40, 41.6) : 1;
     trail.current!.visible = foam.uniforms.strength.value > 0;
     const drops = spray.current!;
@@ -174,7 +172,6 @@ export function Aquaculture({ base, tier }: { base: number; tier: Tier }) {
     <group name="aquaculture" position-y={base}>
       {[...parts].map(([key, g]) => <mesh key={key} geometry={g} material={materials[key]} castShadow receiveShadow />)}
       {aerators.map((_, i) => <Paddle key={i} index={i} wheel={wheel} low={tier === "low"} />)}
-      <PondScreen position={[screen, deck + 1.49, dock.z - 1.01]} />
       <PondLab base={base} />
       <Fish low={tier === "low"} />
     </group>

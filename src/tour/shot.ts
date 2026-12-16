@@ -9,6 +9,9 @@ export type Shot = {
   minWidth?: number;
   minHeight?: number;
   seconds?: number;
+  /** Circuit followed inside the open cabinet. */
+  cabinet?: string;
+  cutaway?: boolean;
   track?: "combine";
   overlay?: "zones" | "health" | "passes" | "route" | "herd" | "network" | "fish";
 };

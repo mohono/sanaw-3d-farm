@@ -32,8 +32,10 @@ export class Flight {
   private exits = 0;
   private indoor = false;
   private lift = 0;
+  private cabinetPan = false;
   private elapsed = 0;
   private duration = 0;
+  private budget?: number;
   private minWidth = 0;
   private pose = views.overview;
 
@@ -49,7 +51,9 @@ export class Flight {
     camera.updateProjectionMatrix();
   }
 
-  flyTo(camera: PerspectiveCamera, pose: number[], dx = 0, dz = 0, via: number[][] = [], minWidth = 0) {
+  flyTo(camera: PerspectiveCamera, pose: number[], dx = 0, dz = 0, via: number[][] = [], minWidth = 0, cabinetPan = false, seconds?: number) {
+    this.budget = seconds;
+    this.cabinetPan = cabinetPan;
     this.minWidth = minWidth;
     const route = inside(this.end.fromArray(pose)) ? [entrance] : via;
     // Retrace only the doors we actually passed. Two subjects sharing a room
@@ -60,6 +64,12 @@ export class Flight {
     const out = this.entered.slice(shared).reverse();
     this.exits = out.length;
     this.path = [...out,...route.slice(shared),pose];
+    if (seconds === 0) {
+      // Cut directly to the fan. Keep the door waypoints for the next exit.
+      this.entered = [...route];
+      this.exits = 0;
+      this.path = [pose];
+    }
     this.startLeg(camera, dx, dz);
   }
 
@@ -87,18 +97,27 @@ export class Flight {
     this.aisle = (inside(this.start) || inside(this.end)) && across < 14;
     this.lift = this.reduced || this.indoor || this.aisle ? 0 : clamp((across - 5) * .32, 0, 130) *
       (1 - smoothstep(Math.max(this.start.y, this.end.y), 180, 550));
+    // Pull back along the greenhouse facade before closing in on the next cabinet.
+    if (this.cabinetPan) this.lift = Math.min(2, this.lift);
     this.bearing = Math.atan2(this.end.x - this.start.x, this.end.z - this.start.z);
     this.descent = this.reduced ? 0 : smoothstep(this.start.y - this.end.y, 40, 260);
     this.duration = clamp(1.9 + .18 * Math.sqrt(distance) + .32 * Math.abs(this.turn), 2.2, 6.8);
     if (this.aisle && (this.path.length || !inside(this.start))) this.duration = 1.85;
     if (this.reduced) this.duration = .55;
+    if (this.budget !== undefined) {
+      // Reserve most of a multi-leg approach for the outdoor flight.
+      const weight = distance > 100 ? 4 : 1;
+      const span = this.budget * weight / (weight + this.path.length);
+      this.budget -= span;
+      this.duration = this.reduced ? Math.min(.55,span) : span;
+    }
     this.elapsed = 0;
   }
 
   advance(camera: PerspectiveCamera, dt: number, dx = 0, dz = 0) {
     // A shader compile, sleeping tab or slow GPU must never eat an entire flight.
-    this.elapsed += clamp(dt, 0, .08);
-    const t = smoothstep(this.elapsed, 0, this.duration);
+    this.elapsed += clamp(dt, 0, this.budget === undefined ? .08 : .2);
+    const t = this.duration === 0 ? 1 : smoothstep(this.elapsed, 0, this.duration);
     const arc = 4 * t * (1 - t);
     const pose = this.pose;
     const overview = pose === views.overview;
@@ -120,6 +139,7 @@ export class Flight {
     const a = lerp(t, MathUtils.smootherstep(t, 0, 1), smoothstep(this.start.distanceTo(this.end), 15, 250) * .75);
     camera.position.lerpVectors(this.start, this.end, a);
     camera.position.y += this.lift * 4 * a * (1 - a);
+    if (this.cabinetPan && !this.reduced) camera.position.z += 8 * arc;
     if (this.aisle && (pose === entrance || this.start.z >= 73)) {
       // Centre on the aisle before backing out, and clear the tanks before turning in.
       const lane = pose === entrance ? smoothstep(a, 0, .4) : smoothstep(a, .6, 1);

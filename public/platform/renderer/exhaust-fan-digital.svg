@@ -1,0 +1,444 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 537 538" width="537" height="538"
+     data-icon="exhaust-fan" data-state="normal" role="img" aria-labelledby="ef-title ef-desc"
+     style="--ef-value:0;--ef-display:0">
+  <title id="ef-title">Exhaust fan</title>
+  <desc id="ef-desc">Flush-mount duct exhaust fan: a caged rotor in a square bolt-down housing whose blade speed, guard-ring gauge and hub readout all track one value.</desc>
+  <style>
+  /* ============================================================================
+     exhaust-fan - stateful, value-reactive icon
+     Contract:
+       data-icon="exhaust-fan"    required on the root svg element
+       data-state=                inactive | low | normal | high | loading | error | disabled
+       data-theme=                light | dark          (omit to follow the OS)
+       data-readout="svg"         swap the foreignObject readout for an SVG text node
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --ef-value                 0..100  blade spin rate, the guard-ring gauge and the readout
+       --ef-display               integer shown in the readout when --ef-text is unset
+       --ef-text                  quoted string, wins over --ef-display, e.g. "MAX"
+       --ef-unit                  quoted string after the number, default "%"
+     ==========================================================================*/
+
+  [data-icon="exhaust-fan"] {
+    /* One value in. --ef-fill (0..1) drives the gauge arc and the spin duration;
+       states that clamp the reading (inactive, error, disabled) pin --ef-fill so
+       the arc and the blades move together instead of contradicting each other. */
+    --ef-fill: clamp(0, calc(var(--ef-value, 0) / 100), 1);
+
+    --ef-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ------------------------------------------------------- */
+    --ef-bg-1: #ECF1F9;      --ef-bg-2: #F3F6FB;
+    /* The square plate is the duct fan's light structural plane (the circulator
+       puts this tone on its outer cage ring). The bolts are a step darker. */
+    --ef-panel-c: #C7D4EC;   --ef-bolt-c: #9EB2DC;
+    --ef-guard-ring-c: #6980C0; --ef-bezel-c: #262840;
+    /* Blades are STRUCTURE, not signal: a step deeper and softer than any state
+       accent, so the gauge arc reads as the meter and not as more blade. */
+    --ef-blade-1c: #4A5A9E;  --ef-blade-2c: #7C8DC6;
+    --ef-cap-c: #C7D4EC;     --ef-hub-c: #B6C7E6;  --ef-lcd-bg: #D4DEEF;
+    --ef-track-c: rgba(12,16,38,.40);
+    --ef-ink: #20223B;       --ef-ink-dim: #77809A;
+
+    /* motion - every state retunes these -------------------------------------
+       --ef-spin-dur lerps between the slow endpoint (fill 0) and the fast one
+       (fill 1), so the blades track the value inside a state and the state sets
+       how hard the fan can run. */
+    --ef-spin-slow: 3.4s; --ef-spin-fast: .5s;
+    --ef-spin-dur: calc(var(--ef-spin-slow) - (var(--ef-spin-slow) - var(--ef-spin-fast)) * var(--ef-fill));
+    --ef-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="exhaust-fan"]:not([data-theme="light"]) {
+      --ef-bg-1: #12161F;      --ef-bg-2: #181D28;
+      --ef-panel-c: #2A3346;   --ef-bolt-c: #3E4C6E;
+      --ef-guard-ring-c: #3A4767; --ef-bezel-c: #0E101A;
+      --ef-blade-1c: #46538A;  --ef-blade-2c: #6E7FB4;
+      --ef-cap-c: #232B3C;     --ef-hub-c: #1B2230;  --ef-lcd-bg: #0F1420;
+      --ef-track-c: rgba(0,0,0,.52);
+      --ef-ink: #EDF2FC;       --ef-ink-dim: #8590AB;
+    }
+  }
+  [data-icon="exhaust-fan"][data-theme="dark"] {
+    --ef-bg-1: #12161F;      --ef-bg-2: #181D28;
+    --ef-panel-c: #2A3346;   --ef-bolt-c: #3E4C6E;
+    --ef-guard-ring-c: #3A4767; --ef-bezel-c: #0E101A;
+    --ef-blade-1c: #46538A;  --ef-blade-2c: #6E7FB4;
+    --ef-cap-c: #232B3C;     --ef-hub-c: #1B2230;  --ef-lcd-bg: #0F1420;
+    --ef-track-c: rgba(0,0,0,.52);
+    --ef-ink: #EDF2FC;       --ef-ink-dim: #8590AB;
+  }
+
+  /* --- paint --------------------------------------------------------------- */
+  .ef-bg-1       { fill: var(--ef-bg-1); }
+  .ef-bg-2       { fill: var(--ef-bg-2); }
+  .ef-panel      { fill: var(--ef-panel-c); }
+  .ef-guard-ring { fill: var(--ef-guard-ring-c); }
+  .ef-bezel      { fill: var(--ef-bezel-c); }
+  .ef-blade-1    { fill: var(--ef-blade-1c); }
+  .ef-blade-2    { fill: var(--ef-blade-2c); }
+  .ef-cap        { fill: var(--ef-cap-c); }
+  .ef-hub-core   { fill: var(--ef-hub-c); }
+  .ef-lcd-plate  { fill: var(--ef-lcd-bg); }
+
+  /* --- corner bolts -----------------------------------------------------------
+     Fixed structural fill by default. The running states animate the fill toward
+     the accent so the four bolts double as a status light; --ef-bd staggers them
+     TL, TR, BR, BL for the loading chase. */
+  .ef-bolt { fill: var(--ef-bolt-c); }
+
+  /* --- rotor ------------------------------------------------------------------
+     The whole blade set spins about the rotor axis. --ef-spin-dur is derived, so
+     a faster value spins the fan faster with no keyframe changes. */
+  .ef-rotor {
+    transform-box: view-box;
+    transform-origin: 268.66px 269.33px;
+    animation: ef-spin var(--ef-spin-dur) linear infinite;
+  }
+  @keyframes ef-spin { to { transform: rotate(1turn); } }
+
+  /* --- gauge ----------------------------------------------------------------
+     Speed ring in the guard groove. pathLength is normalised to 100 in the
+     markup, so the dash math is unitless. The arc reads off --ef-fill, not
+     --ef-value. */
+  .ef-track, .ef-arc {
+    fill: none;
+    stroke-width: 8;
+    transform-box: view-box;
+    transform-origin: 268.66px 269.33px;
+    transform: rotate(90deg);
+  }
+  .ef-track { stroke: var(--ef-track-c); }
+  .ef-arc {
+    stroke: var(--ef-accent);
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 * (1 - var(--ef-fill)));
+    transition: stroke-dashoffset .7s var(--ef-ease);
+  }
+
+  /* --- hub cap ----------------------------------------------------------------- */
+  .ef-cap-rim { fill: none; stroke: var(--ef-accent); stroke-width: 4; }
+
+  /* --- readout -------------------------------------------------------------
+     Digits live in a foreignObject, so the HOST page's CSS reaches them. Reset
+     the subtree first: "all: initial" deliberately does not touch custom
+     properties, so the ef- vars still inherit in. Keep this rule at specificity
+     (0,1,0) and ABOVE the specific rules so those win on source order. */
+  .ef-lcd-in,
+  .ef-lcd-in > * { all: initial; font-family: var(--ef-font); display: block; }
+  .ef-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .ef-lcd { transition: opacity .25s linear; overflow: hidden; }
+  .ef-num {
+    counter-reset: efn var(--ef-display, 0);
+    font-size: 30px; font-weight: 700; letter-spacing: -.5px;
+    color: var(--ef-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .ef-num::after { content: var(--ef-text, counter(efn) var(--ef-unit, "%")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; this does. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .ef-num-svg { display: none; font-family: var(--ef-font); font-size: 30px;
+                font-weight: 700; letter-spacing: -.5px; fill: var(--ef-ink); }
+  [data-icon="exhaust-fan"][data-readout="svg"] .ef-lcd     { display: none; }
+  [data-icon="exhaust-fan"][data-readout="svg"] .ef-num-svg { display: block; }
+
+  /* --- overlays ---------------------------------------------------------------- */
+  .ef-halo { fill: none; stroke: var(--ef-accent); stroke-width: 4; opacity: 0; }
+  .ef-glyph-load, .ef-glyph-error, .ef-glyph-disabled { display: none; }
+  .ef-glyph-load circle  { fill: var(--ef-accent); }
+  .ef-glyph-error > *    { fill: var(--ef-accent); }
+  .ef-glyph-disabled rect { fill: var(--ef-ink-dim); opacity: .85; }
+
+  /* ============================== STATES ==================================== */
+
+  /* inactive = the fan is off: the blades are stopped dead, not just slowed.
+     The rotor's base rule always applies ef-spin, so this state has to
+     override the animation itself (not just its duration) and pin the blades
+     at rest - otherwise "off" still reads as "running very slowly". */
+  [data-icon="exhaust-fan"][data-state="inactive"] {
+    --ef-accent: #8C9ECF; --ef-fill: .04;
+  }
+  [data-icon="exhaust-fan"][data-state="inactive"] .ef-rotor {
+    animation: none;
+    transform: rotate(0deg);
+  }
+  [data-icon="exhaust-fan"][data-state="inactive"] .ef-cap-rim { opacity: .5; }
+
+  [data-icon="exhaust-fan"][data-state="low"] {
+    --ef-accent: #0EA5E9;
+    --ef-spin-slow: 3.4s; --ef-spin-fast: 1.7s;
+  }
+  [data-icon="exhaust-fan"][data-state="low"] .ef-bolt {
+    animation: ef-bolt-pulse 2.4s ease-in-out infinite;
+  }
+
+  [data-icon="exhaust-fan"][data-state="normal"] {
+    --ef-accent: #3765FC;
+    --ef-spin-slow: 2.3s; --ef-spin-fast: .9s;
+  }
+  [data-icon="exhaust-fan"][data-state="normal"] .ef-bolt {
+    animation: ef-bolt-pulse 1.7s ease-in-out infinite;
+  }
+
+  [data-icon="exhaust-fan"][data-state="high"] {
+    --ef-accent: #F59E0B;
+    --ef-spin-slow: 1s; --ef-spin-fast: .34s;
+  }
+  [data-icon="exhaust-fan"][data-state="high"] .ef-rotor {
+    animation: ef-spin var(--ef-spin-dur) linear infinite,
+               ef-wobble .2s ease-in-out infinite;
+  }
+  [data-icon="exhaust-fan"][data-state="high"] .ef-bolt {
+    animation: ef-bolt-pulse .9s ease-in-out infinite;
+  }
+  [data-icon="exhaust-fan"][data-state="high"] .ef-halo {
+    animation: ef-halo 1.5s ease-out infinite;
+  }
+
+  /* loading = spinning up / awaiting telemetry: constant spin, digits hidden,
+     dots glyph, indeterminate arc, bolt chase. */
+  [data-icon="exhaust-fan"][data-state="loading"] {
+    --ef-accent: #3765FC; --ef-fill: .5;
+    --ef-spin-slow: 1s; --ef-spin-fast: 1s;
+  }
+  [data-icon="exhaust-fan"][data-state="loading"] .ef-lcd,
+  [data-icon="exhaust-fan"][data-state="loading"] .ef-num-svg { opacity: 0; }
+  [data-icon="exhaust-fan"][data-state="loading"] .ef-glyph-load { display: block; }
+  [data-icon="exhaust-fan"][data-state="loading"] .ef-glyph-load circle {
+    animation: ef-dots 1.05s ease-in-out infinite; animation-delay: var(--ef-d);
+  }
+  [data-icon="exhaust-fan"][data-state="loading"] .ef-bolt {
+    animation: ef-bolt-chase 1.4s ease-in-out infinite; animation-delay: var(--ef-bd);
+  }
+  [data-icon="exhaust-fan"][data-state="loading"] .ef-arc {
+    transition: none; animation: ef-arc-indet 1.4s ease-in-out infinite;
+  }
+
+  /* error = stalled/jammed rotor: it judders instead of turning, no reading. */
+  [data-icon="exhaust-fan"][data-state="error"] {
+    --ef-accent: #EF4444; --ef-fill: 0;
+  }
+  [data-icon="exhaust-fan"][data-state="error"] .ef-rotor {
+    animation: ef-stall 1s steps(5) infinite;
+  }
+  [data-icon="exhaust-fan"][data-state="error"] .ef-lcd,
+  [data-icon="exhaust-fan"][data-state="error"] .ef-num-svg { opacity: 0; }
+  [data-icon="exhaust-fan"][data-state="error"] .ef-glyph-error {
+    display: block; animation: ef-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="exhaust-fan"][data-state="error"] .ef-bolt {
+    animation: ef-bolt-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="exhaust-fan"][data-state="error"] .ef-halo {
+    animation: ef-halo 1.15s ease-out infinite;
+  }
+  [data-icon="exhaust-fan"][data-state="error"] .ef-arc { opacity: .3; }
+
+  [data-icon="exhaust-fan"][data-state="disabled"] { --ef-accent: #B8C2D4; --ef-fill: .15; }
+  [data-icon="exhaust-fan"][data-state="disabled"] .ef-root { filter: grayscale(.9); opacity: .48; }
+  [data-icon="exhaust-fan"][data-state="disabled"] .ef-lcd,
+  [data-icon="exhaust-fan"][data-state="disabled"] .ef-num-svg { opacity: .5; }
+  [data-icon="exhaust-fan"][data-state="disabled"] .ef-glyph-disabled { display: block; }
+  [data-icon="exhaust-fan"][data-state="disabled"] * { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes ef-wobble { 0%, 100% { rotate: -1.1deg; } 50% { rotate: 1.1deg; } }
+  @keyframes ef-stall  { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }
+  @keyframes ef-halo   { 0% { opacity: .5; r: 150; } 100% { opacity: 0; r: 182; } }
+  @keyframes ef-dots {
+    0%, 100% { transform: translateY(0); opacity: .35; }
+    40%      { transform: translateY(-6px); opacity: 1; }
+  }
+  @keyframes ef-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes ef-bolt-pulse {
+    0%, 100% { fill: var(--ef-bolt-c); }
+    50%      { fill: var(--ef-accent); }
+  }
+  @keyframes ef-bolt-chase {
+    0%, 68%, 100% { fill: var(--ef-bolt-c); }
+    34%           { fill: var(--ef-accent); }
+  }
+  @keyframes ef-bolt-blink {
+    0%, 45%   { fill: var(--ef-accent); }
+    46%, 100% { fill: var(--ef-bolt-c); }
+  }
+  @keyframes ef-arc-indet {
+    0%   { stroke-dasharray: 10 90; stroke-dashoffset: 0; }
+    50%  { stroke-dasharray: 45 55; stroke-dashoffset: -25; }
+    100% { stroke-dasharray: 10 90; stroke-dashoffset: -100; }
+  }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="exhaust-fan"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read without motion. */
+    [data-icon="exhaust-fan"][data-state="loading"] .ef-arc { stroke-dasharray: 40 60; stroke-dashoffset: -20; }
+    [data-icon="exhaust-fan"][data-state="loading"] .ef-glyph-load circle { opacity: 1; }
+    [data-icon="exhaust-fan"][data-state="loading"] .ef-bolt { fill: var(--ef-accent); }
+    [data-icon="exhaust-fan"][data-state="error"] .ef-bolt { fill: var(--ef-accent); }
+    [data-icon="exhaust-fan"][data-state="high"] .ef-halo,
+    [data-icon="exhaust-fan"][data-state="error"] .ef-halo { opacity: .4; }
+  }
+  </style>
+  <g class="ef-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs. The rotor is clipped to the bezel interior (r 151 about the
+       rotor axis 268.66,269.33) so no blade can sweep past the guard at any
+       rotation. The clip circle shares the rotor's rotation origin, so it is
+       rotation-invariant and stays put while the blades turn.
+       Every id carries the ef- prefix so this icon can share a page with the
+       fm- flowmeter, the ev- electric-valve and the cf- circulate-fan. -->
+  <defs>
+    <clipPath id="ef-face"><circle cx="268.66" cy="269.33" r="151"/></clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. Two discs, untouched source geometry. Unlike the
+       circulator, the inner disc is a clean full circle - a duct fan sits flush,
+       nothing crosses its top edge. -->
+  <g class="ef-backdrop">
+    <path class="ef-bg-1" d="M536.59 269.03C536.59 417.14 416.52 537.2 268.41 537.2C120.3 537.2 0.239746 417.14 0.239746 269.03C0.239746 120.92 120.3 0.849609 268.41 0.849609C416.52 0.849609 536.59 120.92 536.59 269.03Z"/>
+    <path class="ef-bg-2" d="M512.48 269.03C512.48 403.82 403.21 513.09 268.41 513.09C133.62 513.09 24.3496 403.82 24.3496 269.03C24.3496 134.23 133.62 24.96 268.41 24.96C403.21 24.96 512.48 134.23 512.48 269.03Z"/>
+  </g>
+
+    <!-- 20-housing.svg -->
+  <!-- PART: housing. The exhaust fan's signature: a flush rounded-square duct
+       plate (source geometry, x/y 93.64..443.18, rx 35.5) instead of the
+       circulator's stand-off wall bracket. Four corner bolts, source centres,
+       redrawn as circles so their radius can animate. The bolts double as a
+       status light - ef-bd staggers them TL, TR, BR, BL for the loading chase.
+       Drawn under the guard so the fan head sits on top of the plate. -->
+  <g class="ef-housing">
+    <path class="ef-panel" d="M407.73 443.8H129.1C109.52 443.8 93.6396 427.92 93.6396 408.34V129.71C93.6396 110.13 109.52 94.2598 129.1 94.2598H407.73C427.31 94.2598 443.18 110.13 443.18 129.71V408.34C443.18 427.92 427.31 443.8 407.73 443.8Z"/>
+    <g class="ef-bolts">
+      <circle class="ef-bolt" cx="125.36" cy="126.92" r="11.3" style="--ef-bd:0s"/>
+      <circle class="ef-bolt" cx="411.47" cy="126.92" r="11.3" style="--ef-bd:.12s"/>
+      <circle class="ef-bolt" cx="411.47" cy="411.14" r="11.3" style="--ef-bd:.24s"/>
+      <circle class="ef-bolt" cx="125.36" cy="411.14" r="11.3" style="--ef-bd:.36s"/>
+    </g>
+  </g>
+
+    <!-- 30-guard.svg -->
+  <!-- PART: guard. Two concentric discs, untouched source geometry, centred on
+       (268.66, 269.16): the guard ring (r 162.4) the gauge arc later rides
+       inside, and the dark bezel (r 154.5) the blades spin within. The
+       circulator has a third light cage ring here; on the duct fan that light
+       structural plane is the square plate instead. -->
+  <g class="ef-guard">
+    <path class="ef-guard-ring" d="M268.66 106.75C313.6 106.75 354.12 124.89 383.53 154.3C412.94 183.71 431.08 224.39 431.08 269.16C431.08 313.93 412.94 354.62 383.53 384.03C354.12 413.44 313.43 431.58 268.66 431.58C223.89 431.58 183.21 413.44 153.8 384.03C124.39 354.62 106.25 313.93 106.25 269.16C106.25 224.39 124.39 183.71 153.8 154.3C183.21 124.89 223.73 106.75 268.66 106.75Z"/>
+    <path class="ef-bezel" d="M268.66 114.62C311.42 114.62 349.98 131.88 377.96 159.86C405.95 187.85 423.21 226.56 423.21 269.16C423.21 311.76 405.95 350.48 377.96 378.46C349.98 406.45 311.26 423.71 268.66 423.71C226.06 423.71 187.35 406.45 159.36 378.46C131.38 350.48 114.12 311.76 114.12 269.16C114.12 226.56 131.38 187.85 159.36 159.86C187.35 131.88 225.91 114.62 268.66 114.62Z"/>
+  </g>
+
+    <!-- 40-rotor.svg -->
+  <!-- PART: rotor. Six swept blades, source geometry verbatim, grouped so the
+       whole set spins about (268.66, 269.33). Each blade is a main vane plus two
+       small tip-curl accents in the same tone. Three blades carry ef-blade-1,
+       three ef-blade-2 - the source's own two-tone shading, kept as flat
+       structural steel tints (NOT the state accent, so the gauge arc stays
+       readable against them). Clipped to the bezel interior via ef-face. -->
+  <g class="ef-rotor" clip-path="url(#ef-face)">
+    <path class="ef-blade-1" d="M289.32 304.04L309.91 266.95C310.89 264.5 313.83 263.19 316.28 264.17L392.44 294.219L393.73 294.73C394.22 294.89 394.71 295.22 395.04 295.38C397.48 296.76 399.07 298.99 399.79 301.54C398.19 309.13 395.93 316.119 392.76 321.769C392.613 322.043 392.46 322.313 392.3 322.58L389.15 328.059C386.86 331.979 384.09 335.409 380.98 338.679C374.12 345.379 365.46 350.45 356.47 352.73C347.16 355.02 337.52 354.53 329.51 349.79C327.23 348.48 324.94 346.689 322.98 344.719L289.32 310.9C287.52 308.94 287.52 305.84 289.32 304.04Z"/>
+    <path class="ef-blade-1" d="M378.23 322.37C378.41 322.143 378.597 321.917 378.79 321.69C384.87 314.21 389.35 304.46 392.65 294.1C402.24 264 395.08 228.7 395.08 228.7C395.08 228.7 406.61 270.13 400.01 301.41C398.41 309 396.14 315.99 392.98 321.65C392.827 321.917 392.673 322.184 392.52 322.45L378.23 322.37Z"/>
+    <path class="ef-blade-1" d="M370.64 290.47C370.64 290.47 374.04 280.96 372.68 259.24C372.68 259.24 368.61 286.39 357.07 299.97C345.53 313.54 370.64 290.47 370.64 290.47Z"/>
+
+    <path class="ef-blade-1" d="M290.68 233.6L248.27 234.32C245.65 234.69 243.05 232.8 242.68 230.18L230.62 149.21L230.41 147.83C230.31 147.33 230.35 146.74 230.32 146.37C230.3 143.57 231.43 141.08 233.28 139.18C240.65 136.77 247.84 135.24 254.31 135.15C254.624 135.144 254.933 135.14 255.24 135.14L261.57 135.13C266.1 135.15 270.46 135.84 274.85 136.9C284.08 139.49 292.8 144.46 299.27 151.1C305.91 158.02 310.31 166.61 310.2 175.92C310.22 178.55 309.8 181.43 309.09 184.11L296.62 230.17C295.83 232.7 293.14 234.26 290.68 233.6Z"/>
+    <path class="ef-blade-1" d="M262.07 147.691C261.784 147.644 261.494 147.597 261.2 147.55C251.67 146.02 240.99 147.01 230.37 149.34C199.52 156.09 172.53 179.941 172.53 179.941C172.53 179.941 202.64 149.24 233.03 139.31C240.4 136.9 247.59 135.37 254.07 135.28C254.377 135.274 254.687 135.274 255 135.28L262.07 147.691Z"/>
+    <path class="ef-blade-1" d="M238.23 170.22C238.23 170.22 228.3 172.03 210.17 184.06C210.17 184.06 235.72 174.02 253.25 177.22C270.77 180.43 238.23 170.22 238.23 170.22Z"/>
+
+    <path class="ef-blade-1" d="M229.11 268.75L250.94 305.12C252.57 307.2 252.23 310.4 250.16 312.03L186.06 362.96L184.97 363.82C184.59 364.17 184.06 364.43 183.75 364.63C181.34 366.06 178.61 366.32 176.04 365.67C170.27 360.49 165.35 355.029 162.04 349.469C161.873 349.203 161.717 348.936 161.57 348.67L158.39 343.2C156.14 339.26 154.56 335.139 153.28 330.809C150.91 321.519 150.85 311.479 153.37 302.559C156.04 293.349 161.28 285.249 169.4 280.679C171.67 279.359 174.37 278.269 177.05 277.559L223.17 265.32C225.77 264.74 228.45 266.29 229.11 268.75Z"/>
+    <path class="ef-blade-1" d="M168.78 336.33C168.887 336.603 168.993 336.88 169.1 337.16C172.53 346.17 178.73 354.92 186.06 362.96C207.33 386.31 241.48 397.76 241.48 397.76C241.48 397.76 199.83 387.03 176.04 365.67C170.27 360.49 165.35 355.03 162.04 349.47C161.873 349.203 161.716 348.937 161.57 348.67L168.78 336.33Z"/>
+    <path class="ef-blade-1" d="M200.21 345.72C200.21 345.72 206.74 353.41 226.23 363.09C226.23 363.09 204.75 345.99 198.76 329.21C192.78 312.43 200.21 345.72 200.21 345.72Z"/>
+
+    <path class="ef-blade-2" d="M248.27 303.991L290.69 303.27C293.3 302.9 295.9 304.791 296.28 307.401L308.33 388.38L308.54 389.75C308.64 390.25 308.61 390.85 308.63 391.21C308.66 394.01 307.52 396.501 305.68 398.411C298.3 400.811 291.12 402.35 284.64 402.43C284.326 402.437 284.016 402.441 283.71 402.441L277.39 402.451C272.85 402.431 268.49 401.74 264.11 400.68C254.87 398.09 246.15 393.131 239.68 386.491C233.04 379.571 228.65 370.98 228.75 361.67C228.74 359.04 229.15 356.161 229.87 353.481L242.33 307.42C243.13 304.88 245.81 303.331 248.27 303.991Z"/>
+    <path class="ef-blade-2" d="M276.85 390.15C277.137 390.197 277.427 390.243 277.72 390.29C287.25 391.82 297.93 390.83 308.55 388.5C339.4 381.75 366.39 357.9 366.39 357.9C366.39 357.9 336.28 388.6 305.89 398.53C298.52 400.94 291.33 402.47 284.85 402.56C284.543 402.566 284.233 402.566 283.92 402.56L276.85 390.15Z"/>
+    <path class="ef-blade-2" d="M300.69 367.62C300.69 367.62 310.62 365.81 328.75 353.78C328.75 353.78 303.2 363.83 285.67 360.62C268.15 357.41 300.69 367.62 300.69 367.62Z"/>
+
+    <path class="ef-blade-2" d="M309.96 269.941L288.13 233.571C286.5 231.491 286.83 228.29 288.91 226.66L353.01 175.731L354.1 174.87C354.48 174.53 355.01 174.26 355.32 174.06C357.73 172.63 360.45 172.37 363.03 173.02C368.8 178.2 373.72 183.66 377.03 189.22C377.19 189.487 377.347 189.757 377.5 190.031L380.68 195.5C382.92 199.44 384.51 203.56 385.78 207.88C388.15 217.17 388.21 227.21 385.7 236.13C383.03 245.34 377.79 253.44 369.67 258.01C367.4 259.34 364.7 260.42 362.02 261.14L315.9 273.37C313.3 273.95 310.62 272.401 309.96 269.941Z"/>
+    <path class="ef-blade-2" d="M370.05 202.21C369.944 201.943 369.837 201.67 369.73 201.39C366.3 192.37 360.1 183.62 352.77 175.58C331.5 152.24 297.35 140.79 297.35 140.79C297.35 140.79 339 151.51 362.79 172.87C368.56 178.05 373.48 183.51 376.79 189.07C376.95 189.337 377.107 189.607 377.26 189.88L370.05 202.21Z"/>
+    <path class="ef-blade-2" d="M338.62 192.83C338.62 192.83 332.09 185.14 312.6 175.45C312.6 175.45 334.08 192.56 340.06 209.34C346.05 226.11 338.62 192.83 338.62 192.83Z"/>
+
+    <path class="ef-blade-2" d="M248.73 234.2L228.14 271.29C227.16 273.74 224.22 275.049 221.77 274.059L145.61 244.019L144.32 243.509C143.83 243.349 143.34 243.02 143.01 242.86C140.57 241.48 138.98 239.25 138.26 236.7C139.86 229.11 142.12 222.119 145.29 216.469C145.436 216.196 145.59 215.926 145.75 215.66L148.9 210.179C151.19 206.259 153.96 202.829 157.07 199.559C163.93 192.859 172.59 187.789 181.58 185.509C190.89 183.219 200.53 183.71 208.54 188.45C210.82 189.75 213.11 191.549 215.07 193.509L248.73 227.33C250.53 229.3 250.53 232.4 248.73 234.2Z"/>
+    <path class="ef-blade-2" d="M160.04 215.74C159.853 215.967 159.666 216.196 159.48 216.43C153.39 223.91 148.91 233.65 145.61 244.02C136.03 274.11 143.19 309.41 143.19 309.41C143.19 309.41 131.66 267.98 138.26 236.7C139.86 229.11 142.12 222.12 145.29 216.47C145.436 216.196 145.59 215.927 145.75 215.66L160.04 215.74Z"/>
+    <path class="ef-blade-2" d="M167.619 247.651C167.619 247.651 164.229 257.15 165.589 278.87C165.589 278.87 169.659 251.721 181.199 238.151C192.739 224.571 167.619 247.651 167.619 247.651Z"/>
+  </g>
+
+    <!-- 50-gauge.svg -->
+  <!-- PART: gauge. Speed ring in the groove between the bezel (r 154.5) and the
+       guard ring (r 162.4), so it reads as the guard lighting up. The track is a
+       faint groove; the value arc fills it in the state accent, growing
+       clockwise from 6 o'clock. pathLength is normalised to 100 so the CSS dash
+       math needs no circumference constant. Drawn after the rotor so the blades
+       never cover it, before the hub so the cap sits on top. -->
+  <g class="ef-gauge">
+    <circle class="ef-track" cx="268.66" cy="269.33" r="158" pathLength="100"/>
+    <circle class="ef-arc" cx="268.66" cy="269.33" r="158" pathLength="100"/>
+  </g>
+
+    <!-- 60-hub.svg -->
+  <!-- PART: hub. The centre cap, grown from the source disc (r 40) to r 52 so it
+       can host the readout - a real duct fan carries a motor boss this size.
+       ef-cap is the solid face over the blade roots, ef-cap-rim a thin ring in
+       the state accent for a colour cue beside the digits, ef-hub-core and
+       ef-lcd-plate the recessed number well. -->
+  <g class="ef-hub">
+    <circle class="ef-cap" cx="268.66" cy="269.33" r="52"/>
+    <circle class="ef-cap-rim" cx="268.66" cy="269.33" r="52"/>
+    <circle class="ef-hub-core" cx="268.66" cy="269.33" r="36"/>
+    <circle class="ef-lcd-plate" cx="268.66" cy="269.33" r="30"/>
+  </g>
+
+    <!-- 70-readout.svg -->
+  <!-- PART: readout. The number well in the hub. Same contract as flowmeter,
+       electric-valve and circulate-fan: a foreignObject div whose ::after
+       resolves to var ef-text when set, else counter(ef-display) followed by var
+       ef-unit (default "%"). ef-num-svg is the SVG-text fallback for img-src /
+       background use, shown only under data-readout="svg". ef-glyph-load is the
+       loading state's dots, hidden otherwise. -->
+  <g class="ef-readout" data-digital-only="true">
+    <foreignObject class="ef-lcd" x="221.66" y="246.33" width="94" height="46">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="ef-lcd-in">
+        <div class="ef-num"></div>
+      </div>
+    </foreignObject>
+    <text id="ef-num-text" class="ef-num-svg" x="268.66" y="271.33"
+          text-anchor="middle" dominant-baseline="central">0%</text>
+    <g class="ef-glyph-load">
+      <circle cx="254.66" cy="269.33" r="4" style="--ef-d:0s"/>
+      <circle cx="268.66" cy="269.33" r="4" style="--ef-d:.16s"/>
+      <circle cx="282.66" cy="269.33" r="4" style="--ef-d:.32s"/>
+    </g>
+  </g>
+
+    <!-- 80-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its own.
+       The halo pulses out from the guard ring on high and error. The error mark
+       and the disabled slash both take the hub centre, the same slot the digits
+       occupy, so silencing the reading and marking the fault share one place. -->
+  <g class="ef-overlay">
+    <circle class="ef-halo" cx="268.66" cy="269.33" r="162"/>
+
+    <g class="ef-glyph-error">
+      <rect x="262.66" y="251" width="12" height="27" rx="6"/>
+      <circle cx="268.66" cy="286" r="6.5"/>
+    </g>
+
+    <g class="ef-glyph-disabled">
+      <rect x="262.66" y="231.33" width="12" height="76" rx="6"
+            transform="rotate(45 268.66 269.33)"/>
+    </g>
+  </g>
+  </g>
+</svg>

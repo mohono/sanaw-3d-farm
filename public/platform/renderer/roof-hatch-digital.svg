@@ -1,0 +1,550 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 539 540" width="539" height="540"
+     data-icon="roof-hatch" data-state="normal" role="img" aria-labelledby="rh-title rh-desc"
+     style="--rh-value:0;--rh-display:0">
+  <title id="rh-title">Roof hatch</title>
+  <desc id="rh-desc">Greenhouse roof vent: one value swings the sash out of the left roof slope, extends its prop stay, fills the mullion column and drives the readout.</desc>
+  <style>
+  /* ============================================================================
+     roof-hatch - stateful, value-reactive icon
+     Contract:
+       data-icon="roof-hatch"   required on the root svg element
+       data-state=              inactive | low | normal | high | loading | error | disabled
+       data-theme=              light | dark          (omit to follow the OS)
+       data-readout="svg"       swap the foreignObject readout for an SVG text node
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --rh-value               0..100  hatch open angle, the mullion fill column and the readout
+       --rh-display             integer shown in the readout when --rh-text is unset
+       --rh-text                quoted string, wins over --rh-display, e.g. "SHUT"
+       --rh-unit                quoted string after the number, default "%"
+     ==========================================================================*/
+
+  [data-icon="roof-hatch"] {
+    /* One value in. --rh-fill (0..1) drives the sash angle AND the mullion fill
+       column, off the same derived number, so states that clamp the reading
+       (inactive, error, disabled) move the panel and the column together. */
+    --rh-fill: clamp(0, calc(var(--rh-value, 0) / 100), 1);
+
+    /* how far the hatch swings at fill 1, clockwise about the ridge hinge. The
+       source art draws it fully open at ~34deg (near horizontal). Retuned per
+       state so the ceiling on the throw tracks workload. */
+    --rh-open-angle: 30deg;
+
+    --rh-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+    --rh-ease: cubic-bezier(.22, 1, .36, 1);
+
+    /* light palette ------------------------------------------------------- */
+    --rh-bg-1: #ECF1F9;      --rh-bg-2: #F3F6FB;
+    --rh-glass-c: #FFFFFF;   --rh-sheen-c: #DCF6FF;
+    --rh-gap-c: #1B2436;
+    --rh-frame-c: #B6C7E6;   --rh-frame-lip-c: #8C9ECF;
+    --rh-rafter-c: #A3B9E0;  --rh-ridge-shade-c: #6B8DCD;
+    --rh-mullion-c: #89A4D7;
+    /* the prop rod stands against the dark opening, so it is a step lighter than
+       the source's #585A6C to hold contrast there */
+    --rh-strut-c: #71778C;   --rh-strut-shade-c: #4B4E60;
+    --rh-trough-c: #585A6C;  --rh-trough-shade-c: #37394F;
+    /* plants read as plants, never as signal: greens are nowhere near any
+       state accent (blue / amber / red), so no container-vs-indicator clash. */
+    --rh-leaf-a-c: #71BF3C;  --rh-leaf-b-c: #90DA51;
+    --rh-plate-c: #E4EDF9;
+    --rh-ink: #20223B;       --rh-ink-dim: #77809A;
+
+    /* ambient plant sway - retuned per state, never touched by the value */
+    --rh-sway-dur: 6s;
+    --rh-sway-amp: 1.6deg;
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="roof-hatch"]:not([data-theme="light"]) {
+      --rh-bg-1: #12161F;      --rh-bg-2: #181D28;
+      --rh-glass-c: #27323F;   --rh-sheen-c: #33465C;
+      --rh-gap-c: #05070C;
+      --rh-frame-c: #47588A;   --rh-frame-lip-c: #566791;
+      --rh-rafter-c: #4C5A94;  --rh-ridge-shade-c: #3B4778;
+      --rh-mullion-c: #566791;
+      --rh-strut-c: #8A92A8;   --rh-strut-shade-c: #5A6076;
+      --rh-trough-c: #3A3D4E;  --rh-trough-shade-c: #232534;
+      --rh-leaf-a-c: #4E8F2C;  --rh-leaf-b-c: #66B23C;
+      --rh-plate-c: #0F1420;
+      --rh-ink: #EDF2FC;       --rh-ink-dim: #8590AB;
+    }
+  }
+  [data-icon="roof-hatch"][data-theme="dark"] {
+    --rh-bg-1: #12161F;      --rh-bg-2: #181D28;
+    --rh-glass-c: #27323F;   --rh-sheen-c: #33465C;
+    --rh-gap-c: #05070C;
+    --rh-frame-c: #47588A;   --rh-frame-lip-c: #566791;
+    --rh-rafter-c: #4C5A94;  --rh-ridge-shade-c: #3B4778;
+    --rh-mullion-c: #566791;
+    --rh-strut-c: #8A92A8;   --rh-strut-shade-c: #5A6076;
+    --rh-trough-c: #3A3D4E;  --rh-trough-shade-c: #232534;
+    --rh-leaf-a-c: #4E8F2C;  --rh-leaf-b-c: #66B23C;
+    --rh-plate-c: #0F1420;
+    --rh-ink: #EDF2FC;       --rh-ink-dim: #8590AB;
+  }
+
+  /* --- paint --------------------------------------------------------------- */
+  .rh-bg-1        { fill: var(--rh-bg-1); }
+  .rh-bg-2        { fill: var(--rh-bg-2); }
+  .rh-gap         { fill: var(--rh-gap-c); }
+  .rh-glass       { fill: var(--rh-glass-c); }
+  /* the openable pane carries a thin edge so the lifted panel still reads as a
+     panel against the light backdrop, not just a hole with a rail over it */
+  .rh-pane        { fill: var(--rh-glass-c); stroke: var(--rh-rafter-c); stroke-width: 2.5; }
+  .rh-sheen       { fill: var(--rh-sheen-c); }
+  .rh-leaf-a      { fill: var(--rh-leaf-a-c); }
+  .rh-leaf-b      { fill: var(--rh-leaf-b-c); }
+  .rh-trough      { fill: var(--rh-trough-c); }
+  .rh-trough-shade{ fill: var(--rh-trough-shade-c); }
+  .rh-gauge-track { fill: var(--rh-mullion-c); opacity: .5; }
+  .rh-frame-band  { fill: var(--rh-frame-c); }
+  .rh-frame-lip   { fill: var(--rh-frame-lip-c); }
+  .rh-tab         { fill: var(--rh-ridge-shade-c); }
+  .rh-mullion     { fill: var(--rh-mullion-c); }
+  .rh-mullion-cap { fill: var(--rh-ridge-shade-c); }
+  .rh-ridge-knob  { fill: var(--rh-ridge-shade-c); }
+  .rh-rafter      { fill: var(--rh-rafter-c); }
+  .rh-prop-arm    { fill: var(--rh-strut-c); }
+  .rh-sash-rail   { fill: var(--rh-rafter-c); }
+  .rh-hinge       { fill: var(--rh-strut-shade-c); }
+  .rh-gap-lip     { fill: var(--rh-ridge-shade-c); opacity: .5; }
+  .rh-plate       { fill: var(--rh-plate-c); }
+
+  /* --- the vent sash -----------------------------------------------------------
+     The openable panel is a section of the LEFT ROOF SLOPE, not the left half of
+     the gable. It hinges on its upper, ridge-side edge at (237.66, 123.67) and
+     swings out by the derived fill times the state's ceiling, so the sash
+     position IS the reading - the free end lifts most, the hinge end not at all.
+
+     The rotation sense matters: positive (clockwise) here is the direction that
+     carries the free end along the slope's outward normal, away from the roof.
+     Rotating the other way would drive the sash into the building.
+
+     Everything else in the gable is structure and holds still. */
+  .rh-hatch-panel {
+    transform-box: view-box;
+    transform-origin: 237.66px 123.67px;
+    transform: rotate(calc(var(--rh-fill) * var(--rh-open-angle)));
+    transition: transform .7s var(--rh-ease);
+  }
+
+  /* The stay. It lives inside the rotating group, stands off the sash's free end
+     at a right angle to it, and telescopes as scaleY of the SAME --rh-fill that
+     swings the sash - which is what keeps its foot on the roof instead of in mid
+     air. The perpendicular drop from the free end to the roof plane is
+     L*sin(theta); over a 0..33deg throw sin(theta) tracks theta closely enough
+     that a straight scaleY on the fill lands the foot inside the roof band at
+     every opening (7.8..17.2 of an 18.86-thick band). fill-box + a top origin so
+     it grows downward from the sash, out of nothing when shut. */
+  .rh-prop-arm {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    transform: scaleY(var(--rh-fill));
+    transition: transform .7s var(--rh-ease);
+  }
+
+  /* --- the gauge column --------------------------------------------------------
+     The fixed lower mullion is the groove; this column of accent rises inside it
+     from the foot as scaleY of the SAME --rh-fill that swings the hatch. */
+  .rh-fill-col {
+    fill: var(--rh-accent);
+    transform-box: view-box;
+    transform-origin: 269.78px 419.23px;
+    transform: scaleY(var(--rh-fill));
+    transition: transform .6s var(--rh-ease);
+  }
+
+  /* --- the plants -----------------------------------------------------------
+     Ambient life only. Each group sways about its foot on the trough rim. The
+     value never reaches this; states retune the duration and amplitude. */
+  .rh-plant   { transform-box: view-box;
+                animation: rh-sway var(--rh-sway-dur) ease-in-out infinite alternate; }
+  .rh-plant-l { transform-origin: 198.58px 371.6px; }
+  .rh-plant-r { transform-origin: 367.84px 371.6px; animation-delay: -2.3s; }
+
+  /* --- readout -----------------------------------------------------------------
+     Digits live in a foreignObject, so the HOST page's CSS reaches them. Reset
+     the subtree first: "all: initial" deliberately does not touch custom
+     properties, so the rh- vars still inherit in. Keep this rule at specificity
+     (0,1,0) and ABOVE the specific rules so those win on source order. */
+  .rh-lcd-in,
+  .rh-lcd-in > * { all: initial; font-family: var(--rh-font); display: block; }
+  .rh-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .rh-lcd { transition: opacity .25s linear; overflow: hidden; }
+  .rh-plate { transition: opacity .25s linear; }
+  .rh-num {
+    counter-reset: rhn var(--rh-display, 0);
+    font-size: 30px; font-weight: 700; letter-spacing: -.5px;
+    color: var(--rh-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .rh-num::after { content: var(--rh-text, counter(rhn) var(--rh-unit, "%")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; this does. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .rh-num-svg { display: none; font-family: var(--rh-font); font-size: 30px;
+                font-weight: 700; letter-spacing: -.5px; fill: var(--rh-ink); }
+  [data-icon="roof-hatch"][data-readout="svg"] .rh-lcd     { display: none; }
+  [data-icon="roof-hatch"][data-readout="svg"] .rh-num-svg { display: block; }
+
+  /* --- overlays ----------------------------------------------------------------- */
+  .rh-halo { fill: none; stroke: var(--rh-accent); stroke-width: 4;
+             stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .rh-glyph-load, .rh-glyph-error, .rh-glyph-disabled { display: none; }
+  .rh-glyph-load circle  { fill: var(--rh-accent); }
+  .rh-glyph-error > *     { fill: var(--rh-accent); }
+  .rh-glyph-disabled rect { fill: var(--rh-ink); opacity: .9; }
+
+  /* ============================== STATES ==================================== */
+
+  [data-icon="roof-hatch"][data-state="inactive"] {
+    --rh-accent: #8C9ECF; --rh-fill: 0;
+    --rh-sway-dur: 11s; --rh-sway-amp: .5deg;
+  }
+
+  [data-icon="roof-hatch"][data-state="low"] {
+    --rh-accent: #0EA5E9;
+    --rh-open-angle: 26deg;
+    --rh-sway-dur: 7s; --rh-sway-amp: 1.3deg;
+  }
+
+  [data-icon="roof-hatch"][data-state="normal"] {
+    --rh-accent: #3765FC;
+    --rh-open-angle: 30deg;
+    --rh-sway-dur: 5s; --rh-sway-amp: 1.8deg;
+  }
+
+  [data-icon="roof-hatch"][data-state="high"] {
+    --rh-accent: #F59E0B;
+    --rh-open-angle: 34deg;
+    --rh-sway-dur: 2.6s; --rh-sway-amp: 3deg;
+  }
+  [data-icon="roof-hatch"][data-state="high"] .rh-halo {
+    animation: rh-pulse 1.6s ease-out infinite;
+  }
+  [data-icon="roof-hatch"][data-state="high"] .rh-sheen {
+    animation: rh-breeze 2.6s ease-in-out infinite;
+  }
+
+  /* loading = actuator seeking / awaiting position: the panel hunts between two
+     partial angles, digits hidden, dots glyph, indeterminate column. */
+  [data-icon="roof-hatch"][data-state="loading"] {
+    --rh-accent: #3765FC; --rh-fill: .5;
+    --rh-sway-dur: 4s; --rh-sway-amp: 1.4deg;
+  }
+  [data-icon="roof-hatch"][data-state="loading"] .rh-hatch-panel {
+    transition: none; animation: rh-hunt 2.6s ease-in-out infinite;
+  }
+  [data-icon="roof-hatch"][data-state="loading"] .rh-lcd,
+  [data-icon="roof-hatch"][data-state="loading"] .rh-num-svg { opacity: 0; }
+  [data-icon="roof-hatch"][data-state="loading"] .rh-glyph-load { display: block; }
+  [data-icon="roof-hatch"][data-state="loading"] .rh-glyph-load circle {
+    animation: rh-dots 1.05s ease-in-out infinite; animation-delay: var(--rh-d);
+  }
+  [data-icon="roof-hatch"][data-state="loading"] .rh-fill-col {
+    transition: none; animation: rh-col-indet 2.6s ease-in-out infinite;
+  }
+
+  /* error = obstruction / jammed actuator: the panel judders against a part-open
+     stop, no reading, mark and halo. */
+  [data-icon="roof-hatch"][data-state="error"] {
+    --rh-accent: #EF4444; --rh-fill: .34;
+    --rh-sway-dur: 9s; --rh-sway-amp: .6deg;
+  }
+  [data-icon="roof-hatch"][data-state="error"] .rh-hatch-panel {
+    animation: rh-jam .42s steps(3) infinite;
+  }
+  [data-icon="roof-hatch"][data-state="error"] .rh-lcd,
+  [data-icon="roof-hatch"][data-state="error"] .rh-num-svg { opacity: 0; }
+  [data-icon="roof-hatch"][data-state="error"] .rh-plate { opacity: .35; }
+  [data-icon="roof-hatch"][data-state="error"] .rh-glyph-error {
+    display: block; animation: rh-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="roof-hatch"][data-state="error"] .rh-halo {
+    animation: rh-pulse 1.15s ease-out infinite;
+  }
+
+  [data-icon="roof-hatch"][data-state="disabled"] { --rh-accent: #B8C2D4; --rh-fill: 0; }
+  [data-icon="roof-hatch"][data-state="disabled"] .rh-root { filter: grayscale(.9); opacity: .48; }
+  [data-icon="roof-hatch"][data-state="disabled"] .rh-lcd,
+  [data-icon="roof-hatch"][data-state="disabled"] .rh-num-svg { opacity: .5; }
+  [data-icon="roof-hatch"][data-state="disabled"] .rh-plant { rotate: 3deg; }
+  [data-icon="roof-hatch"][data-state="disabled"] .rh-glyph-disabled { display: block; }
+  [data-icon="roof-hatch"][data-state="disabled"] * { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes rh-sway {
+    from { rotate: calc(var(--rh-sway-amp) * -1); }
+    to   { rotate: var(--rh-sway-amp); }
+  }
+  @keyframes rh-pulse {
+    0%   { opacity: .6; stroke-width: 4; }
+    100% { opacity: 0;  stroke-width: 13; }
+  }
+  @keyframes rh-breeze { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+  @keyframes rh-hunt {
+    0%, 100% { transform: rotate(11deg); }
+    50%      { transform: rotate(25deg); }
+  }
+  @keyframes rh-jam {
+    0%, 100% { rotate: -1.6deg; }
+    50%      { rotate: 1.6deg; }
+  }
+  @keyframes rh-dots {
+    0%, 100% { transform: translateY(0);    opacity: .35; }
+    40%      { transform: translateY(-6px); opacity: 1; }
+  }
+  @keyframes rh-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes rh-col-indet {
+    0%   { transform: scaleY(.15); }
+    50%  { transform: scaleY(.85); }
+    100% { transform: scaleY(.15); }
+  }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="roof-hatch"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read without motion. */
+    [data-icon="roof-hatch"][data-state="loading"] .rh-glyph-load circle { opacity: 1; }
+    [data-icon="roof-hatch"][data-state="loading"] .rh-fill-col { transform: scaleY(.5); }
+    [data-icon="roof-hatch"][data-state="loading"] .rh-hatch-panel { transform: rotate(18deg); }
+    [data-icon="roof-hatch"][data-state="loading"] .rh-prop-arm { transform: scaleY(.5); }
+    [data-icon="roof-hatch"][data-state="high"] .rh-halo,
+    [data-icon="roof-hatch"][data-state="error"] .rh-halo { opacity: .4; }
+  }
+  </style>
+  <g class="rh-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs.
+       rh-leftslope pre-cuts the light streak to the left gable triangle so it
+       cannot spill onto the right slope. That triangle is fixed structure now -
+       it is the gable, not the thing that opens - so the clip no longer travels
+       with anything; it just trims the sheen.
+       rh-scene is a disc a touch wider than the inner backdrop - the swung-open
+       vent sash is clipped to it so a wide throw stays inside the icon.
+       Every id carries the rh- prefix so this icon can share a page with the
+       fm- flow meter, the ev- electric-valve and the cf- circulator. -->
+  <defs>
+    <clipPath id="rh-leftslope"><path d="M269.78 110L112 222.58L264 222.58Z"/></clipPath>
+    <clipPath id="rh-scene"><circle cx="269.44" cy="269.99" r="265"/></clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. Two discs, untouched geometry, centred on 269.44,269.99. -->
+  <g class="rh-backdrop">
+    <path class="rh-bg-1" d="M538.56 269.99C538.56 418.62 418.07 539.11 269.44 539.11C120.81 539.11 0.319824 418.62 0.319824 269.99C0.319824 121.36 120.81 0.870117 269.44 0.870117C418.07 0.870117 538.56 121.36 538.56 269.99Z"/>
+    <path class="rh-bg-2" d="M514.36 269.99C514.36 405.26 404.7 514.92 269.44 514.92C134.17 514.92 24.5098 405.26 24.5098 269.99C24.5098 134.72 134.17 25.0601 269.44 25.0601C404.7 25.0601 514.36 134.72 514.36 269.99Z"/>
+  </g>
+
+    <!-- 30-glazing.svg -->
+  <!-- PART: glazing. The FIXED lower pane - the rectangular glass below the eave
+       line (y 222.58) that never moves - plus the two diagonal light streaks
+       that fall across it (source geometry, pre-cut to the rectangle). The
+       triangular pane above the eave belongs to the sash and travels with it. -->
+  <g class="rh-glazing">
+    <path class="rh-glass" d="M96.4897 222.58H442.38V432.17H96.4897V222.58Z"/>
+    <path class="rh-sheen" d="M160.37 238.24H223.27L105.76 330.54V281.14L160.37 238.24Z"/>
+    <path class="rh-sheen" d="M428.56 238.24V277.21L256.26 413.3H105.76V355.71L255.3 238.24H428.56Z"/>
+  </g>
+
+    <!-- 40-gauge.svg -->
+  <!-- PART: gauge. The fixed lower mullion (source path, y 238.24..419.23) reads
+       as a groove; rh-fill-col is a column of the state accent that rises inside
+       it from the foot (269.78,419.23) as scaleY of rh-fill. Drawn before the
+       planter, so the trough hides its lowest 48px, and before the sash and the
+       readout, which cover its top - the visible travel window is y 284..371.6,
+       a clean mercury-column read of how far the hatch is open. -->
+  <g class="rh-gauge">
+    <path class="rh-gauge-track" d="M274.33 419.23H265.24V238.24H274.33V419.23Z"/>
+    <rect class="rh-fill-col" x="265.24" y="284" width="9.09" height="135.23"/>
+  </g>
+
+    <!-- 50-garden.svg -->
+  <!-- PART: garden. Two seedlings in a planter, source geometry verbatim. Each
+       plant is a group that sways about its foot on the trough rim (left
+       198.58,371.6 - right 367.84,371.6); the sway is ambient, retuned per
+       state, never touched by the value. rh-leaf-a is the deeper green, rh-leaf-b
+       the lighter. The trough is drawn last so it hides the plant roots and the
+       foot of the mullion fill column. -->
+  <g class="rh-garden">
+    <g class="rh-plant rh-plant-l">
+      <path class="rh-leaf-a" d="M214.12 311.53C214.12 323.56 207.94 334.15 198.58 340.29V282.78C207.94 288.92 214.12 299.5 214.12 311.53Z"/>
+      <path class="rh-leaf-b" d="M198.58 282.78V340.29C189.21 334.15 183.03 323.56 183.03 311.53C183.03 299.5 189.21 288.91 198.58 282.78Z"/>
+      <path class="rh-leaf-b" d="M162.93 358.91C172.82 365.76 185.04 366.71 195.42 362.51L148.15 329.75C147.87 340.94 153.05 352.06 162.93 358.91Z"/>
+      <path class="rh-leaf-a" d="M148.15 329.75L195.42 362.51C195.71 351.32 190.53 340.2 180.64 333.35C170.76 326.5 158.53 325.55 148.15 329.75Z"/>
+      <path class="rh-leaf-b" d="M233.44 358.91C223.55 365.76 211.32 366.71 200.95 362.51L248.22 329.75C248.5 340.94 243.32 352.06 233.44 358.91Z"/>
+      <path class="rh-leaf-a" d="M248.22 329.75L200.95 362.51C200.65 351.32 205.84 340.2 215.72 333.35C225.61 326.5 237.84 325.55 248.22 329.75Z"/>
+    </g>
+    <g class="rh-plant rh-plant-r">
+      <path class="rh-leaf-a" d="M383.379 311.53C383.379 323.56 377.199 334.15 367.839 340.29V282.78C377.199 288.92 383.379 299.5 383.379 311.53Z"/>
+      <path class="rh-leaf-b" d="M367.839 282.78V340.29C358.469 334.15 352.29 323.56 352.29 311.53C352.29 299.5 358.469 288.91 367.839 282.78Z"/>
+      <path class="rh-leaf-b" d="M332.19 358.91C342.08 365.76 354.31 366.71 364.68 362.51L317.41 329.75C317.13 340.94 322.31 352.06 332.19 358.91Z"/>
+      <path class="rh-leaf-a" d="M317.41 329.75L364.68 362.51C364.98 351.32 359.79 340.2 349.9 333.35C340.02 326.5 327.79 325.55 317.41 329.75Z"/>
+      <path class="rh-leaf-b" d="M402.699 358.91C392.809 365.76 380.579 366.71 370.209 362.51L417.479 329.75C417.759 340.94 412.579 352.06 402.699 358.91Z"/>
+      <path class="rh-leaf-a" d="M417.48 329.75L370.21 362.51C369.91 351.32 375.1 340.2 384.98 333.35C394.87 326.5 407.1 325.55 417.48 329.75Z"/>
+    </g>
+    <path class="rh-trough" d="M431.71 371.6H107.08V424.66H431.71V371.6Z"/>
+    <path class="rh-trough-shade" d="M429.66 415.03H417.37V371.6H429.66V415.03Z"/>
+    <path class="rh-trough-shade" d="M431.71 406.65H107.08V424.66H431.71V406.65Z"/>
+  </g>
+
+    <!-- 60-frame.svg -->
+  <!-- PART: frame. The fixed chrome around the rectangular pane: the frame band
+       (source evenodd path), the two side lugs at sill height and the mullion
+       joint tabs top and bottom. All static. The left post seen in the source
+       is the hatch STRUT and lives in 70-hatch, not here. -->
+  <g class="rh-frame">
+    <path class="rh-frame-band" fill-rule="evenodd" clip-rule="evenodd" d="M442.38 222.58V432.17H96.4897V222.58H442.38ZM423.52 241.45H115.36V413.3H423.52V241.45Z"/>
+    <path class="rh-frame-lip" d="M96.4897 247.41H115.36V241.45H96.4897V247.41Z"/>
+    <path class="rh-frame-lip" d="M423.52 247.41H442.38V241.45H423.52V247.41Z"/>
+    <path class="rh-tab" d="M274.33 247.8H265.24V241.45H274.33V247.8Z"/>
+    <path class="rh-tab" d="M274.33 413.3H265.24V406.65H274.33V413.3Z"/>
+  </g>
+
+    <!-- 65-roof.svg -->
+  <!-- PART: roof (fixed). The WHOLE gable now, both slopes: glazed triangles,
+       both rafter bands, the centre mullion, its arrow cap and the ridge detail
+       at the apex. Nothing in here moves.
+
+       The left half used to live in 70-hatch and swing about the ridge, which
+       meant the openable thing was half the building. A roof vent is a panel
+       set INTO a slope, so the slope itself is now structure and only the sash
+       in 70-hatch moves. Source geometry throughout; the left rafter band and
+       the left gable glass are the same paths as before, simply no longer part
+       of the moving group, and the left sheen keeps its rh-leftslope clip so it
+       stays cut to the triangle. -->
+  <g class="rh-roof">
+    <!-- left gable -->
+    <path class="rh-glass" d="M269.78 110L112 222.58L264 222.58Z"/>
+    <g clip-path="url(#rh-leftslope)">
+      <path class="rh-sheen" d="M327.8 156.13L243.199 222.58H180.31L296.449 131.36L305.839 138.78L312.14 143.76L322.599 152.02L327.8 156.13Z"/>
+    </g>
+    <path class="rh-rafter" d="M269.78 86.2803L97.1797 222.58L123.68 225.7L127.62 222.58L269.78 110.31Z"/>
+
+    <!-- right gable -->
+    <path class="rh-glass" d="M269.78 110.31L411.95 222.58H275.24Z"/>
+    <path class="rh-sheen" d="M275.24 222.58L343.78 168.75L385 201.31L411.95 222.58H275.24Z"/>
+    <path class="rh-rafter" d="M442.38 222.58L415.88 225.7L411.95 222.58L269.78 110.31L269.78 86.2803L442.38 222.58Z"/>
+
+    <!-- ridge furniture -->
+    <path class="rh-mullion" d="M274.33 229.92H265.24V103.04H274.33V229.92Z"/>
+    <path class="rh-mullion-cap" d="M274.33 103.04V121.96L269.78 118.36L265.24 121.96V103.04H274.33Z"/>
+    <path class="rh-ridge-knob" d="M245.42 95.8701L221.53 114.73H251.96L259.25 108.97V95.8701H245.42Z"/>
+  </g>
+
+    <!-- 67-aperture.svg -->
+  <!-- PART: aperture. The vent opening: a SLOT cut through the left roof band,
+       running from 22% to 72% of the way down the slope and spanning the band's
+       full 18.86 thickness. Drawn after 65-roof (so it reads as a hole punched
+       in the roof) and before 70-hatch (so the shut sash covers it exactly).
+
+       This replaces the old aperture, which was the whole left gable triangle
+       in near-black. That was the icon's central mistake: a hole the size of
+       half the roof is not a vent, and being the largest, darkest, most solid
+       shape on the icon it read as the PANEL while the thin pale thing swinging
+       off the ridge read as nothing - the figure and the ground were swapped.
+       A slot the width of the roof member cannot be misread that way.
+
+       rh-gap-lip is a thin highlight on the upper lip, so the opening has a
+       near edge and a far edge and reads as depth rather than as a flat
+       black patch. -->
+  <g class="rh-aperture">
+    <path class="rh-gap"     d="M231.81 116.27L145.51 184.42L157.2 199.22L243.5 131.07Z"/>
+    <path class="rh-gap-lip" d="M231.81 116.27L145.51 184.42L149.42 189.37L235.72 121.22Z"/>
+  </g>
+
+    <!-- 70-hatch.svg -->
+  <!-- PART: vent sash (moving). The only thing on this icon that opens.
+
+       It is a glazed panel set into the LEFT ROOF SLOPE, covering the same slot
+       67-aperture cuts: 22% to 72% along the slope from the apex, spanning the
+       roof band's full 18.86 thickness. Shut, it fills the slot exactly and the
+       roof reads as intact - but it stays visible as a pale glazed section of
+       the band, so you can see where the vent is even at 0.
+
+       It hinges on its UPPER (ridge-side) edge, midpoint (237.66, 123.67), and
+       swings out by var rh-fill * var rh-open-angle. Positive rotation is the
+       one that lifts the free end along the slope's outward normal, i.e. away
+       from the roof - at the 33 degree ceiling the sash sits very close to
+       horizontal and the slot beneath is fully exposed.
+
+       rh-prop is the stay. It rides INSIDE the rotating group, standing off the
+       sash's free end at a right angle to it, and telescopes as scaleY of the
+       same rh-fill. That is not a decorative choice: the perpendicular distance
+       from the sash's free end down to the roof plane is exactly L*sin(theta),
+       so a rod of base length 60 scaled by the fill lands on the roof band at
+       every opening (measured: 7.8 to 17.2 into an 18.86-thick band across the
+       range, so its foot slides slightly along the roof the way a real stay
+       does). The old strut was a fixed vertical bar at the far left that never
+       touched the panel - it just faded in, and read as a floating post.
+
+       rh-hinge is the pivot pin itself, drawn OUTSIDE the rotating group at the
+       hinge point so it stays put while the sash turns around it. -->
+  <g class="rh-hatch" clip-path="url(#rh-scene)">
+    <g class="rh-hatch-panel">
+      <path class="rh-pane" d="M231.81 116.27L145.51 184.42L157.2 199.22L243.5 131.07Z"/>
+      <path class="rh-sash-rail" d="M231.81 116.27L145.51 184.42L148.61 188.34L234.91 120.19Z"/>
+      <g class="rh-prop" transform="translate(157.2 199.22) rotate(-38.3)">
+        <rect class="rh-prop-arm" x="-3.2" y="0" width="6.4" height="60"/>
+      </g>
+    </g>
+    <circle class="rh-hinge" cx="237.66" cy="123.67" r="4.2"/>
+  </g>
+
+    <!-- 80-readout.svg -->
+  <!-- PART: readout. The number, in the upper glass just below the shut sash
+       edge. Same contract as the other icons: a foreignObject div whose ::after
+       resolves to var rh-text when set, else counter(rh-display) followed by var
+       rh-unit (default percent). rh-num-svg is the SVG-text fallback for
+       img-src / CSS-background use, shown only under data-readout="svg".
+       rh-glyph-load is the loading state's dots, hidden otherwise. -->
+  <g class="rh-readout" data-digital-only="true">
+    <rect class="rh-plate" x="224.78" y="238" width="90" height="44" rx="9"/>
+    <foreignObject class="rh-lcd" x="222.78" y="236" width="94" height="48">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="rh-lcd-in">
+        <div class="rh-num"></div>
+      </div>
+    </foreignObject>
+    <text id="rh-num-text" class="rh-num-svg" x="269.78" y="262"
+          text-anchor="middle" dominant-baseline="central">0%</text>
+    <g class="rh-glyph-load">
+      <circle cx="252.78" cy="260" r="5.4" style="--rh-d:0s"/>
+      <circle cx="269.78" cy="260" r="5.4" style="--rh-d:.16s"/>
+      <circle cx="286.78" cy="260" r="5.4" style="--rh-d:.32s"/>
+    </g>
+  </g>
+
+    <!-- 90-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its own.
+       rh-halo outlines the vent slot in the roof slope in the accent and pulses
+       on high and error, so attention lands on the opening itself. It used to
+       trace the whole left-slope triangle, which is no longer what opens. The
+       error mark and the disabled slash both take the readout centre, the same
+       slot the digits occupy, so silencing the reading and flagging the fault
+       share one place. -->
+  <g class="rh-overlay">
+    <path class="rh-halo" d="M231.81 116.27L145.51 184.42L157.2 199.22L243.5 131.07Z"/>
+
+    <g class="rh-glyph-error">
+      <rect x="262.28" y="234" width="15" height="31" rx="7.5"/>
+      <circle cx="269.78" cy="278" r="8"/>
+    </g>
+
+    <g class="rh-glyph-disabled">
+      <rect x="262.78" y="218" width="14" height="84" rx="7"
+            transform="rotate(45 269.78 260)"/>
+    </g>
+  </g>
+  </g>
+</svg>

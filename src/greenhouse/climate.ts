@@ -7,7 +7,7 @@
 // does both. Everything else (irrigation shifts, the well, the boiler) runs on its own clock.
 // The machines read these numbers as shader uniforms, so nothing is rebuilt per frame.
 
-import { storyLevel, storyOn } from "../story/now";
+import { demonstration, storyLevel, storyOn } from "../story/now";
 
 export const PERIOD = 180;
 /** Irrigation: one valve zone after another, then a rest. */
@@ -90,6 +90,13 @@ export function stepClimate(dt: number, zoneOf: (zone: number) => [number, numbe
     gh.screen[c] = approach(gh.screen[c], screenSet ?? (cooling ? 0.62 : 0), dt / (screenSet !== undefined ? 20 : 45));
     for (let k = 0; k < 3; k++) {
       const g = c * 3 + k;
+      const frame = demonstration.intro;
+      if (g === 0 && frame) {
+        gh.fanSpeed[g] = FAN_TOP * frame.speed;
+        gh.fanAngle[g] = FAN_TOP * frame.fullSpeedSeconds;
+        gh.shutter[g] = -1.2 * Math.min(1, 3 * frame.speed);
+        continue;
+      }
       const on = driven ? !!story[k] : cooling && tau > 18 + k * 10;
       gh.fanSpeed[g] = approach(gh.fanSpeed[g], on ? FAN_TOP : 0, dt * (on ? 7 : 3.5));
       gh.fanAngle[g] = (gh.fanAngle[g] + gh.fanSpeed[g] * dt) % 6283.185;

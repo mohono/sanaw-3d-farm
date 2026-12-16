@@ -198,8 +198,8 @@ export const animalShots: Record<string, Shot[]> = {
     },
     {
       topic: 3,
-      fa: "رلهٔ هیتر",
-      en: "Heater relay",
+      fa: "گرم‌کن کندو",
+      en: "Hive heater",
       pose: [461.48, 3.93, 59.09, 460.99, 3.64, 58.36, 37],
       minHeight: 0.42,
       seconds: 9,

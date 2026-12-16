@@ -15,7 +15,7 @@ import { buildPacking, Packing } from "./Packing";
 import { buildPadWall, PadWall } from "./PadWall";
 import { PAINTED, paintMaterial } from "./paint";
 import { Screens } from "./Screens";
-import { ClimatePanel, SensorField } from "./Sensors";
+import { SensorField } from "./Sensors";
 import { buildHouseTrim } from "./Site";
 import { buildStructure, Structure } from "./Structure";
 import { Vents } from "./Vents";
@@ -67,7 +67,6 @@ export function Wing({ block, off }: { block: Block; off: Set<string> }) {
         {!nursery && !off.has("room") && <Room />}
         {!nursery && !off.has("boiler") && <Boiler />}
         {!nursery && !off.has("well") && <Well />}
-        {!nursery && !off.has("panel") && <ClimatePanel />}
         {!nursery && !off.has("crew") && <Crew />}
         {!nursery && !off.has("packing") && <Packing />}
       </Frame>

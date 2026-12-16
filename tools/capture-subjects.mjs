@@ -24,6 +24,9 @@ try {
   const frames = await page.evaluate(async ()=>{
     document.querySelector(".topbar").style.display="none";
     const {shots,frameId} = await import("/src/tour/shots.ts");
+    const {circuit} = await import("/src/smart/topology.ts");
+    const {introAt} = await import("/src/tour/intro.ts");
+    window.fanFrame=on=>introAt(on?79:72);
     const {annotate} = await import("/src/tour/annotations.ts");
     const canvas = document.createElement("canvas");
     canvas.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:100";
@@ -33,13 +36,15 @@ try {
       if (layer) annotate(canvas,window.__camera,layer);
     };
     window.__vf_farm.pause();
-    return Object.entries(shots).flatMap(([step,sequence])=>sequence.map((shot,n)=>({step,id:frameId(step,n),pose:shot.pose,layer:shot.overlay})));
+    return Object.entries(shots).flatMap(([step,sequence])=>sequence.map((shot,n)=>({step,id:frameId(step,n),pose:shot.pose,layer:shot.overlay==="network"?undefined:shot.overlay,cutaway:shot.cutaway,cabinet:shot.cabinet,door:shot.cabinet && circuit(shot.cabinet).cab.id})));
   });
   const targets=process.argv.slice(3).filter(s=>s!=="--en");
-  for (const {step,id,pose,layer} of frames) {
+  for (const {step,id,pose,layer,cutaway,cabinet,door} of frames) {
     if(targets.length && !targets.includes(id) && !targets.includes(step)) continue;
-    const frame = await page.evaluate(({pose,id})=>{
+    const frame = await page.evaluate(({pose,id,cabinet,cutaway})=>{
       const c=window.__camera;
+      window.__stillStory.shot={cabinet,cutaway};
+      window.__stillStory.intro = /^overview-[67]$/.test(id) ? window.fanFrame(id==="overview-7") : undefined;
       window.__vf_farm.seek(id.startsWith("poultry")?6.4:10);
       c.position.fromArray(pose);
       window.__stillTarget.fromArray(pose,3);
@@ -47,8 +52,11 @@ try {
       c.fov=pose[6];c.near=.04;c.updateProjectionMatrix();c.updateMatrixWorld();
       window.__gl.shadowMap.needsUpdate=true;
       return window.__frames;
-    },{pose,id});
+    },{pose,id,cabinet,cutaway});
     await page.waitForFunction(f=>window.__frames>f+5,{},frame);
+    if(door){
+      await page.waitForFunction(id=>window.__scene.getObjectByName("cabinet-door-"+id)?.rotation.y < -1.96,{timeout:15000},door);
+    }
     await page.evaluate(layer=>window.drawLayer(layer),layer);
     if(errors.length) throw Error(errors.join(", "));
     await page.screenshot({path:out+"/"+id+".webp",type:"webp",quality:86});

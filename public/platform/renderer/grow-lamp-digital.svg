@@ -1,0 +1,427 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 539 540" width="539" height="540"
+     data-icon="grow-lamp" data-state="normal" role="img" aria-labelledby="gl-title gl-desc"
+     style="--gl-value:0;--gl-display:0">
+  <title id="gl-title">Grow lamp</title>
+  <desc id="gl-desc">Pendant grow light hanging over a seedling: one value drives the lamp's output - the glowing bulb, its light beam and rim - and a readout on a lens set into the shade.</desc>
+  <style>
+  /* ============================================================================
+     grow-lamp - stateful, value-reactive icon
+     Contract:
+       data-icon="grow-lamp"          required on the root svg element
+       data-state=   inactive | low | normal | high | loading | error | disabled
+       data-theme=   light | dark          (omit to follow the OS)
+       data-readout="svg"   swap the foreignObject readout for an SVG text node
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --gl-value     0..100  lamp output. Drives the bulb glow, the beam, the
+                      rim and the readout together
+       --gl-display   integer shown in the readout when --gl-text is unset
+       --gl-text      quoted string, wins over --gl-display, e.g. "OFF"
+       --gl-unit      quoted string after the number, default "%"
+     ==========================================================================*/
+
+  [data-icon="grow-lamp"] {
+    /* One value in. --gl-fill (0..1) drives the bulb, the beam and the rim -
+       the whole light group - together with the readout. States that clamp
+       the reading (inactive, loading, error, disabled) pin --gl-fill so every
+       indicator moves together instead of contradicting each other - never
+       read the bulb off --gl-value and the beam off --gl-fill. */
+    --gl-fill: clamp(0, calc(var(--gl-value, 0) / 100), 1);
+
+    --gl-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ------------------------------------------------------- */
+    --gl-bg-1: #ECF1F9;      --gl-bg-2: #F3F6FB;
+    --gl-cast-c: rgba(20,26,45,.06);
+    /* Housing: fixed neutrals, never the accent, so the fixture never reads as
+       "lit" on its own - only the bulb/beam/rim do that. gl-shade-cast is the
+       source's darker shading bands (canopy face, shade seam) rebuilt as one
+       alpha overlay instead of a second and third opaque hex. */
+    --gl-canopy-c:    #7E97C9;
+    --gl-shade-cast-c: rgba(10,20,55,.14);
+    --gl-shade-in-c:  #8CA5D6;
+    --gl-shade-out-c: #B0C2E2;
+    /* The seedling: fixed greens, structure, never the accent - it is what the
+       lamp lights, not a second reading surface. */
+    --gl-plant-c:       #54D333;
+    --gl-plant-shade-c: #29BC00;
+    /* The lens is always the dark plate, so the ink is a fixed near-white in
+       both themes rather than an inherited colour that could wash out. */
+    --gl-lcd-bg:  #37394F;
+    --gl-lcd-ink: #EDF2FC;
+    --gl-ink-dim: #77809A;
+
+    /* motion - every state retunes these ---------------------------------- */
+    --gl-sway-dur: 4.5s; --gl-sway-amp: 2; --gl-breathe-dur: 5s; --gl-pulse-dur: 1.5s;
+    --gl-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="grow-lamp"]:not([data-theme="light"]) {
+      --gl-bg-1: #12161F;      --gl-bg-2: #181D28;
+      --gl-cast-c: rgba(0,0,0,.28);
+      --gl-canopy-c:    #4A5A82;
+      --gl-shade-cast-c: rgba(0,0,0,.32);
+      --gl-shade-in-c:  #546791;
+      --gl-shade-out-c: #3C4C70;
+      --gl-plant-c:       #5FDB3B;
+      --gl-plant-shade-c: #2FCB03;
+      --gl-lcd-bg:  #0F1420;
+      --gl-lcd-ink: #EDF2FC;
+      --gl-ink-dim: #8590AB;
+    }
+  }
+  [data-icon="grow-lamp"][data-theme="dark"] {
+    --gl-bg-1: #12161F;      --gl-bg-2: #181D28;
+    --gl-cast-c: rgba(0,0,0,.28);
+    --gl-canopy-c:    #4A5A82;
+    --gl-shade-cast-c: rgba(0,0,0,.32);
+    --gl-shade-in-c:  #546791;
+    --gl-shade-out-c: #3C4C70;
+    --gl-plant-c:       #5FDB3B;
+    --gl-plant-shade-c: #2FCB03;
+    --gl-lcd-bg:  #0F1420;
+    --gl-lcd-ink: #EDF2FC;
+    --gl-ink-dim: #8590AB;
+  }
+
+  /* --- paint --------------------------------------------------------------- */
+  .gl-bg-1         { fill: var(--gl-bg-1); }
+  .gl-bg-2         { fill: var(--gl-bg-2); }
+  .gl-cast         { fill: var(--gl-cast-c); }
+  .gl-canopy-c     { fill: var(--gl-canopy-c); }
+  .gl-shade-cast   { fill: var(--gl-shade-cast-c); }
+  .gl-shade-in-c   { fill: var(--gl-shade-in-c); }
+  .gl-shade-out-c  { fill: var(--gl-shade-out-c); }
+  .gl-plant-c       { fill: var(--gl-plant-c); }
+  .gl-plant-shade-c { fill: var(--gl-plant-shade-c); }
+  .gl-lens         { fill: var(--gl-lcd-bg); }
+  .gl-lens-rim     { fill: none; stroke: var(--gl-accent); stroke-width: 3; }
+
+  /* --- the light group --------------------------------------------------------
+     gl-bulb, gl-rim and the two beam layers all read off --gl-fill, never
+     --gl-value, so they move together in every state. gl-beam-core is the
+     same source path as gl-beam-outer, scaled about the rim-opening centre -
+     two flat opacities layered stand in for the source's linear gradient
+     (bake shading back as alpha overlays, not a second gradient). */
+  .gl-bulb {
+    fill: var(--gl-accent);
+    opacity: calc(.30 + .70 * var(--gl-fill));
+    filter: drop-shadow(0 0 calc(3px + 20px * var(--gl-fill)) var(--gl-accent));
+    transition: opacity .5s var(--gl-ease), filter .5s var(--gl-ease);
+  }
+  .gl-rim {
+    fill: var(--gl-accent);
+    opacity: calc(.40 + .60 * var(--gl-fill));
+    transition: opacity .5s var(--gl-ease);
+  }
+  .gl-beam-outer {
+    fill: var(--gl-accent);
+    opacity: calc(.08 + .42 * var(--gl-fill));
+    transition: opacity .5s var(--gl-ease);
+  }
+  .gl-beam-core {
+    fill: var(--gl-accent);
+    opacity: calc(.14 + .56 * var(--gl-fill));
+    transform-box: view-box; transform-origin: 269.64px 244.5px;
+    transform: scale(.55, .82);
+    transition: opacity .5s var(--gl-ease);
+  }
+
+  /* --- plant sway -------------------------------------------------------------
+     The whole seedling drifts as one rigid body, transform-origin at its base
+     (269.64, 493), so the rotation reads as growing-from-the-ground rather
+     than floating. Every state retunes the amplitude/duration, never a new
+     animation - speed carries load, same as the rest of the family. */
+  .gl-plant {
+    transform-box: view-box; transform-origin: 269.64px 493px;
+    animation: gl-sway var(--gl-sway-dur) ease-in-out infinite;
+  }
+  @keyframes gl-sway {
+    0%, 100% { transform: rotate(calc(var(--gl-sway-amp) * -1deg)); }
+    50%      { transform: rotate(calc(var(--gl-sway-amp) * 1deg)); }
+  }
+
+  /* --- readout -----------------------------------------------------------------
+     Digits live in a foreignObject, so the HOST page's CSS reaches them. Reset
+     the subtree first: "all: initial" deliberately does not touch custom
+     properties, so the gl- vars still inherit in. Keep this rule at specificity
+     (0,1,0) and ABOVE the specific rules so those win on source order. */
+  .gl-lcd-in,
+  .gl-lcd-in > * { all: initial; font-family: var(--gl-font); display: block; }
+  .gl-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .gl-lcd { transition: opacity .25s linear; overflow: hidden; }
+  .gl-num {
+    counter-reset: gln var(--gl-display, 0);
+    font-size: 19px; font-weight: 700; letter-spacing: -.4px;
+    color: var(--gl-lcd-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .gl-num::after { content: var(--gl-text, counter(gln) var(--gl-unit, "%")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; this does. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .gl-num-svg { display: none; font-family: var(--gl-font); font-size: 19px;
+                font-weight: 700; letter-spacing: -.4px; fill: var(--gl-lcd-ink); }
+  [data-icon="grow-lamp"][data-readout="svg"] .gl-lcd     { display: none; }
+  [data-icon="grow-lamp"][data-readout="svg"] .gl-num-svg { display: block; }
+
+  /* --- overlays -------------------------------------------------------------- */
+  .gl-halo { fill: none; stroke: var(--gl-accent); stroke-width: 4; opacity: 0; }
+  .gl-glyph-load, .gl-glyph-error, .gl-glyph-disabled { display: none; }
+  .gl-glyph-load circle   { fill: var(--gl-accent); }
+  .gl-glyph-error > *     { fill: var(--gl-accent); }
+  .gl-glyph-disabled rect { fill: var(--gl-ink-dim); opacity: .85; }
+
+  /* ============================== STATES ==================================== */
+
+  [data-icon="grow-lamp"][data-state="inactive"] {
+    --gl-accent: #8C9ECF; --gl-fill: .05;
+    --gl-sway-dur: 9s; --gl-sway-amp: .6;
+  }
+  [data-icon="grow-lamp"][data-state="inactive"] .gl-bulb {
+    animation: gl-breathe 5s ease-in-out infinite;
+  }
+
+  [data-icon="grow-lamp"][data-state="low"] {
+    --gl-accent: #0EA5E9;
+    --gl-sway-dur: 5.5s; --gl-sway-amp: 1.4;
+  }
+
+  [data-icon="grow-lamp"][data-state="normal"] {
+    --gl-accent: #3765FC;
+    --gl-sway-dur: 4.5s; --gl-sway-amp: 2;
+  }
+
+  [data-icon="grow-lamp"][data-state="high"] {
+    --gl-accent: #F59E0B;
+    --gl-sway-dur: 3.2s; --gl-sway-amp: 3;
+  }
+  [data-icon="grow-lamp"][data-state="high"] .gl-halo {
+    animation: gl-halo 1.6s ease-out infinite;
+  }
+
+  /* loading = awaiting telemetry: pinned mid brightness, digits hidden, dots
+     glyph, the bulb searches with a quick breathing pulse. */
+  [data-icon="grow-lamp"][data-state="loading"] {
+    --gl-accent: #3765FC; --gl-fill: .5;
+    --gl-sway-dur: 4.5s; --gl-sway-amp: 1.6;
+  }
+  [data-icon="grow-lamp"][data-state="loading"] .gl-lcd,
+  [data-icon="grow-lamp"][data-state="loading"] .gl-num-svg { opacity: 0; }
+  [data-icon="grow-lamp"][data-state="loading"] .gl-glyph-load { display: block; }
+  [data-icon="grow-lamp"][data-state="loading"] .gl-glyph-load circle {
+    animation: gl-dots 1.05s ease-in-out infinite; animation-delay: var(--gl-d);
+  }
+  [data-icon="grow-lamp"][data-state="loading"] .gl-bulb {
+    animation: gl-breathe 1.4s ease-in-out infinite;
+  }
+
+  /* error = fixture fault: no reading, the light group flickers like a failing
+     bulb, red alarm mark and halo blink. */
+  [data-icon="grow-lamp"][data-state="error"] {
+    --gl-accent: #EF4444; --gl-fill: 0;
+    --gl-sway-dur: 8s; --gl-sway-amp: .5;
+  }
+  [data-icon="grow-lamp"][data-state="error"] .gl-lcd,
+  [data-icon="grow-lamp"][data-state="error"] .gl-num-svg { opacity: 0; }
+  [data-icon="grow-lamp"][data-state="error"] .gl-bulb,
+  [data-icon="grow-lamp"][data-state="error"] .gl-rim,
+  [data-icon="grow-lamp"][data-state="error"] .gl-beam-outer,
+  [data-icon="grow-lamp"][data-state="error"] .gl-beam-core {
+    animation: gl-flicker 2.4s linear infinite;
+  }
+  [data-icon="grow-lamp"][data-state="error"] .gl-glyph-error {
+    display: block; animation: gl-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="grow-lamp"][data-state="error"] .gl-halo {
+    animation: gl-halo 1.15s ease-out infinite;
+  }
+
+  [data-icon="grow-lamp"][data-state="disabled"] {
+    --gl-accent: #B8C2D4; --gl-fill: .18;
+    --gl-sway-amp: 0;
+  }
+  [data-icon="grow-lamp"][data-state="disabled"] .gl-root {
+    filter: grayscale(.9); opacity: .48;
+  }
+  [data-icon="grow-lamp"][data-state="disabled"] .gl-lcd,
+  [data-icon="grow-lamp"][data-state="disabled"] .gl-num-svg { opacity: .5; }
+  [data-icon="grow-lamp"][data-state="disabled"] .gl-glyph-disabled { display: block; }
+  [data-icon="grow-lamp"][data-state="disabled"] * { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes gl-breathe {
+    0%, 100% { opacity: .35; }
+    50%      { opacity: .70; }
+  }
+  @keyframes gl-dots {
+    0%, 100% { transform: translateY(0);    opacity: .35; }
+    40%      { transform: translateY(-6px); opacity: 1; }
+  }
+  @keyframes gl-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes gl-halo  { 0% { opacity: .5; r: 34; } 100% { opacity: 0; r: 58; } }
+  @keyframes gl-flicker {
+    0%, 19%, 21%, 50%, 52%, 100% { opacity: .85; }
+    20%, 51%                    { opacity: .2; }
+  }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="grow-lamp"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read without motion. */
+    [data-icon="grow-lamp"][data-state="loading"] .gl-glyph-load circle { opacity: 1; }
+    [data-icon="grow-lamp"][data-state="error"]   .gl-glyph-error       { opacity: 1; }
+    [data-icon="grow-lamp"][data-state="error"]   .gl-bulb,
+    [data-icon="grow-lamp"][data-state="error"]   .gl-rim               { opacity: .5; }
+    [data-icon="grow-lamp"][data-state="high"]  .gl-halo,
+    [data-icon="grow-lamp"][data-state="error"] .gl-halo { opacity: .4; }
+  }
+  </style>
+  <g class="gl-root">
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. The two source discs (centre 269.64,269.99 - outerR
+       269.12, innerR 244.93), untouched, plus a soft grounding shadow under
+       the seedling that the flat source lacked but every sibling carries. -->
+  <g class="gl-backdrop">
+    <path class="gl-bg-1" d="M538.759 269.99C538.759 418.62 418.269 539.11 269.639 539.11C121.009 539.11 0.529297 418.62 0.529297 269.99C0.529297 121.36 121.009 0.870117 269.639 0.870117C418.269 0.870117 538.759 121.36 538.759 269.99Z"/>
+    <path class="gl-bg-2" d="M514.57 269.99C514.57 317.67 500.94 362.18 477.36 399.82C434.07 468.95 357.22 514.92 269.64 514.92C182.26 514.92 105.57 469.16 62.2297 400.29C38.4697 362.55 24.7197 317.87 24.7197 269.99C24.7197 134.72 134.38 25.0601 269.64 25.0601C404.91 25.0601 514.57 134.72 514.57 269.99Z"/>
+    <ellipse class="gl-cast" cx="269.64" cy="500" rx="98" ry="14"/>
+  </g>
+
+    <!-- 20-canopy.svg -->
+  <!-- PART: canopy. The ceiling mount box, source geometry verbatim, flush
+       with the viewBox top (the fixture is implicitly hung above the frame -
+       no cord drawn in the source). STRUCTURE: a fixed neutral, never the
+       accent, like every other icon's motor/bonnet/can. Its face-band is a
+       shading variant of the same surface in the source (#668ACB over
+       #84A1D5, one hue, darker) so it is rebuilt as a dark alpha overlay
+       (gl-shade-cast) instead of a second opaque hex. -->
+  <g class="gl-canopy">
+    <path class="gl-canopy-c" d="M303.31 126.81H236.54V69.4001C236.54 59.7401 244.38 51.9102 254.04 51.9102H285.81C295.48 51.9102 303.31 59.7401 303.31 69.4001V126.81Z"/>
+    <path class="gl-shade-cast" d="M303.31 90.0503H236.54V108.62H303.31V90.0503Z"/>
+  </g>
+
+    <!-- 30-shade.svg -->
+  <!-- PART: shade. The hood that carries the bulb: an upper flare (narrow neck
+       to wide mouth, gl-shade-in) continuing into a wider skirt down to the
+       rim opening (gl-shade-out), both source geometry verbatim. The collar
+       seam between them is the same kind of shading variant as the canopy's
+       band (#668ACB over #93ACDA/#B6C7E6) and gets the same gl-shade-cast
+       alpha overlay rather than a third opaque hex.
+
+       STRUCTURE throughout - fixed neutrals, never the accent, so the
+       housing never reads as "lit" on its own.
+
+       The lens is a new opaque plate set into the skirt face (x 219.64-319.64,
+       y 173-215, centred 269.64,194) - the source has no natural lens here.
+       It sits well clear of every moving part: the rim/bulb/beam never draw
+       above y=234.5, so the plate's bottom edge (y215) can never be crossed.
+       Digits live in 60-readout.svg; the plate and its state-coloured rim
+       live here with the rest of the housing. -->
+  <g class="gl-shade">
+    <path class="gl-shade-in-c" d="M333.18 152.9H206.67C206.757 152.46 206.847 152.023 206.94 151.59C207.73 147.84 208.79 144.37 210.02 141.15C218.77 118.25 236.54 108.62 236.54 108.62H303.31C303.31 108.62 321.08 118.25 329.83 141.15C331.07 144.37 332.12 147.84 332.91 151.59C333.01 152.023 333.1 152.46 333.18 152.9Z"/>
+    <path class="gl-shade-cast" d="M332.909 151.59H206.939C207.729 147.84 208.79 144.37 210.02 141.15H329.83C331.07 144.37 332.119 147.84 332.909 151.59Z"/>
+    <path class="gl-shade-out-c" d="M388.98 234.92H150.88C162.34 175.84 207.09 151.59 207.09 151.59H332.76C332.76 151.59 377.51 175.84 388.98 234.92Z"/>
+
+    <rect class="gl-lens" x="219.64" y="173" width="100" height="42" rx="10"/>
+    <rect class="gl-lens-rim" x="219.64" y="173" width="100" height="42" rx="10"/>
+  </g>
+
+    <!-- 40-lamp.svg -->
+  <!-- PART: lamp. The three things that actually indicate output, all driven
+       off the same var gl-fill so they read as one light source rather than
+       three independent readings:
+         gl-rim         the shade's light-emitting lip, flush against the
+                         beam's top edge (shade ends y234.92, beam starts
+                         y244.5 - no gap, no overlap)
+         gl-bulb         the visible bulb peeking below the rim (flat top at
+                         the same y244.5), drawn last so it sits over the
+                         beam's crown
+         gl-beam-outer/  the source's trapezoid (its own base is the disc's
+         gl-beam-core    own lower arc, so it can never overflow the inner
+                         badge), drawn twice instead of the source's linear
+                         gradient: gl-beam-core is the same path scaled down
+                         about the rim-opening centre (269.64, 244.5) for a
+                         brighter inner cone. Two flat opacities layered is
+                         the alpha-overlay equivalent of the gradient. -->
+  <g class="gl-lamp">
+    <path class="gl-beam-outer" d="M477.36 399.82C434.07 468.95 357.219 514.92 269.639 514.92C182.259 514.92 105.569 469.16 62.2295 400.29L150.879 244.5H388.979L477.36 399.82Z"/>
+    <path class="gl-beam-core" d="M477.36 399.82C434.07 468.95 357.219 514.92 269.639 514.92C182.259 514.92 105.569 469.16 62.2295 400.29L150.879 244.5H388.979L477.36 399.82Z"/>
+    <path class="gl-rim" d="M388.98 244.5H150.88V234.92H388.98V244.5Z"/>
+    <path class="gl-bulb" d="M316.55 244.5C316.55 270.41 295.55 291.41 269.64 291.41C243.74 291.41 222.74 270.41 222.74 244.5H316.55Z"/>
+  </g>
+
+    <!-- 50-plant.svg -->
+  <!-- PART: plant. The seedling under the beam - source geometry verbatim
+       (two leaves, a two-tone stem, a shadow/vein overlay on each leaf).
+       STRUCTURE, fixed green tokens, never the accent: it is what the lamp
+       lights, not a second reading surface. Wrapped in gl-plant for a single
+       shared idle sway (transform-box: view-box, origin at the base
+       269.64,493 - see the CSS) so the whole seedling drifts as one rigid
+       body rather than each leaf animating independently. -->
+  <g class="gl-plant">
+    <path class="gl-plant-c"       d="M263.47 489.27C263.463 489.303 263.456 489.337 263.45 489.37C240.57 493.12 217.94 487.36 202.09 471.51C186.24 455.67 180.48 433.03 184.23 410.15C184.263 410.143 184.296 410.137 184.33 410.13L263.47 489.27Z"/>
+    <path class="gl-plant-c"       d="M337.759 471.51C321.919 487.36 299.279 493.12 276.399 489.37C276.392 489.337 276.386 489.303 276.379 489.27L355.519 410.13C355.552 410.137 355.586 410.143 355.619 410.15C359.369 433.03 353.609 455.67 337.759 471.51Z"/>
+    <path class="gl-plant-shade-c" d="M296.36 386.32C296.36 405.62 286.11 422.91 269.93 434.59V338.05C286.11 349.73 296.36 367.02 296.36 386.32Z"/>
+    <path class="gl-plant-c"       d="M269.93 338.05V434.59C269.89 434.617 269.85 434.647 269.81 434.68C253.55 423 243.25 405.67 243.25 386.32C243.25 366.97 253.55 349.64 269.81 337.96C269.85 337.993 269.89 338.023 269.93 338.05Z"/>
+    <path class="gl-plant-shade-c" d="M355.52 410.13L276.38 489.27C272.67 466.42 278.43 443.83 294.26 428.01C310.08 412.18 332.67 406.42 355.52 410.13Z"/>
+    <path class="gl-plant-shade-c" d="M263.47 489.27L184.33 410.13C207.18 406.42 229.77 412.18 245.59 428.01C261.42 443.83 267.18 466.42 263.47 489.27Z"/>
+  </g>
+
+    <!-- 60-readout.svg -->
+  <!-- PART: readout. Digits on the shade's lens (219.64-319.64, 173-215).
+       Same family contract: a foreignObject div whose ::after resolves to
+       var gl-text when set, else counter(gl-display) followed by var
+       gl-unit (default "%"). gl-num-svg is the SVG-text fallback for
+       img-src / background use, shown only under data-readout="svg" -
+       foreignObject does not render there. gl-lcd-ink is a fixed near-white
+       in both themes so the number holds contrast on the dark lens
+       whatever the state. -->
+  <g class="gl-readout" data-digital-only="true">
+    <foreignObject class="gl-lcd" x="225.64" y="179" width="88" height="30">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="gl-lcd-in">
+        <div class="gl-num"></div>
+      </div>
+    </foreignObject>
+    <text id="gl-num-text" class="gl-num-svg" x="269.64" y="195"
+          text-anchor="middle" dominant-baseline="central">0%</text>
+  </g>
+
+    <!-- 90-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its
+       own. The halo pulses out from the bulb centre on high and error. The
+       loading dots, the error mark and the disabled slash all take the lens
+       centre - the same slot the digits occupy - so silencing the reading
+       and flagging the fault share one place, clear of the beam and bulb. -->
+  <g class="gl-overlay">
+    <circle class="gl-halo" cx="269.64" cy="268" r="40"/>
+
+    <g class="gl-glyph-load">
+      <circle cx="254.64" cy="194" r="4.5" style="--gl-d:0s"/>
+      <circle cx="269.64" cy="194" r="4.5" style="--gl-d:.16s"/>
+      <circle cx="284.64" cy="194" r="4.5" style="--gl-d:.32s"/>
+    </g>
+
+    <g class="gl-glyph-error">
+      <rect x="264.64" y="177" width="10" height="20" rx="5"/>
+      <circle cx="269.64" cy="206" r="5"/>
+    </g>
+
+    <g class="gl-glyph-disabled">
+      <rect x="264.64" y="171" width="10" height="46" rx="5"
+            transform="rotate(45 269.64 194)"/>
+    </g>
+  </g>
+  </g>
+</svg>

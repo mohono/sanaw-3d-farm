@@ -11,10 +11,10 @@ const bindings = load("cmd-bindings");
 const supported = new Set(Object.values(bindings.behaviors).flatMap(b => b.variants.map(v => v.structure_id)));
 // Selected fields in registry order. Values are examples, never live telemetry.
 const samples = {
-  84: {2: 3}, 85: {0: null}, 30603: {2: 2},
-  86: {2: 39, 3: 12.6, 6: 81}, 87: {2: 1, 4: 0},
-  88: [1,180,0], 90: [1,1,0], 91: [70,60,0],
-  9: [24], 11: [24,31,36], 95: [3.12,2.50,0.62], 96: [28.3,58], 98: [31.5],
+  84: {2: 3}, 85: {0: null},
+  86: {2: 39, 3: 12.6, 6: 81},
+  88: [1,180,0], 89: [1,180,0], 90: [1,1,0], 91: [70,60,0],
+  9: [24], 10: [24,31], 94: [3.12], 11: [24,31,36], 95: [3.12,2.50,0.62], 96: [28.3,58], 98: [31.5],
   99: [436], 101: [12.4,3185], 102: [1.32], 104: [560], 105: [5], 106: [290], 107: [2], 109: [4.6],
 };
 const labels = ({fa,en}) => ({fa,en});
@@ -22,8 +22,8 @@ const result = Object.entries(samples).map(([key, values]) => {
   const id = Number(key);
   const device = registry.find(s => s.id === id);
   if (device.deviceType === "endDevice") assert(supported.has(id));
-  const command = [84,30603].includes(id) ? "search_receive" : id === 85 ? "informationMessage_receive"
-    : [88,90,91].includes(id) ? "sendData" : "receiveData_receive";
+  const command = id === 84 ? "search_receive" : id === 85 ? "informationMessage_receive"
+    : [88,89,90,91].includes(id) ? "sendData" : "receiveData_receive";
   const cmd = device.commands.find(c => c.cmdKey === command);
   const fields = Object.entries(values).map(([index, value]) => {
     const field = cmd.cmdStructures[index];

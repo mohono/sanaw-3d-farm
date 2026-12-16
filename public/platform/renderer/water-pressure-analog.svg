@@ -1,0 +1,679 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 537 538" width="537" height="538"
+     data-icon="water-pressure" data-state="normal" role="img" aria-labelledby="wp-title wp-desc"
+     style="--wp-value:0;--wp-display:0">
+  <title id="wp-title">Water pressure</title>
+  <desc id="wp-desc">Twin pressure gauges on one tap manifold: the left dial holds the previous sample, the right one the live reading, and the shared readout carries the value and the change between them.</desc>
+  <style>
+  /* ============================================================================
+     water-pressure - stateful, value-reactive icon
+     Contract:
+       data-icon="water-pressure"  required on the root svg element
+       data-state=   inactive | low | normal | high | loading | error | disabled
+       data-theme=   light | dark          (omit to follow the OS)
+       data-readout="svg"   swap the foreignObject readout for SVG text nodes
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --wp-value    0..100  drives the LIVE (right) dial, its arc and the water
+       --wp-display  integer shown in the readout when --wp-text is unset
+       --wp-text     quoted string, wins over --wp-display   e.g. "3.4"
+       --wp-unit     quoted string                           e.g. "bar"
+       --wp-level    0..1, override the stem column alone
+       --wp-accent   colour, overrides the state accent
+
+       Before / after - the icon is a TWIN gauge and always draws both dials:
+       --wp-value-prev     0..100  the previous sample, drives the HISTORY (left)
+                           dial. Defaults to --wp-value, so an unset value means
+                           the two dials simply agree: no change, not a bogus one.
+       --wp-delta-display  integer shown on the readout's second line when
+                           --wp-delta-text is unset. May be negative.
+       --wp-delta-text     quoted string, wins over --wp-delta-display. This is
+                           also how you get a plain unit label back on that line:
+                           --wp-delta-text: "bar". water-pressure.js does exactly
+                           that when the host passes no previous sample.
+     ==========================================================================*/
+
+  [data-icon="water-pressure"] {
+    --wp-fill: calc(var(--wp-value, 0) / 100);
+    --wp-level: var(--wp-fill);
+    /* The history dial's own track, independent of --wp-fill so a state that
+       clamps the live reading (inactive, error, disabled) does not also drag the
+       previous-sample needle along with it. Falls back to --wp-value itself when
+       --wp-value-prev is unset, so the two dials read alike by default. */
+    --wp-fill-prev: clamp(0, calc(var(--wp-value-prev, var(--wp-value)) / 100), 1);
+
+    --wp-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ----------------------------------------------------- */
+    --wp-bg-1: #ECF1F9;    --wp-bg-2: #F3F6FB;
+    --wp-floor-1: #C7D4EC; --wp-floor-2: #B6C7E6; --wp-cast-c: #8C9ECF;
+    --wp-face-c: #E0E7F4;  --wp-bezel-c: #37394F;
+    --wp-body-c: #565F7E;  --wp-head-c: #454E6B;  --wp-rail-c: #3F475F;
+    --wp-collar-c: rgba(20,26,45,.20);
+    --wp-foot-c:   rgba(20,26,45,.28);
+    --wp-stem-rim-c: rgba(255,255,255,.12);
+    --wp-tick-c: #B8B9C1;  --wp-empty-c: #C6D3EA; --wp-track-c: #CFD9EE;
+    --wp-lcd-bg: #CBD6EB;
+    --wp-ink: #20223B;     --wp-ink-dim: #77809A;
+    --wp-rim-c:   rgba(6,14,50,.26);
+    --wp-deep-c:  rgba(6,14,50,.12);
+    --wp-dry-c:   rgba(20,26,45,.06);
+    --wp-crest-c: rgba(255,255,255,.55);
+    /* the before/after frame split */
+    --wp-past-c:  rgba(59,84,140,.11);
+    --wp-seam-c:  rgba(35,48,85,.30);
+    --wp-arrow-c: rgba(45,58,100,.34);
+    --wp-face-past-c:  #D2DCEE;
+    --wp-bezel-past-c: #4A4E66;
+
+    /* motion - every state retunes these ---------------------------------- */
+    --wp-wave-dur: 3.6s; --wp-bob-dur: 2.8s; --wp-bob-amp: 1;
+    --wp-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="water-pressure"]:not([data-theme="light"]) {
+      --wp-bg-1: #12161F;    --wp-bg-2: #181D28;
+      --wp-floor-1: #222937; --wp-floor-2: #1B212C; --wp-cast-c: #0C0F16;
+      --wp-face-c: #1A2030;  --wp-bezel-c: #2C3145;
+      --wp-body-c: #232B3C;  --wp-head-c: #333D54;  --wp-rail-c: #2B3447;
+      --wp-collar-c: rgba(0,0,0,.36);
+      --wp-foot-c:   rgba(0,0,0,.46);
+      --wp-stem-rim-c: rgba(255,255,255,.07);
+      --wp-tick-c: #59607A;  --wp-empty-c: #2A3243; --wp-track-c: #2A3143;
+      --wp-lcd-bg: #10141E;
+      --wp-ink: #EDF2FC;     --wp-ink-dim: #8590AB;
+      --wp-rim-c: rgba(0,0,0,.42); --wp-deep-c: rgba(0,0,0,.26); --wp-dry-c: rgba(0,0,0,.22);
+      --wp-crest-c: rgba(255,255,255,.40);
+      --wp-past-c:  rgba(2,6,18,.42);
+      --wp-seam-c:  rgba(205,220,255,.18);
+      --wp-arrow-c: rgba(190,205,240,.30);
+      --wp-face-past-c:  #141926;
+      --wp-bezel-past-c: #242939;
+    }
+  }
+  [data-icon="water-pressure"][data-theme="dark"] {
+    --wp-bg-1: #12161F;    --wp-bg-2: #181D28;
+    --wp-floor-1: #222937; --wp-floor-2: #1B212C; --wp-cast-c: #0C0F16;
+    --wp-face-c: #1A2030;  --wp-bezel-c: #2C3145;
+    --wp-body-c: #232B3C;  --wp-head-c: #333D54;  --wp-rail-c: #2B3447;
+    --wp-collar-c: rgba(0,0,0,.36);
+    --wp-foot-c:   rgba(0,0,0,.46);
+    --wp-stem-rim-c: rgba(255,255,255,.07);
+    --wp-tick-c: #59607A;  --wp-empty-c: #2A3243; --wp-track-c: #2A3143;
+    --wp-lcd-bg: #10141E;
+    --wp-ink: #EDF2FC;     --wp-ink-dim: #8590AB;
+    --wp-rim-c: rgba(0,0,0,.42); --wp-deep-c: rgba(0,0,0,.26); --wp-dry-c: rgba(0,0,0,.22);
+    --wp-crest-c: rgba(255,255,255,.40);
+    --wp-past-c:  rgba(2,6,18,.42);
+    --wp-seam-c:  rgba(205,220,255,.18);
+    --wp-arrow-c: rgba(190,205,240,.30);
+    --wp-face-past-c:  #141926;
+    --wp-bezel-past-c: #242939;
+  }
+
+  /* --- paint ------------------------------------------------------------- */
+  .wp-bg-1    { fill: var(--wp-bg-1); }
+  .wp-bg-2    { fill: var(--wp-bg-2); }
+  .wp-floor-1 { fill: var(--wp-floor-1); }
+  .wp-floor-2 { fill: var(--wp-floor-2); }
+  .wp-cast    { fill: var(--wp-cast-c); }
+  .wp-body    { fill: var(--wp-body-c); }
+  .wp-head    { fill: var(--wp-head-c); }
+  .wp-rail    { fill: var(--wp-rail-c); }
+  .wp-collar  { fill: var(--wp-collar-c); }
+  .wp-foot    { fill: var(--wp-foot-c); }
+  .wp-stem-rim { fill: var(--wp-stem-rim-c); }
+  .wp-bezel   { fill: var(--wp-bezel-c); }
+  .wp-face    { fill: var(--wp-face-c); }
+  .wp-ticks   { fill: var(--wp-tick-c); }
+  .wp-empty   { fill: var(--wp-empty-c); }
+  .wp-dry     { fill: var(--wp-dry-c); }
+  .wp-deep    { fill: var(--wp-deep-c); }
+  .wp-rim     { fill: var(--wp-rim-c); }
+  .wp-water   { fill: var(--wp-accent); }
+  .wp-crest   { fill: var(--wp-crest-c); }
+  /* --- the before/after frame split ----------------------------------------
+     The hardware cannot say which reading is older, so the frame does: a past
+     panel on the left, a live panel on the right, a dashed seam between them and
+     one arrow crossing it. Everything here is fixed structural ink - never
+     --wp-accent - because the split describes the LAYOUT, not the reading, and
+     must not change colour when the state does. */
+  .wp-past  { fill: var(--wp-past-c); }
+  .wp-seam  { fill: none; stroke: var(--wp-seam-c); stroke-width: 3;
+              stroke-dasharray: 12 10; stroke-linecap: round; }
+  .wp-arrow > * { fill: var(--wp-arrow-c); }
+  /* The past dial's own surfaces sit a step cooler and darker than the live
+     one's, so the object agrees with the panel it stands on. These are declared
+     AFTER .wp-bezel / .wp-face / .wp-hub / .wp-hub-cap and match their (0,1,0)
+     specificity, so they win on source order - keep them here. */
+  .wp-past-bezel { fill: var(--wp-bezel-past-c); }
+  .wp-past-face  { fill: var(--wp-face-past-c); }
+
+  /* --- stem water ------------------------------------------------------- */
+  /* --wp-h (column height) and --wp-l (0..1) are set on the group in the part. */
+  .wp-lvl {
+    transform: translateY(calc((1 - var(--wp-l)) * var(--wp-h) * 1px));
+    transition: transform .75s var(--wp-ease);
+  }
+  .wp-wav {
+    animation: wp-wave var(--wp-wave-dur) linear infinite;
+    animation-delay: var(--wp-ph, 0s);
+  }
+  .wp-bob {
+    animation: wp-bob var(--wp-bob-dur) ease-in-out infinite;
+    animation-delay: var(--wp-ph, 0s);
+  }
+  @keyframes wp-wave { to { transform: translateX(-30px); } }
+  @keyframes wp-bob {
+    0%, 100% { transform: translateY(calc(var(--wp-bob-amp) * -1px)); }
+    50%      { transform: translateY(calc(var(--wp-bob-amp) * 1.4px)); }
+  }
+
+  /* --- gauge scales -------------------------------------------------------
+     Both dials are drawn in the ORIGINAL single-gauge coordinate system inside
+     a group that scales and positions them (see 40-gauge.svg). Stroke widths,
+     dash lengths and the rotation origin below are therefore all still written
+     in those original units - the wrapper scales them with the geometry. */
+  .wp-track, .wp-arc-val, .wp-arc-prev {
+    fill: none; stroke-width: 9; stroke-linecap: round;
+    stroke-dasharray: 276.4602;
+  }
+  .wp-track { stroke: var(--wp-track-c); stroke-dasharray: none; }
+  .wp-arc-val {
+    stroke: var(--wp-accent);
+    stroke-dashoffset: calc(276.4602 * (1 - var(--wp-fill)));
+    transition: stroke-dashoffset .75s var(--wp-ease);
+  }
+  /* The needle reads off --wp-fill, NOT --wp-value: states that clamp the level
+     (inactive, error, disabled) must move the needle with the arc and the water,
+     or the dial contradicts the stem. 240deg of sweep across a 0..1 fill. */
+  .wp-needle  { fill: var(--wp-accent); }
+  .wp-hub     { fill: var(--wp-bezel-c); }
+  .wp-hub-cap { fill: var(--wp-face-c); }
+  .wp-pointer {
+    transform-box: view-box;
+    transform-origin: 268.48px 197.42px;
+    transform: rotate(calc((-120 + 240 * var(--wp-fill)) * 1deg));
+    transition: transform .75s cubic-bezier(.34,1.35,.5,1);
+  }
+
+  /* --- the history dial ---------------------------------------------------
+     Same instrument, same sweep, driven by the independent --wp-fill-prev
+     track. Its needle and arc are painted in a fixed neutral ink and NEVER in
+     --wp-accent: the state colour means "this is the live reading", so letting
+     the past wear it would put two live signals on one manifold. Everything
+     structural (bezel, face, ticks, track, hub) is identical to the live dial,
+     because the two needle angles are only comparable if the scales are. */
+  .wp-needle-prev { fill: var(--wp-ink-dim); }
+  .wp-arc-prev {
+    stroke: var(--wp-ink-dim);
+    stroke-dashoffset: calc(276.4602 * (1 - var(--wp-fill-prev)));
+    opacity: .8;
+    transition: stroke-dashoffset .75s var(--wp-ease);
+  }
+  .wp-pointer-prev {
+    transform-box: view-box;
+    transform-origin: 268.48px 197.42px;
+    transform: rotate(calc((-120 + 240 * var(--wp-fill-prev)) * 1deg));
+    transition: transform .75s cubic-bezier(.34,1.35,.5,1);
+  }
+
+  /* --- readout -------------------------------------------------------------- */
+  /* The digits live in a foreignObject, so the HOST page's CSS reaches them.
+     Reset the subtree first. "all: initial" deliberately does not touch custom
+     properties, so the wp- vars still inherit in. Keep this rule at specificity
+     (0,1,0) and ABOVE the specific rules, so those win on source order. */
+  .wp-lcd-in,
+  .wp-lcd-in > * { all: initial; font-family: var(--wp-font); display: block; }
+  .wp-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px;
+    line-height: 1; text-align: center;
+  }
+  .wp-lcd-text { transition: opacity .25s linear; }
+  .wp-lcd-plate { fill: var(--wp-lcd-bg); }
+  .wp-num {
+    counter-reset: wpn var(--wp-display, 0);
+    font-size: 19px; line-height: 1; font-weight: 700; letter-spacing: -.4px;
+    color: var(--wp-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .wp-num::after { content: var(--wp-text, counter(wpn)); }
+  /* Second line: the signed change between the two dials, with --wp-unit as its
+     trailing label so the unit contract does not change shape. counter() renders
+     a negative counter-reset value with a leading "-" natively, so a falling
+     reading needs no extra sign handling; a rising one has no "+" unless the
+     host supplies one via --wp-delta-text (water-pressure.js always does). */
+  .wp-unit {
+    counter-reset: wpd var(--wp-delta-display, 0);
+    font-size: 11px; line-height: 1; font-weight: 600;
+    letter-spacing: .5px; color: var(--wp-ink-dim); text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .wp-unit::after { content: var(--wp-delta-text, counter(wpd) " " var(--wp-unit, "")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; these do. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .wp-num-svg, .wp-unit-svg { display: none; }
+  .wp-num-svg  { font-family: var(--wp-font); font-size: 19px; font-weight: 700;
+                 letter-spacing: -.4px; fill: var(--wp-ink); }
+  .wp-unit-svg { font-family: var(--wp-font); font-size: 11px; font-weight: 600;
+                 text-transform: uppercase;
+                 letter-spacing: .5px; fill: var(--wp-ink-dim); }
+  [data-icon="water-pressure"][data-readout="svg"] .wp-lcd-html { display: none; }
+  [data-icon="water-pressure"][data-readout="svg"] .wp-num-svg,
+  [data-icon="water-pressure"][data-readout="svg"] .wp-unit-svg { display: block; }
+
+  /* --- overlays ------------------------------------------------------------- */
+  .wp-halo { fill: none; stroke: var(--wp-accent); stroke-width: 4; opacity: 0; }
+  .wp-glyph-load, .wp-glyph-error, .wp-glyph-disabled { display: none; }
+  .wp-glyph-load circle   { fill: var(--wp-accent); }
+  .wp-glyph-error > *     { fill: var(--wp-accent); }
+  .wp-glyph-disabled rect { fill: var(--wp-ink-dim); opacity: .5; }
+
+  /* ============================== STATES ==================================== */
+
+  [data-icon="water-pressure"][data-state="inactive"] {
+    --wp-accent: #8C9ECF; --wp-fill: .06;
+    --wp-wave-dur: 11s; --wp-bob-dur: 7s; --wp-bob-amp: .5;
+  }
+  [data-icon="water-pressure"][data-state="inactive"] .wp-face  { animation: wp-breathe 5s ease-in-out infinite; }
+
+  [data-icon="water-pressure"][data-state="low"] {
+    --wp-accent: #0EA5E9;
+    --wp-wave-dur: 6.5s; --wp-bob-dur: 4.6s; --wp-bob-amp: .7;
+  }
+
+  [data-icon="water-pressure"][data-state="normal"] { --wp-accent: #3765FC; }
+
+  [data-icon="water-pressure"][data-state="high"] {
+    --wp-accent: #F59E0B;
+    --wp-wave-dur: 1.5s; --wp-bob-dur: 1.1s; --wp-bob-amp: 2.2;
+  }
+  /* Only the live needle jitters. The past is not still happening. */
+  [data-icon="water-pressure"][data-state="high"] .wp-pointer { animation: wp-jitter .17s linear infinite; }
+  [data-icon="water-pressure"][data-state="high"] .wp-halo    { animation: wp-halo 1.6s ease-out infinite; }
+
+  [data-icon="water-pressure"][data-state="loading"] {
+    --wp-accent: #3765FC; --wp-fill: .42;
+    --wp-wave-dur: 2.4s; --wp-bob-dur: 2s;
+  }
+  [data-icon="water-pressure"][data-state="loading"] .wp-lcd-text   { opacity: 0; }
+  [data-icon="water-pressure"][data-state="loading"] .wp-glyph-load { display: block; }
+  [data-icon="water-pressure"][data-state="loading"] .wp-glyph-load circle {
+    animation: wp-dots 1.05s ease-in-out infinite;
+    animation-delay: var(--wp-d);
+  }
+  [data-icon="water-pressure"][data-state="loading"] .wp-lvl     { animation: wp-drift 2.6s ease-in-out infinite; }
+  [data-icon="water-pressure"][data-state="loading"] .wp-arc-val { transition: none; animation: wp-indet 1.5s ease-in-out infinite; }
+  [data-icon="water-pressure"][data-state="loading"] .wp-pointer { transition: none; animation: wp-sweep 1.5s ease-in-out infinite; }
+  /* Nothing is known yet, including what the last sample was, so the history
+     dial sweeps too rather than sitting on a number it cannot vouch for. It is
+     held a beat behind the live dial so the pair still reads as two samples. */
+  [data-icon="water-pressure"][data-state="loading"] .wp-pointer-prev {
+    transition: none;
+    animation: wp-sweep 1.5s ease-in-out infinite;
+    animation-delay: -.28s;
+  }
+  [data-icon="water-pressure"][data-state="loading"] .wp-arc-prev {
+    transition: none;
+    animation: wp-indet 1.5s ease-in-out infinite;
+    animation-delay: -.28s;
+  }
+
+  [data-icon="water-pressure"][data-state="error"] {
+    --wp-accent: #EF4444; --wp-fill: .04;
+    --wp-wave-dur: 9s; --wp-bob-dur: 6s; --wp-bob-amp: .4;
+  }
+  [data-icon="water-pressure"][data-state="error"] .wp-lcd-text   { opacity: 0; }
+  [data-icon="water-pressure"][data-state="error"] .wp-glyph-error { display: block; animation: wp-blink 1.15s steps(1) infinite; }
+  [data-icon="water-pressure"][data-state="error"] .wp-halo       { animation: wp-halo 1.15s ease-out infinite; }
+  [data-icon="water-pressure"][data-state="error"] .wp-arc-val    { opacity: .35; }
+  /* No reading means no needle. Hiding it also clears the dial centre for the
+     alarm glyph, which would otherwise sit under the hub. The history dial keeps
+     its needle and arc: the last good sample is exactly what you want to see
+     when the current one has failed - but they are dimmed, because they are now
+     stale rather than merely previous. */
+  [data-icon="water-pressure"][data-state="error"] .wp-pointer,
+  [data-icon="water-pressure"][data-state="error"] .wp-hub,
+  [data-icon="water-pressure"][data-state="error"] .wp-hub-cap    { display: none; }
+  [data-icon="water-pressure"][data-state="error"] .wp-pointer-prev { opacity: .5; }
+  [data-icon="water-pressure"][data-state="error"] .wp-arc-prev     { opacity: .2; }
+
+  [data-icon="water-pressure"][data-state="disabled"] { --wp-accent: #B8C2D4; --wp-fill: .16; }
+  [data-icon="water-pressure"][data-state="disabled"] .wp-root           { filter: grayscale(.9); opacity: .48; }
+  [data-icon="water-pressure"][data-state="disabled"] .wp-lcd            { opacity: .45; }
+  [data-icon="water-pressure"][data-state="disabled"] .wp-glyph-disabled { display: block; }
+  [data-icon="water-pressure"][data-state="disabled"] *                  { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes wp-jitter { 0%, 100% { rotate: -1.1deg; } 50% { rotate: 1.1deg; } }
+  @keyframes wp-sweep  { 0%, 100% { transform: rotate(-120deg); } 50% { transform: rotate(120deg); } }
+  @keyframes wp-indet {
+    0%   { stroke-dasharray: 14 263;  stroke-dashoffset: 0; }
+    50%  { stroke-dasharray: 130 147; stroke-dashoffset: -90; }
+    100% { stroke-dasharray: 14 263;  stroke-dashoffset: -277; }
+  }
+  @keyframes wp-drift {
+    0%, 100% { transform: translateY(calc((1 - var(--wp-l)) * var(--wp-h) * 1px)); }
+    50%      { transform: translateY(calc((1 - var(--wp-l)) * var(--wp-h) * 1px - 6px)); }
+  }
+  @keyframes wp-dots {
+    0%, 100% { transform: translateY(0); opacity: .35; }
+    40%      { transform: translateY(-7px); opacity: 1; }
+  }
+  @keyframes wp-halo    { 0% { opacity: .55; r: 99; } 100% { opacity: 0; r: 120; } }
+  @keyframes wp-blink   { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes wp-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .88; } }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="water-pressure"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read as indeterminate without motion. */
+    [data-icon="water-pressure"][data-state="loading"] .wp-arc-val,
+    [data-icon="water-pressure"][data-state="loading"] .wp-arc-prev { stroke-dasharray: 70 207; stroke-dashoffset: -104; }
+    [data-icon="water-pressure"][data-state="loading"] .wp-glyph-load circle { opacity: 1; }
+    [data-icon="water-pressure"][data-state="high"] .wp-halo,
+    [data-icon="water-pressure"][data-state="error"] .wp-halo { opacity: .45; }
+  }
+  </style>
+  <g class="wp-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs. Every id carries the wp- prefix so two icons can share one
+       page without url() reference collisions. -->
+  <defs>
+    <!-- Tileable water slab for the stem column. half-period 15, amplitude 2.5,
+         8 half-waves (width 120), slab depth 60. The loop shift is 30 (two half
+         periods), which is what the wp-wav keyframe translates by. -->
+    <path id="wp-wave" d="M0,0 c5,3.333 10,3.333 15,0 c5,-3.333 10,-3.333 15,0 c5,3.333 10,3.333 15,0 c5,-3.333 10,-3.333 15,0 c5,3.333 10,3.333 15,0 c5,-3.333 10,-3.333 15,0 c5,3.333 10,3.333 15,0 c5,-3.333 10,-3.333 15,0 L120,60 L0,60 Z"/>
+
+    <!-- The stem bore. Water is clipped to this band (y 340 to 390); the top
+         ~6px tucks behind the transmitter head, so the column reads as water
+         rising out from under the readout, down to the plinth. -->
+    <clipPath id="wp-clip"><path d="M244 340H293V390H244Z"/></clipPath>
+
+    <!-- The inner disc. The "before" wash and the seam clip to this, so they
+         stop at the badge's inner edge and leave the outer rim intact - the
+         frame is split, the badge is not broken. Same path as wp-bg-2. -->
+    <clipPath id="wp-disc"><path d="M512.48 269.03C512.48 287.46 510.44 305.41 506.56 322.67C502.05 342.8 495.05 362 485.89 379.92C480.49 390.5 474.33 400.64 467.49 410.25C423.26 472.49 350.58 513.09 268.41 513.09C186.25 513.09 113.56 472.49 69.3396 410.25C62.4996 400.64 56.3396 390.5 50.9396 379.92C41.7796 362 34.7797 342.8 30.2697 322.67C26.3897 305.41 24.3496 287.46 24.3496 269.03C24.3496 134.23 133.62 24.96 268.41 24.96C403.21 24.96 512.48 134.23 512.48 269.03Z"/></clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. Discs + floor bands + a cast shadow under the stand.
+       Disc and floor geometry is the shared icon-family furniture. -->
+  <g class="wp-backdrop">
+    <path class="wp-bg-1" d="M536.59 269.03C536.59 417.14 416.52 537.2 268.41 537.2C120.3 537.2 0.239746 417.14 0.239746 269.03C0.239746 120.92 120.3 0.850098 268.41 0.850098C416.52 0.850098 536.59 120.92 536.59 269.03Z"/>
+    <path class="wp-bg-2" d="M512.48 269.03C512.48 287.46 510.44 305.41 506.56 322.67C502.05 342.8 495.05 362 485.89 379.92C480.49 390.5 474.33 400.64 467.49 410.25C423.26 472.49 350.58 513.09 268.41 513.09C186.25 513.09 113.56 472.49 69.3396 410.25C62.4996 400.64 56.3396 390.5 50.9396 379.92C41.7796 362 34.7797 342.8 30.2697 322.67C26.3897 305.41 24.3496 287.46 24.3496 269.03C24.3496 134.23 133.62 24.96 268.41 24.96C403.21 24.96 512.48 134.23 512.48 269.03Z"/>
+    <path class="wp-floor-1" d="M506.56 322.67C502.05 342.8 495.05 362 485.89 379.92C480.49 390.5 474.33 400.64 467.49 410.25H69.3395C62.4995 400.64 56.3395 390.5 50.9395 379.92C41.7795 362 34.7795 342.8 30.2695 322.67H506.56Z"/>
+    <path class="wp-floor-2" d="M485.89 379.92C480.49 390.5 474.33 400.64 467.49 410.25H69.3395C62.4995 400.64 56.3395 390.5 50.9395 379.92H485.89Z"/>
+    <path class="wp-cast" d="M319 410.25H218V322.67H319V410.25Z"/>
+  </g>
+
+  <!-- PART: the before/after split. The icon is one manifold taking two
+       readings, but nothing in the hardware says which reading is older, so
+       the FRAME says it: the badge is divided at x 268.48 into a past panel on
+       the left and a live panel on the right.
+
+       wp-past   washes the left panel a shade cooler and darker. It sits
+                 BEHIND the instrument, not over it: a wash on top would cut a
+                 hard vertical edge across the readout plate and the stem,
+                 which belong to now and straddle the divide.
+       wp-seam   is the divider, dashed so it reads as a comparison seam and
+                 not as a structural part of the rig. It runs the full disc and
+                 simply disappears behind the manifold between y 266 and 399,
+                 which is what a background divider should do.
+       wp-arrow  crosses the seam in the clear band above the dials: left panel
+                 to right panel, then to now. It is the one element that fixes
+                 the reading order, and it does it without a word. It spans 130
+                 - wide enough to reach over the gap between the two bezels, so
+                 it reads as "that dial to this dial" rather than as a mark
+                 floating in the frame. -->
+  <g class="wp-split" clip-path="url(#wp-disc)">
+    <rect class="wp-past" x="0" y="0" width="268.48" height="538"/>
+    <path class="wp-seam" d="M268.48 20V518"/>
+    <g class="wp-arrow">
+      <rect x="203.48" y="56.5" width="109" height="8" rx="4"/>
+      <path d="M307.48 45L333.48 60.5L307.48 76Z"/>
+    </g>
+  </g>
+
+    <!-- 20-pedestal.svg -->
+  <!-- PART: manifold (fixed). What the two dials are mounted on, so they read
+       as one instrument taking two readings rather than two icons sharing a
+       frame.
+
+       wp-rail  is the cross rail, x 150 to 387 at y 266 to 286. Both dials
+                bottom out at y 278, so each sinks 12 into it and reads as
+                screwed in rather than resting on top. It is drawn BEFORE the
+                dials, so the bezels cover everything but the rounded ends and
+                the span between them.
+       wp-head  is the transmitter head, x 226.48 to 310.48, y 280 to 336. It
+                overlaps the rail, which joins the two, and carries the readout
+                plate that 60-readout insets into its face.
+       wp-body  is the tap stem below the head, y 330 to 399.02, holding the
+                water bore (30-stem) and standing on the foot at y 390.
+
+       The rail used to carry a small chevron pair pointing right. The frame
+       split in 10-backdrop says the same thing far louder, so the chevrons
+       came out: two arrows saying one thing is noise.
+
+       The whole assembly sits 28 lower than the single-gauge version did: the
+       dials moved up and got a rail, so the stem gave up the height. The bore
+       still runs 50 deep against the old 59, close enough that the column
+       reads the same at every value. -->
+  <g class="wp-pedestal">
+    <rect class="wp-rail" x="150" y="266" width="237" height="20" rx="10"/>
+
+    <rect class="wp-head" x="226.48" y="280" width="84" height="56" rx="8"/>
+
+
+    <path class="wp-body" d="M294.839 330V399.02H242.109V330Z"/>
+    <path class="wp-body" d="M306.73 390V399.02H230.51V390Z"/>
+    <rect class="wp-foot" x="230.51" y="390" width="76.22" height="9.02"/>
+    <rect class="wp-stem-rim" x="242.109" y="330" width="6" height="69"/>
+  </g>
+
+    <!-- 30-stem.svg -->
+  <!-- PART: stem water. One column in the bore (x 244 to 293, y 340 to 390,
+       h 50). Level source: wp-level, which defaults to the shared wp-fill, so
+       it tracks the LIVE reading - the right-hand dial. The waterline, that
+       needle and that progress arc all read the same derived fill, so a state
+       which clamps the reading moves every live indicator together. The
+       history dial deliberately does not get a water column of its own: one
+       column, one "now", and the comparison stays on the dials where the two
+       needle angles are directly readable.
+       Wave + bob speed carries load; pressure is not directional, so there is
+       no flow arrow. -->
+  <g class="wp-stem">
+    <g clip-path="url(#wp-clip)">
+      <rect class="wp-empty" x="244" y="340" width="49" height="50"/>
+      <rect class="wp-dry"   x="244" y="340" width="49" height="10"/>
+
+      <g class="wp-lvl" style="--wp-h:50; --wp-l:var(--wp-level)">
+        <g class="wp-wav" style="--wp-ph:0s">
+          <g class="wp-bob">
+            <use class="wp-crest" href="#wp-wave" x="244" y="337.5"/>
+            <use class="wp-water" href="#wp-wave" x="244" y="340"/>
+          </g>
+        </g>
+      </g>
+
+      <rect class="wp-deep" x="244" y="370" width="49" height="20"/>
+      <rect class="wp-rim"  x="244" y="340" width="4" height="50"/>
+      <rect class="wp-rim"  x="289" y="340" width="4" height="50"/>
+    </g>
+
+    <!-- Gland ring near the base. Translucent, so the waterline shows through. -->
+    <rect class="wp-collar" x="242.109" y="372" width="52.73" height="9"/>
+  </g>
+
+    <!-- 40-gauge.svg -->
+  <!-- PART: dial bodies. TWO of them now: the icon is a twin gauge.
+       Left  = the PREVIOUS sample.   Right = the LIVE reading.
+
+       Both dials are the original single gauge, geometry untouched, each one
+       wrapped in a group that scales it by 0.953664 and slides it into place:
+
+         left   maps (268.48, 197.42) to (162.48, 186)
+         right  maps (268.48, 197.42) to (374.48, 186)
+
+       so the bezel radius goes 96.47 to 92.0 - a 4.6 percent trim for a second
+       whole instrument. Everything inside a wrapper keeps writing the ORIGINAL
+       coordinates, which is why the CSS rotation origin is still
+       268.48px 197.42px in both dials: transform-box view-box resolves that
+       point in the element's own local space, and the ancestor scale maps it.
+       Verified in Chrome before this layout was committed.
+
+       Centre spacing is 212 and the dial diameter is 184, so the two faces
+       clear each other by 28 at the centre line and by 10 either side of the
+       72-wide readout plate lower down, where the bezels have curved away.
+
+       The alarm halo rides on the LIVE dial only. It is the current reading
+       that is high or failed; ringing the history dial as well would say the
+       past is alarming too. -->
+  <g class="wp-dial wp-dial-prev" transform="translate(-93.5597 -2.2724) scale(0.953664)">
+    <circle class="wp-bezel wp-past-bezel" cx="268.48" cy="197.42" r="96.47"/>
+    <circle class="wp-face wp-past-face"  cx="268.48" cy="197.42" r="78.03"/>
+  </g>
+
+  <g class="wp-dial wp-dial-live" transform="translate(118.4403 -2.2724) scale(0.953664)">
+    <circle class="wp-halo"  cx="268.48" cy="197.42" r="99"/>
+    <circle class="wp-bezel" cx="268.48" cy="197.42" r="96.47"/>
+    <circle class="wp-face"  cx="268.48" cy="197.42" r="78.03"/>
+  </g>
+
+    <!-- 50-scale.svg -->
+  <!-- PART: scales. One per dial, same wrappers as 40-gauge, so every path in
+       here is still written in the ORIGINAL single-gauge coordinate system:
+       240 degree sweep, -120 (value 0) to +120 (value 100), pivoting on
+       268.48,197.42, ticks at r about 54.5 from the source artwork, track and
+       progress at r 66 with arc length 276.4602. Stroke widths and dash
+       lengths are local user units, so the wrapper scales them with the paths
+       and no number in here needs adjusting.
+
+       The difference between the two dials is only WHICH TRACK they read:
+
+         left  (wp-dial-prev)  reads var wp-fill-prev  - the previous sample
+         right (wp-dial-live)  reads var wp-fill       - the live reading
+
+       and how they are painted. The live dial's needle and arc carry the state
+       accent; the history dial's carry a fixed neutral ink. Same instrument,
+       same scale, two moments - so the two needle angles are directly
+       comparable by eye, which is the whole point of the layout. -->
+
+  <!-- ===== left dial: PREVIOUS sample ===================================== -->
+  <g class="wp-dial wp-dial-prev" transform="translate(-93.5597 -2.2724) scale(0.953664)">
+    <g class="wp-ticks">
+      <path d="M274.61 130.34H262.34V152.74H274.61V130.34Z"/>
+      <path d="M215.44 156.86L209.3 167.48L228.7 178.68L234.84 168.06L215.44 156.86Z"/>
+      <path d="M208.33 222.2L214.47 232.83L233.87 221.62L227.74 211L208.33 222.2Z"/>
+      <path d="M321.51 234.5L327.65 223.88L308.25 212.68L302.11 223.3L321.51 234.5Z"/>
+      <path d="M328.62 169.16L322.48 158.53L303.08 169.74L309.21 180.36L328.62 169.16Z"/>
+    </g>
+
+    <path class="wp-track"    d="M211.3223,230.42 A66,66 0 1 1 325.6377,230.42"/>
+    <path class="wp-arc-prev" d="M211.3223,230.42 A66,66 0 1 1 325.6377,230.42"/>
+
+    <g class="wp-pointer-prev">
+      <path class="wp-needle-prev" d="M264.98,213.42 L262.98,197.42 L266.88,145.42 L270.08,145.42 L273.98,197.42 L271.98,213.42 Z"/>
+    </g>
+    <circle class="wp-hub wp-past-bezel"     cx="268.48" cy="197.42" r="9.5"/>
+    <circle class="wp-hub-cap wp-past-face" cx="268.48" cy="197.42" r="3.6"/>
+  </g>
+
+  <!-- ===== right dial: LIVE reading ======================================= -->
+  <g class="wp-dial wp-dial-live" transform="translate(118.4403 -2.2724) scale(0.953664)">
+    <g class="wp-ticks">
+      <path d="M274.61 130.34H262.34V152.74H274.61V130.34Z"/>
+      <path d="M215.44 156.86L209.3 167.48L228.7 178.68L234.84 168.06L215.44 156.86Z"/>
+      <path d="M208.33 222.2L214.47 232.83L233.87 221.62L227.74 211L208.33 222.2Z"/>
+      <path d="M321.51 234.5L327.65 223.88L308.25 212.68L302.11 223.3L321.51 234.5Z"/>
+      <path d="M328.62 169.16L322.48 158.53L303.08 169.74L309.21 180.36L328.62 169.16Z"/>
+    </g>
+
+    <path class="wp-track"   d="M211.3223,230.42 A66,66 0 1 1 325.6377,230.42"/>
+    <path class="wp-arc-val" d="M211.3223,230.42 A66,66 0 1 1 325.6377,230.42"/>
+
+    <!-- Tapered needle with a counterweight tail, drawn at 0deg. CSS rotates it. -->
+    <g class="wp-pointer">
+      <path class="wp-needle" d="M264.98,213.42 L262.98,197.42 L266.88,145.42 L270.08,145.42 L273.98,197.42 L271.98,213.42 Z"/>
+    </g>
+    <circle class="wp-hub"     cx="268.48" cy="197.42" r="9.5"/>
+    <circle class="wp-hub-cap" cx="268.48" cy="197.42" r="3.6"/>
+  </g>
+
+    <!-- 60-readout.svg -->
+  <!-- PART: readout. One shared window for both dials, inset into the
+       transmitter head at y 286 to 330, in the gap the two bezels leave once
+       they have curved away (10 units of clearance either side). It is the
+       only place a number appears, so there is never a question of which dial
+       the digits belong to: they are the manifold's reading, and the manifold
+       reads now.
+
+       Two lines, one foreignObject:
+         top     the LIVE value - wp-text (a quoted string) when set, else
+                 counter(wp-display)
+         bottom  the signed CHANGE since the previous sample, with the unit
+                 as its trailing label - wp-delta-text when set, else
+                 counter(wp-delta-display) plus wp-unit
+
+       so the pair of needles tells you the shape of the change and the second
+       line tells you its size. counter() prints a negative value with its
+       minus sign natively; a rising reading has no plus unless the host
+       supplies one (water-pressure.js always does).
+
+       Fallback path: data-readout="svg" swaps in the text nodes below, whose
+       textContent you set. foreignObject does not render when the file is used
+       as an img src or a CSS background; SVG text does. -->
+
+
+    <!-- 70-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its own.
+
+       The loading dots sit in the shared readout window, below both dials, so
+       neither sweeping needle crosses them.
+
+       The error glyph takes the LIVE dial's centre, where its needle and hub
+       are hidden for that state - a dead instrument shows no reading. It is
+       not mirrored onto the history dial: the past sample did not fail, the
+       current one did, and one glyph keeps the eye on which.
+
+       The disabled slash is drawn once per dial, each inside that dial's own
+       wrapper so it reuses the original single-gauge geometry verbatim. A
+       single slash across the badge would pass through one dial and miss the
+       other, which reads as an accident rather than a state. -->
+  <g class="wp-overlay">
+    <!-- Loading: three dots in the readout window. -->
+    <g class="wp-glyph-load">
+      <circle cx="252.48" cy="306" r="5" style="--wp-d:0s"/>
+      <circle cx="268.48" cy="306" r="5" style="--wp-d:.16s"/>
+      <circle cx="284.48" cy="306" r="5" style="--wp-d:.32s"/>
+    </g>
+
+    <!-- Error: exclamation on the live dial's centre. -->
+    <g class="wp-glyph-error" transform="translate(118.4403 -2.2724) scale(0.953664)">
+      <rect x="261.48" y="154.42" width="14" height="40" rx="7"/>
+      <circle cx="268.48" cy="210.42" r="8"/>
+    </g>
+
+    <!-- Disabled: a slash across each dial. -->
+    <g class="wp-glyph-disabled">
+      <g transform="translate(-93.5597 -2.2724) scale(0.953664)">
+        <rect x="262.48" y="115.42" width="12" height="164" rx="6"
+              transform="rotate(45 268.48 197.42)"/>
+      </g>
+      <g transform="translate(118.4403 -2.2724) scale(0.953664)">
+        <rect x="262.48" y="115.42" width="12" height="164" rx="6"
+              transform="rotate(45 268.48 197.42)"/>
+      </g>
+    </g>
+  </g>
+  </g>
+</svg>

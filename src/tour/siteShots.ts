@@ -12,28 +12,23 @@ const line = { via:[[-34,3.4,86,-34,1.4,70,53]] };
 const dock = { via:[[-21,3.6,86,-21,1.5,72,51]] };
 const tomato = { via:[[-41,4.81,44,-41,3,33,55]] };
 
+const fanView = [-43.75,2.4,37.28,-44.2,2.13,40,47];
+
 export const siteShots: Record<string,Shot[]> = {
   overview:[
-    shot(1,"زمین‌های مزرعه","Farm plots",views.overview),
-    shot(2,"مقایسهٔ قطعه‌ها","Plot comparison",[-83,301,248,-79,0,45,57],{overlay:"zones"}),
-  ],
-  platform:[
-    shot(1,"اتاق مدیریت مزرعه","Farm management office",views.platform,{ ...office, minWidth: 4.65 }),
-    shot(1,"نقشهٔ مزرعه","Farm map",[124.79,2.44,158.46,124.62,2.35,157,46],monitor),
-    shot(2,"نمودارهای داشبورد","Dashboard charts",[126,2.4,158.46,126,2.35,157,46],monitor),
-    shot(3,"داشبورد تجهیزات","Device dashboard",[127.23,2.43,158.46,127.38,2.35,157,46],monitor),
-  ],
-  hardware:[
-    shot(1,"گره‌های محلی","Local devices",views.hardware),
-    shot(1,"فن و رله","Fan & relay",[129.87,2.53,158.85,129.95,2.36,157,46],office),
-    shot(2,"گیت‌وی و سیم‌کارت","Gateway & SIM",[131.4,2.61,158.62,131.4,2.44,157,47],office),
-    shot(2,"مسیر ارسال داده","Network paths",[119,209,337,32,1,87,56],{overlay:"network"}),
-    shot(3,"شبیه‌ساز و نسخهٔ جدید","Simulator & update",[130.65,2.36,158.34,131.04,2.01,157.29,44],office),
+    shot(1,"حسگر دما و رطوبت","DHT22 probe",[-41.50,2.51,36.48,-41.55,2.417,36,43],{...tomato,minWidth:.28,cutaway:true}),
+    shot(2,"تابلوی خورشیدی غرب","West solar cabinet",[-40.96,2.04,45.66,-41,1.92,44.18,38],{cabinet:"ghA.climate",minWidth:1.32,via:[[-40.7,2.14,47.55,-41,1.76,44,55]]}),
+    shot(3,"تابلوی خورشیدی شرق","East solar cabinet",[36.42,2.28,46.6,36,1.76,44.2,45],{cabinet:"ghA.climate2",minWidth:1.85}),
+    shot(4,"شبکهٔ مزرعه","Farm network",[75,560,443,118,0,66,63],{overlay:"network",minWidth:990}),
+    shot(5,"هت و رایانهٔ فاگ","HAT and Fog PC",[131.44,2.59,159.05,130.58,2.27,157.18,43],{...office,minWidth:2.15}),
+    shot(6,"ابر و داشبورد ساناو","Cloud and dashboard",[126,2.4,158.46,126,2.35,157,46],monitor),
+    shot(7,"کنترل خودکار","Automatic control",fanView,tomato),
+    shot(8,"کنترل دستی","Operator control",fanView,tomato),
   ],
   "greenhouse-irrigation":[
     shot(3,"اختلاف فشار فیلتر","Filter pressure drop",views["greenhouse-irrigation"]),
-    shot(1,"رطوبت بستر و تابش","Moisture & sun",[-41.5,2.19,37.88,-41.55,1.87,36,49],tomato),
-    shot(2,"برنامهٔ شیرها","Valve schedule",[49.8,2.43,62.12,49.34,1.9,58.4,47]),
+    shot(1,"رطوبت بستر و تابش","Moisture & sun",[-41.44,1.65,37.68,-41.84,1.21,36,42],tomato),
+    shot(2,"برنامهٔ شیرها","Valve schedule",[48.66,2.08,60.5,48.48,1.58,58.4,45]),
     shot(3,"نشتی روی کلکتور","Manifold leak",[58,1.6,61.78,58.28,1.24,59.42,54]),
   ],
   fertigation:[
@@ -41,8 +36,8 @@ export const siteShots: Record<string,Shot[]> = {
     shot(4,"نمونهٔ محلول و زه‌آب","Feed & drainage",[52.38,1.62,62.12,52.95,.95,60.44,54]),
   ],
   climate:[
-    shot(5,"فن و پد","Fans & pad",views.climate),
-    shot(5,"پایش اقلیم","Climate monitoring",views["crop-health"]),
+    shot(5,"فن و پد","Fans & pad",[-43.75,2.4,37.28,-44.2,2.13,40,47],tomato),
+    shot(5,"پایش اقلیم","Climate monitoring",[-41.42,2.48,37.5,-41.42,2.4,36,42],tomato),
     shot(6,"پردهٔ سایه‌بان","Shade screen",[-20,2.8,24,-28,6.2,-4,52]),
     shot(6,"نور مکمل","LED lighting",[-41,3.49,39.12,-41,4.45,35.8,53],tomato),
   ],
@@ -51,14 +46,14 @@ export const siteShots: Record<string,Shot[]> = {
     shot(8,"شمارش و اندازهٔ میوه","Fruit count & size",[-40.42,1.94,37.79,-40.04,1.78,36,49],tomato),
   ],
   energy:[
-    shot(9,"برق گلخانه","Power supply",views.energy),
+    shot(9,"برق گلخانه","Power supply",[45.25,2.52,66,44,1.91,62,54]),
     shot(9,"بازخورد موتور","Motor feedback",[55.54,1.87,60.9,55.78,1.54,58.96,49]),
   ],
   zoning:[shot(1,"پهنه‌های مدیریت","Management zones",views.zoning,{overlay:"zones"})],
   "orchard-irrigation":[
     shot(3,"پمپ باغ","Orchard pump",views["orchard-irrigation"]),
     shot(2,"برش ناحیهٔ ریشه","Root cross-section",[-159.22,1.86,29.74,-158.77,1.25,26.86,51]),
-    shot(3,"قرائت کنتور","Water totalizer",[-103.55,1.86,111.28,-103,1.18,109,48]),
+    shot(3,"قرائت کنتور","Water totalizer",[-107.2,2.46,110.44,-107.18,1.59,108.2,44]),
   ],
   "field-intelligence":[
     shot(4,"ایستگاه هواشناسی","Weather station",views["field-intelligence"]),
@@ -80,12 +75,12 @@ export const siteShots: Record<string,Shot[]> = {
   ],
   machinery:[
     shot(1,"کمباین در حال کار","Combine telemetry",views.machinery,{track:"combine",overlay:"passes"}),
-    shot(2,"تعمیرگاه و موعد سرویس","Workshop diagnostics",[241.75,2.34,-173.24,241,1.53,-176.5,47]),
+    shot(2,"تعمیرگاه و موعد سرویس","Workshop diagnostics",[241.75,2.34,-173.24,241.7,1.44,-176.5,47]),
   ],
   storage:[
     shot(3,"پایش سیلو","Silo monitoring",views.storage),
     shot(3,"رطوبت دانه","Grain moisture",[165.7,2.19,-169.4,165,1.38,-172,42]),
-    shot(4,"درب و کمپرسور","Door & compressor",[-196.2,2.4,105.4,-201,1.8,103.4,48]),
+    shot(4,"فن کندانسور","Condenser fan",[-202.4,11.38,106.34,-206.67,6.6,103.5,50]),
     shot(5,"دوربین سورت","Optical grader",[-33.27,2.02,69.94,-33.5,1.59,67.18,48],line),
     shot(6,"شست‌وشو و خشک‌کن","Washer & dryer",[-29.33,2.61,71.69,-29.65,1.4,67.16,46],line),
     shot(7,"ترازو و چاپگر","Scale & printer",[-35.75,1.78,75.99,-36,1.31,74.18,46],line),

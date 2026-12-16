@@ -1,0 +1,506 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 537 538" width="537" height="538"
+     data-icon="flowmeter" data-state="normal" role="img" aria-labelledby="fm-title fm-desc"
+     style="--fm-value:0;--fm-display:0">
+  <title id="fm-title">Flow meter</title>
+  <desc id="fm-desc">Inline flow meter with a dial gauge and a three-section pipe showing liquid level.</desc>
+  <style>
+  /* ============================================================================
+     flowmeter - stateful, value-reactive icon
+     Contract:
+       data-icon="flowmeter"   required on the root svg element
+       data-state=             inactive | low | normal | high | loading | error | disabled
+       data-theme=             light | dark          (omit to follow the OS)
+       data-readout="svg"      swap the foreignObject readout for SVG text nodes
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --fm-value              0..100  drives needle, arc and all three water levels
+       --fm-display            integer shown in the readout when --fm-text is unset
+       --fm-text               quoted string, wins over --fm-display   e.g. "72.4"
+       --fm-unit               quoted string                           e.g. "m3/h"
+       --fm-level-left|mid|right   0..1, override an individual column
+     ==========================================================================*/
+
+  [data-icon="flowmeter"] {
+    --fm-fill: calc(var(--fm-value, 0) / 100);
+    --fm-level-left:  var(--fm-fill);
+    --fm-level-mid:   var(--fm-fill);
+    --fm-level-right: var(--fm-fill);
+
+    --fm-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ------------------------------------------------------- */
+    --fm-bg-1: #ECF1F9;    --fm-bg-2: #F3F6FB;
+    --fm-floor-1: #C7D4EC; --fm-floor-2: #B6C7E6; --fm-cast-c: #8C9ECF;
+    --fm-face-c: #E0E7F4;  --fm-bezel-c: #37394F; --fm-yoke-c: #20223B;
+    --fm-tick-c: #B8B9C1;  --fm-empty-c: #CBD7EC; --fm-track-c: #CFD9EE;
+    --fm-plate-c: #C7D4EC;  --fm-lcd-bg: #CBD6EB;
+    --fm-ink: #20223B;     --fm-ink-dim: #77809A;
+    --fm-sh-1: rgba(20,26,45,.07);
+    --fm-sh-2: rgba(20,26,45,.17);
+    --fm-sh-3: rgba(20,26,45,.13);
+    --fm-rim-c:   rgba(6,14,50,.26);
+    --fm-deep-c:  rgba(6,14,50,.12);
+    --fm-dry-c:   rgba(20,26,45,.06);
+    --fm-crest-c: rgba(255,255,255,.55);
+    --fm-arrow-c: rgba(255,255,255,.92);
+
+    /* motion - every state retunes these ----------------------------------- */
+    --fm-wave-dur: 3.6s; --fm-bob-dur: 2.8s; --fm-arrow-dur: 1.7s; --fm-bob-amp: 1;
+    --fm-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="flowmeter"]:not([data-theme="light"]) {
+      --fm-bg-1: #12161F;    --fm-bg-2: #181D28;
+      --fm-floor-1: #222937; --fm-floor-2: #1B212C; --fm-cast-c: #0C0F16;
+      --fm-face-c: #1A2030;  --fm-bezel-c: #2C3145; --fm-yoke-c: #0E101A;
+      --fm-tick-c: #59607A;  --fm-empty-c: #252C3C; --fm-track-c: #2A3143;
+      --fm-plate-c: #2C3547;  --fm-lcd-bg: #10141E;
+      --fm-ink: #EDF2FC;     --fm-ink-dim: #8590AB;
+      --fm-sh-1: rgba(0,0,0,.18); --fm-sh-2: rgba(0,0,0,.30); --fm-sh-3: rgba(0,0,0,.26);
+      --fm-rim-c: rgba(0,0,0,.42); --fm-deep-c: rgba(0,0,0,.26); --fm-dry-c: rgba(0,0,0,.22);
+      --fm-crest-c: rgba(255,255,255,.40);
+      --fm-arrow-c: rgba(255,255,255,.86);
+    }
+  }
+  [data-icon="flowmeter"][data-theme="dark"] {
+    --fm-bg-1: #12161F;    --fm-bg-2: #181D28;
+    --fm-floor-1: #222937; --fm-floor-2: #1B212C; --fm-cast-c: #0C0F16;
+    --fm-face-c: #1A2030;  --fm-bezel-c: #2C3145; --fm-yoke-c: #0E101A;
+    --fm-tick-c: #59607A;  --fm-empty-c: #252C3C; --fm-track-c: #2A3143;
+    --fm-plate-c: #2C3547;  --fm-lcd-bg: #10141E;
+    --fm-ink: #EDF2FC;     --fm-ink-dim: #8590AB;
+    --fm-sh-1: rgba(0,0,0,.18); --fm-sh-2: rgba(0,0,0,.30); --fm-sh-3: rgba(0,0,0,.26);
+    --fm-rim-c: rgba(0,0,0,.42); --fm-deep-c: rgba(0,0,0,.26); --fm-dry-c: rgba(0,0,0,.22);
+    --fm-crest-c: rgba(255,255,255,.40);
+    --fm-arrow-c: rgba(255,255,255,.86);
+  }
+
+  /* --- paint ---------------------------------------------------------------- */
+  .fm-bg-1    { fill: var(--fm-bg-1); }
+  .fm-bg-2    { fill: var(--fm-bg-2); }
+  .fm-floor-1 { fill: var(--fm-floor-1); }
+  .fm-floor-2 { fill: var(--fm-floor-2); }
+  .fm-cast    { fill: var(--fm-cast-c); }
+  .fm-yoke    { fill: var(--fm-yoke-c); }
+  .fm-bezel   { fill: var(--fm-bezel-c); }
+  .fm-face    { fill: var(--fm-face-c); }
+  .fm-ticks   { fill: var(--fm-tick-c); }
+  .fm-empty   { fill: var(--fm-empty-c); }
+  .fm-plate   { fill: var(--fm-plate-c); }
+  .fm-dry     { fill: var(--fm-dry-c); }
+  .fm-deep    { fill: var(--fm-deep-c); }
+  .fm-rim     { fill: var(--fm-rim-c); }
+  .fm-sh-1    { fill: var(--fm-sh-1); }
+  .fm-sh-2    { fill: var(--fm-sh-2); }
+  .fm-sh-3    { fill: var(--fm-sh-3); }
+  .fm-water   { fill: var(--fm-accent); }
+  .fm-crest   { fill: var(--fm-crest-c); }
+  .fm-arrow   { fill: var(--fm-arrow-c); }
+  .fm-neck-body, .fm-neck-collar { fill: var(--fm-accent); }
+
+  /* --- water level ---------------------------------------------------------- */
+  /* --fm-h (column height) and --fm-l (0..1) are set per column in the parts. */
+  .fm-lvl {
+    transform: translateY(calc((1 - var(--fm-l)) * var(--fm-h) * 1px));
+    transition: transform .75s var(--fm-ease);
+  }
+  .fm-wav {
+    animation: fm-wave var(--fm-wave-dur) linear infinite;
+    animation-delay: var(--fm-ph, 0s);
+  }
+  .fm-bob {
+    animation: fm-bob var(--fm-bob-dur) ease-in-out infinite;
+    animation-delay: var(--fm-ph, 0s);
+  }
+  @keyframes fm-wave { to { transform: translateX(-52px); } }
+  @keyframes fm-bob {
+    0%, 100% { transform: translateY(calc(var(--fm-bob-amp) * -1px)); }
+    50%      { transform: translateY(calc(var(--fm-bob-amp) * 1.6px)); }
+  }
+
+  /* --- flow arrow ----------------------------------------------------------- */
+  .fm-arrow { animation: fm-arrow var(--fm-arrow-dur) ease-in-out infinite; }
+  @keyframes fm-arrow {
+    0%   { transform: translateX(-11px); opacity: 0; }
+    30%  { opacity: 1; }
+    70%  { opacity: 1; }
+    100% { transform: translateX(11px); opacity: 0; }
+  }
+
+  /* --- gauge scale ---------------------------------------------------------- */
+  .fm-track, .fm-arc-val { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .fm-track { stroke: var(--fm-track-c); }
+  .fm-arc-val {
+    stroke: var(--fm-accent);
+    stroke-dasharray: 276.4602;
+    stroke-dashoffset: calc(276.4602 * (1 - var(--fm-fill)));
+    transition: stroke-dashoffset .75s var(--fm-ease);
+  }
+  /* The needle reads off --fm-fill, NOT --fm-value: states that clamp the level
+     (inactive, error, disabled) must move the needle with the arc and the water,
+     or the dial contradicts the pipe. 240deg of sweep across a 0..1 fill. */
+  .fm-needle  { fill: var(--fm-accent); }
+  .fm-hub     { fill: var(--fm-yoke-c); }
+  .fm-hub-cap { fill: var(--fm-face-c); }
+  .fm-pointer {
+    transform-box: view-box;
+    transform-origin: 268.27px 170.57px;
+    transform: rotate(calc((-120 + 240 * var(--fm-fill)) * 1deg));
+    transition: transform .75s cubic-bezier(.34,1.35,.5,1);
+  }
+
+  /* --- readout -------------------------------------------------------------- */
+  /* The digits live in a foreignObject, so the HOST page's CSS reaches them: a
+     global "div{line-height:0}" or a heavy reset will wreck the layout. Reset the
+     subtree first. "all: initial" deliberately does not touch custom properties,
+     so the fm- vars still inherit in. Keep this rule at specificity (0,1,0) and
+     ABOVE the specific rules, so those win on source order. */
+  .fm-lcd-in,
+  .fm-lcd-in > * { all: initial; font-family: var(--fm-font); display: block; }
+  .fm-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .fm-lcd-text { transition: opacity .25s linear; }
+  .fm-lcd-plate { fill: var(--fm-lcd-bg); }
+  .fm-num {
+    counter-reset: fmn var(--fm-display, 0);
+    font-size: 19px; line-height: 1; font-weight: 700; letter-spacing: -.4px;
+    color: var(--fm-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .fm-num::after { content: var(--fm-text, counter(fmn)); }
+  .fm-unit {
+    font-size: 11px; line-height: 1; font-weight: 600;
+    letter-spacing: .5px; color: var(--fm-ink-dim); text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .fm-unit::after { content: var(--fm-unit, ""); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; these do. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .fm-num-svg, .fm-unit-svg { display: none; }
+  .fm-num-svg  { font-family: var(--fm-font); font-size: 19px; font-weight: 700;
+                 letter-spacing: -.4px; fill: var(--fm-ink); }
+  .fm-unit-svg { font-family: var(--fm-font); font-size: 11px; font-weight: 600;
+                 text-transform: uppercase;
+                 letter-spacing: .5px; fill: var(--fm-ink-dim); }
+  [data-icon="flowmeter"][data-readout="svg"] .fm-lcd-html { display: none; }
+  [data-icon="flowmeter"][data-readout="svg"] .fm-num-svg,
+  [data-icon="flowmeter"][data-readout="svg"] .fm-unit-svg { display: block; }
+
+  /* --- overlays ------------------------------------------------------------- */
+  .fm-halo { fill: none; stroke: var(--fm-accent); stroke-width: 4; opacity: 0; }
+  .fm-glyph-load, .fm-glyph-error, .fm-glyph-disabled { display: none; }
+  .fm-glyph-load circle   { fill: var(--fm-accent); }
+  .fm-glyph-error > *     { fill: var(--fm-accent); }
+  .fm-glyph-disabled rect { fill: var(--fm-ink-dim); opacity: .5; }
+
+  /* ============================== STATES ==================================== */
+
+  [data-icon="flowmeter"][data-state="inactive"] {
+    --fm-accent: #8C9ECF; --fm-fill: .08;
+    --fm-wave-dur: 11s; --fm-bob-dur: 7s; --fm-bob-amp: .5;
+  }
+  [data-icon="flowmeter"][data-state="inactive"] .fm-arrow { display: none; }
+  [data-icon="flowmeter"][data-state="inactive"] .fm-face  { animation: fm-breathe 5s ease-in-out infinite; }
+
+  [data-icon="flowmeter"][data-state="low"] {
+    --fm-accent: #0EA5E9;
+    --fm-wave-dur: 6.5s; --fm-bob-dur: 4.6s; --fm-arrow-dur: 3s; --fm-bob-amp: .7;
+  }
+
+  [data-icon="flowmeter"][data-state="normal"] { --fm-accent: #3765FC; }
+
+  [data-icon="flowmeter"][data-state="high"] {
+    --fm-accent: #F59E0B;
+    --fm-wave-dur: 1.5s; --fm-bob-dur: 1.1s; --fm-arrow-dur: .7s; --fm-bob-amp: 2.3;
+  }
+  [data-icon="flowmeter"][data-state="high"] .fm-pointer { animation: fm-jitter .17s linear infinite; }
+  [data-icon="flowmeter"][data-state="high"] .fm-halo    { animation: fm-halo 1.6s ease-out infinite; }
+
+  [data-icon="flowmeter"][data-state="loading"] {
+    --fm-accent: #3765FC; --fm-fill: .42;
+    --fm-wave-dur: 2.4s; --fm-bob-dur: 2s; --fm-arrow-dur: 1s;
+  }
+  [data-icon="flowmeter"][data-state="loading"] .fm-lcd-text   { opacity: 0; }
+  [data-icon="flowmeter"][data-state="loading"] .fm-glyph-load { display: block; }
+  [data-icon="flowmeter"][data-state="loading"] .fm-glyph-load circle {
+    animation: fm-dots 1.05s ease-in-out infinite;
+    animation-delay: var(--fm-d);
+  }
+  [data-icon="flowmeter"][data-state="loading"] .fm-lvl     { animation: fm-drift 2.6s ease-in-out infinite; }
+  [data-icon="flowmeter"][data-state="loading"] .fm-arc-val { transition: none; animation: fm-indet 1.5s ease-in-out infinite; }
+  [data-icon="flowmeter"][data-state="loading"] .fm-pointer { transition: none; animation: fm-sweep 1.5s ease-in-out infinite; }
+
+  [data-icon="flowmeter"][data-state="error"] {
+    --fm-accent: #EF4444; --fm-fill: .05;
+    --fm-wave-dur: 9s; --fm-bob-dur: 6s; --fm-bob-amp: .4;
+  }
+  [data-icon="flowmeter"][data-state="error"] .fm-arrow       { display: none; }
+  [data-icon="flowmeter"][data-state="error"] .fm-lcd-text    { opacity: 0; }
+  [data-icon="flowmeter"][data-state="error"] .fm-glyph-error { display: block; animation: fm-blink 1.15s steps(1) infinite; }
+  [data-icon="flowmeter"][data-state="error"] .fm-halo        { animation: fm-halo 1.15s ease-out infinite; }
+  [data-icon="flowmeter"][data-state="error"] .fm-arc-val     { opacity: .35; }
+  /* No reading means no needle. Hiding it also clears the dial centre for the
+     alarm glyph, which would otherwise sit under the hub. */
+  [data-icon="flowmeter"][data-state="error"] .fm-pointer,
+  [data-icon="flowmeter"][data-state="error"] .fm-hub,
+  [data-icon="flowmeter"][data-state="error"] .fm-hub-cap     { display: none; }
+
+  [data-icon="flowmeter"][data-state="disabled"] { --fm-accent: #B8C2D4; --fm-fill: .18; }
+  [data-icon="flowmeter"][data-state="disabled"] .fm-root           { filter: grayscale(.9); opacity: .48; }
+  [data-icon="flowmeter"][data-state="disabled"] .fm-arrow          { display: none; }
+  [data-icon="flowmeter"][data-state="disabled"] .fm-lcd            { opacity: .45; }
+  [data-icon="flowmeter"][data-state="disabled"] .fm-glyph-disabled { display: block; }
+  [data-icon="flowmeter"][data-state="disabled"] *                  { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes fm-jitter { 0%, 100% { rotate: -1.1deg; } 50% { rotate: 1.1deg; } }
+  @keyframes fm-sweep  { 0%, 100% { transform: rotate(-120deg); } 50% { transform: rotate(120deg); } }
+  @keyframes fm-indet {
+    0%   { stroke-dasharray: 14 263;  stroke-dashoffset: 0; }
+    50%  { stroke-dasharray: 130 147; stroke-dashoffset: -90; }
+    100% { stroke-dasharray: 14 263;  stroke-dashoffset: -277; }
+  }
+  @keyframes fm-drift {
+    0%, 100% { transform: translateY(calc((1 - var(--fm-l)) * var(--fm-h) * 1px)); }
+    50%      { transform: translateY(calc((1 - var(--fm-l)) * var(--fm-h) * 1px - 7px)); }
+  }
+  @keyframes fm-dots {
+    0%, 100% { transform: translateY(0); opacity: .35; }
+    40%      { transform: translateY(-7px); opacity: 1; }
+  }
+  @keyframes fm-halo    { 0% { opacity: .55; r: 100; } 100% { opacity: 0; r: 122; } }
+  @keyframes fm-blink   { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes fm-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .88; } }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="flowmeter"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read as indeterminate without motion. */
+    [data-icon="flowmeter"][data-state="loading"] .fm-arc-val { stroke-dasharray: 70 207; stroke-dashoffset: -104; }
+    [data-icon="flowmeter"][data-state="loading"] .fm-glyph-load circle { opacity: 1; }
+    [data-icon="flowmeter"][data-state="high"] .fm-halo,
+    [data-icon="flowmeter"][data-state="error"] .fm-halo { opacity: .45; }
+  }
+  </style>
+  <g class="fm-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs. Every id is prefixed `fm-` so two different icons can be
+       inlined on the same page without url reference collisions. -->
+  <defs>
+    <!-- One tileable water slab, reused by all three columns so the liquid
+         reads as the same fluid. half-period 26, amplitude 3, 12 half-waves. -->
+    <path id="fm-wave" d="M0,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 L312,220 L0,220 Z"/>
+
+    <!-- Shared bore. All three columns clip water to the same y band, which is what
+         keeps the surface a single continuous plane. -->
+    <clipPath id="fm-clip-l"><path d="M140.439 319.52H175.01V412.91H140.439Z"/></clipPath>
+    <clipPath id="fm-clip-m"><path d="M175.01 319.52H361.81V412.91H175.01Z"/></clipPath>
+    <clipPath id="fm-clip-r"><path d="M361.81 319.52H396.39V412.91H361.81Z"/></clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. Discs + floor bands + cast shadow. Untouched geometry. -->
+  <g class="fm-backdrop">
+    <path class="fm-bg-1" d="M536.59 269.03C536.59 417.14 416.52 537.2 268.41 537.2C120.3 537.2 0.239746 417.14 0.239746 269.03C0.239746 120.92 120.3 0.850098 268.41 0.850098C416.52 0.850098 536.59 120.92 536.59 269.03Z"/>
+    <path class="fm-bg-2" d="M512.48 269.03C512.48 287.46 510.44 305.41 506.56 322.67C502.05 342.8 495.05 362 485.89 379.92C480.49 390.5 474.33 400.64 467.49 410.25C423.26 472.49 350.58 513.09 268.41 513.09C186.25 513.09 113.56 472.49 69.3396 410.25C62.4996 400.64 56.3396 390.5 50.9396 379.92C41.7796 362 34.7797 342.8 30.2697 322.67C26.3897 305.41 24.3496 287.46 24.3496 269.03C24.3496 134.23 133.62 24.96 268.41 24.96C403.21 24.96 512.48 134.23 512.48 269.03Z"/>
+    <path class="fm-floor-1" d="M506.56 322.67C502.05 342.8 495.05 362 485.89 379.92C480.49 390.5 474.33 400.64 467.49 410.25H69.3395C62.4995 400.64 56.3395 390.5 50.9395 379.92C41.7795 362 34.7795 342.8 30.2695 322.67H506.56Z"/>
+    <path class="fm-floor-2" d="M485.89 379.92C480.49 390.5 474.33 400.64 467.49 410.25H69.3395C62.4995 400.64 56.3395 390.5 50.9395 379.92H485.89Z"/>
+    <path class="fm-cast" d="M414.67 410.25H122.16V322.67H414.67V410.25Z"/>
+  </g>
+
+    <!-- 20-neck.svg -->
+  <!-- PART: neck. Sensor riser joining the pipe body to the gauge yoke.
+       Tinted with the state accent but carries no level - it is solid stock. -->
+  <g class="fm-neck">
+    <path class="fm-neck-body"   d="M294.629 248.57V326.17H241.899V248.57H294.629Z"/>
+    <path class="fm-sh-2"        d="M294.78 269.89H242.05V291.35H294.78V269.89Z"/>
+    <path class="fm-neck-collar" d="M306.52 307.73V326.17H230.31V307.73H306.52Z"/>
+    <rect class="fm-sh-2" x="230.31" y="307.73" width="76.21" height="18.44"/>
+  </g>
+
+    <!-- 30-body.svg -->
+  <!-- PART: body. Centre column. Bounds x 175.01..361.81, y 319.52..412.91 (h 93.39).
+       Level source: var fm-level-mid. Wave phase 0s (the reference phase). -->
+  <g class="fm-body">
+    <g clip-path="url(#fm-clip-m)">
+      <rect class="fm-empty" x="175.01" y="319.52" width="186.8" height="93.39"/>
+      <rect class="fm-dry"   x="175.01" y="319.52" width="186.8" height="15"/>
+
+      <g class="fm-lvl" style="--fm-h:93.39; --fm-l:var(--fm-level-mid)">
+        <g class="fm-wav" style="--fm-ph:0s">
+          <g class="fm-bob">
+            <use class="fm-crest" href="#fm-wave" x="175.01" y="317.02"/>
+            <use class="fm-water" href="#fm-wave" x="175.01" y="319.52"/>
+          </g>
+        </g>
+      </g>
+
+      <rect class="fm-deep" x="175.01" y="386.41" width="186.8" height="26.5"/>
+      <rect class="fm-rim"  x="175.01" y="320.01" width="10.96" height="92.9"/>
+      <rect class="fm-rim"  x="350.85" y="320.01" width="10.96" height="92.9"/>
+    </g>
+
+    <!-- Flow direction arrow. Pumps left-to-right; speed is state-driven. -->
+    <g class="fm-arrow">
+      <path d="M292.899 352.02V379.92H221.859L235.809 365.97L221.859 352.02H292.899Z"/>
+      <path d="M283.699 393.76V338.18L311.489 365.97L283.699 393.76Z"/>
+    </g>
+  </g>
+
+    <!-- 40-flange-left.svg -->
+  <!-- PART: left flange (inlet). Plate spans y 293.9..439.02, but the BORE it
+       shares with the body is only y 319.52..412.91. Water is clipped to the
+       bore, so the surface is one continuous plane across all three sections
+       instead of three independent fractions. Wave phase -0.9s so the liquid
+       sloshes out of step with the body. Level source: var fm-level-left. -->
+  <g class="fm-flange-l">
+    <rect class="fm-plate" x="140.439" y="293.9" width="34.571" height="145.12"/>
+
+    <g clip-path="url(#fm-clip-l)">
+      <rect class="fm-empty" x="140.439" y="319.52" width="34.571" height="93.39"/>
+      <rect class="fm-dry"   x="140.439" y="319.52" width="34.571" height="15"/>
+
+      <g class="fm-lvl" style="--fm-h:93.39; --fm-l:var(--fm-level-left)">
+        <g class="fm-wav" style="--fm-ph:-0.9s">
+          <g class="fm-bob">
+            <use class="fm-crest" href="#fm-wave" x="140.439" y="317.02"/>
+            <use class="fm-water" href="#fm-wave" x="140.439" y="319.52"/>
+          </g>
+        </g>
+      </g>
+
+      <rect class="fm-deep" x="140.439" y="386.41" width="34.571" height="26.5"/>
+    </g>
+
+    <!-- Bore edge, then the floor's shadow cast across the plate. -->
+    <rect class="fm-sh-1" x="162.149" y="293.9"  width="12.861" height="145.12"/>
+    <rect class="fm-sh-1" x="140.439" y="371.11" width="34.571" height="31.97"/>
+    <rect class="fm-sh-3" x="140.439" y="403.08" width="34.571" height="35.94"/>
+  </g>
+
+    <!-- 50-flange-right.svg -->
+  <!-- PART: right flange (outlet). Mirror of the left about x=268.41.
+       Same shared bore y 319.52..412.91. Wave phase -1.8s.
+       Level source: var fm-level-right. -->
+  <g class="fm-flange-r">
+    <rect class="fm-plate" x="361.81" y="293.9" width="34.58" height="145.12"/>
+
+    <g clip-path="url(#fm-clip-r)">
+      <rect class="fm-empty" x="361.81" y="319.52" width="34.58" height="93.39"/>
+      <rect class="fm-dry"   x="361.81" y="319.52" width="34.58" height="15"/>
+
+      <g class="fm-lvl" style="--fm-h:93.39; --fm-l:var(--fm-level-right)">
+        <g class="fm-wav" style="--fm-ph:-1.8s">
+          <g class="fm-bob">
+            <use class="fm-crest" href="#fm-wave" x="361.81" y="317.02"/>
+            <use class="fm-water" href="#fm-wave" x="361.81" y="319.52"/>
+          </g>
+        </g>
+      </g>
+
+      <rect class="fm-deep" x="361.81" y="386.41" width="34.58" height="26.5"/>
+    </g>
+
+    <rect class="fm-sh-1" x="361.81" y="293.9"  width="12.86" height="145.12"/>
+    <rect class="fm-sh-1" x="361.81" y="371.11" width="34.58" height="31.97"/>
+    <rect class="fm-sh-3" x="361.81" y="403.08" width="34.58" height="35.94"/>
+  </g>
+
+    <!-- 60-gauge.svg -->
+  <!-- PART: gauge. Yoke bracket, bezel, dial face.
+       Dial centre (268.27, 170.57) - derived from the tick ring, not from the
+       decorative screw at y=198.31. Face r=78.03, bezel r=96.47. -->
+  <g class="fm-gauge">
+    <path class="fm-yoke"  d="M322.779 278.2H210.699C195.189 278.2 182.629 265.63 182.629 250.13V201.36H350.849V250.13C350.849 265.63 338.289 278.2 322.779 278.2Z"/>
+    <circle class="fm-bezel" cx="268.27" cy="170.57" r="96.47"/>
+    <circle class="fm-face"  cx="268.27" cy="170.57" r="78.03"/>
+  </g>
+
+    <!-- 70-scale.svg -->
+  <!-- PART: scale. 240deg sweep, -120deg (value 0) .. +120deg (value 100),
+       pivoting on the dial centre 268.27,170.57 derived from the tick ring.
+       Ticks are the original artwork, untouched, at r~54.
+       Track and progress ride at r=66; arc length = 276.4602.
+
+       The needle pivots at the dial centre and reaches r=52, so its tip lands
+       just inside the tick ring. Its lowest reach at the sweep extremes is
+       y=196.6, which is why the readout window sits at y=193 and below: the
+       needle can never cross it at any value. -->
+  <g class="fm-scale">
+    <g class="fm-ticks">
+      <path d="M274.399 103.49H262.129V125.89H274.399V103.49Z"/>
+      <path d="M215.229 130.01L209.089 140.63L228.499 151.83L234.629 141.21L215.229 130.01Z"/>
+      <path d="M208.129 195.35L214.259 205.98L233.659 194.77L227.529 184.15L208.129 195.35Z"/>
+      <path d="M321.309 207.65L327.439 197.03L308.039 185.83L301.899 196.45L321.309 207.65Z"/>
+      <path d="M328.409 142.31L322.269 131.68L302.869 142.89L309.009 153.51L328.409 142.31Z"/>
+    </g>
+
+    <path class="fm-track"   d="M211.112,203.57 A66,66 0 1 1 325.428,203.57"/>
+    <path class="fm-arc-val" d="M211.112,203.57 A66,66 0 1 1 325.428,203.57"/>
+
+    <!-- Tapered needle with a counterweight tail, drawn at 0deg. CSS rotates it. -->
+    <g class="fm-pointer">
+      <path class="fm-needle" d="M264.77,186.57 L262.77,170.57 L266.67,118.57 L269.87,118.57 L273.77,170.57 L271.77,186.57 Z"/>
+    </g>
+    <circle class="fm-hub"     cx="268.27" cy="170.57" r="9.5"/>
+    <circle class="fm-hub-cap" cx="268.27" cy="170.57" r="3.6"/>
+  </g>
+
+    <!-- 80-readout.svg -->
+  <!-- PART: readout ("the monitor"). An inset window in the lower dial, below
+       the needle's reach (the needle bottoms out at y=196.6 at the sweep
+       extremes, and is 38.9 units off-axis by then, so it clears the 72-wide
+       window at y=193 whatever the value). Unit sits on the face beneath it.
+
+       Default path (zero JS): foreignObject whose number resolves as
+       var fm-text (a quoted string) when set, else counter(fm-display).
+       One CSS variable drives the digits, the needle, the arc and the water.
+
+       Fallback path: data-readout="svg" swaps in the text nodes below, whose
+       textContent you set. foreignObject does not render when the file is used
+       as an img src or a CSS background; SVG text does. -->
+
+
+    <!-- 90-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its own.
+       The loading dots sit inside the LCD window at y=206, below the needle's
+       lowest reach (y=196.6), so the sweeping needle never crosses them.
+       The error glyph takes the dial centre, where the needle and hub are
+       hidden for that state - a dead instrument shows no reading. -->
+  <g class="fm-overlay">
+    <!-- Alarm halo, revealed on high + error. -->
+    <circle class="fm-halo" cx="268.27" cy="170.57" r="103.5"/>
+
+    <!-- Loading: three dots in the readout window. -->
+    <g class="fm-glyph-load">
+      <circle cx="252.27" cy="206" r="5" style="--fm-d:0s"/>
+      <circle cx="268.27" cy="206" r="5" style="--fm-d:.16s"/>
+      <circle cx="284.27" cy="206" r="5" style="--fm-d:.32s"/>
+    </g>
+
+    <!-- Error: exclamation on the dial centre. -->
+    <g class="fm-glyph-error">
+      <rect x="261.27" y="132.57" width="14" height="42" rx="7"/>
+      <circle cx="268.27" cy="190.57" r="8"/>
+    </g>
+
+    <!-- Disabled: slash across the dial. -->
+    <g class="fm-glyph-disabled">
+      <rect x="262.27" y="88.57" width="12" height="164" rx="6"
+            transform="rotate(45 268.27 170.57)"/>
+    </g>
+  </g>
+  </g>
+</svg>

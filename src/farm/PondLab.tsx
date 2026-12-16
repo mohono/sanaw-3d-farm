@@ -2,7 +2,6 @@ import { Near } from "../kit/scene";
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { BackSide, Color, Fog, MathUtils } from "three";
-import { Meter } from "../tour/Meter";
 import { Camera, Motion, Rotor, Solid, Stream, amber, blue, ink, ivory, steel, teal, type Model } from "../showcase/model";
 import { dock, pond, pondCentre, reservoir } from "./layout";
 import { tip } from "./fishSim";
@@ -10,15 +9,9 @@ import { pondAt } from "./pondSim";
 import { pondTime } from "./pondClock";
 
 const deck = reservoir.crest + .06;
-const chemistry = dock.x+3, biomass = dock.x+7.35;
+const chemistry = dock.x+3;
 
 function lab(m: Model) {
-  for (const x of [chemistry,biomass]) {
-    m.rod(steel,[x,deck,186.87],[x,4.35,186.87],.048);
-    m.box(ivory,x,4,186.91,1.39,.94,.18);
-    m.box(teal,x,4.48,186.97,1.46,.06,.47);
-    m.box(ink,x,4,187,1.3,.86,.06);
-  }
   m.box(steel,chemistry,3.43,187.33,1.45,.06,.52);
   m.box(steel,chemistry,3.05,187.33,1.4,.78,.5);
   for (const [i,c] of [teal,blue,amber,"#dd7e59","#a9db7c"].entries()) {
@@ -26,7 +19,7 @@ function lab(m: Model) {
     m.rod(ivory,[x,3.46,187.39],[x,3.68,187.39],.052);
     m.rod(c,[x,3.46,187.39],[x,3.62,187.39],.054);
     m.rod(ink,[x,3.68,187.39],[x,3.73,187.39],.055);
-    m.rod(ink,[x,3.9,186.82],[x,2.4,186.28],.012);
+    m.rod(ink,[x,3.4,187.15],[x,2.4,186.28],.012);
     m.rod(steel,[x,2.4,186.28],[x,1.56,186.28],.046);
     m.rod(c,[x,2.32,186.28],[x,2.46,186.28],.053);
   }
@@ -58,7 +51,6 @@ function filter(m: Model) {
   m.rod(ink,[-46,1.4,196.7],[-46,3.35,196.7],.1);
   m.rod(ink,[-46,3.35,196.7],[-52,3.35,196.7],.1);
   m.disc(blue,-49.73,2.39,198.37,.29,.85);
-  m.box(steel,-49.66,3.81,198.25,1.01,.68,.15);
 }
 
 function Underwater({base}: {base:number}) {
@@ -86,15 +78,12 @@ export function PondLab({base}:{base:number}) {
     <Underwater base={base}/>
     <Near rect={{x0:-53,x1:-29,z0:180,z1:202}} r={90}>
       <Solid build={lab}/>
-      <Meter position={[chemistry,4,187.033]} width={1.28} station="chemistry" />
-      <Meter position={[biomass,4,187.033]} width={1.28} station="growth" input={pondTime} />
       <Camera at={[tip+.34,1.47,188.7]} yaw={1.02} tilt={-.06}/>
       <Motion at={[tip+.24,deck+.37,188]} run={o=>{o.rotation.y=pondAt(pondTime()).feeding ? pondTime()*21 : 0;}}>
         <Solid build={m=>{m.box(amber,0,.014,0,.48,.032,.045);m.box(amber,0,.014,0,.045,.032,.48);}}/>
       </Motion>
       <Solid build={filter}/>
       <Rotor at={[-49.73,2.39,198.82]} rate={t=>t*8} size={1.38}/>
-      <Meter position={[-49.66,3.81,198.33]} width={.92} station="filterPump" />
       <Stream count={62} color="#b4e8e7" radius={.036} move={(o,i,t)=>{
         const u=(i/62+t*1.95)%1;
         o.position.set(-46+.066*Math.sin(i*8),2.88-.83*u*u,197.7+.065*Math.cos(i*13));

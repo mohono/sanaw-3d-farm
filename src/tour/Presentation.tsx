@@ -1,10 +1,13 @@
+import { IntroStill } from "./NetworkDashboard";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEventHandler } from "react";
 import { RTL, local, t } from "../story/lang";
 import { stateAt } from "../story/cues";
 import { demonstration } from "../story/now";
 import { tourLink } from "./flag";
 import { chooseFull } from "./lite";
-import { Architecture } from "./Illustration";
+import { Introduction, OfficeStill } from "./Introduction";
+import { LiveDemo } from "./LiveDemo";
+import { demos } from "./telemetry";
 import { shots, frameId } from "./shots";
 import { engineering } from "./engineering";
 import { clipsFor, type Clip } from "./media";
@@ -79,7 +82,7 @@ function Details({ step, pause }: { step: Step; pause: () => void }) {
         const device = registry.find((d) => d.id === id)!;
         return (
           <section key={id}>
-            <strong>{id === 109 ? "DS18B20" : id === 87 ? say("توسعه‌دهنده", "Extender") : t(device.label)}</strong>
+            <strong>{id === 109 ? "DS18B20" : t(device.label)}</strong>
             <code dir="ltr">
               cmdStructure {id} · {device.command} ({device.cmdId})
             </code>
@@ -118,36 +121,19 @@ function Player({
   useLayoutEffect(() => {
     demonstration.state = stateAt(clip.rec.cues, 0);
     const video = ref.current;
-    if (!clip.widget && video) {
+    if (video) {
       // Skip the shared menu navigation so the close-up opens on the selected screen.
       if (clip.id === "office-map") video.currentTime = 13;
       if (clip.id === "office-dashboards") video.currentTime = 22;
       demonstration.video = video;
     }
-    let callback = 0;
-    if (clip.widget && video) {
-      demonstration.widgetFrame = 0;
-      if (video.requestVideoFrameCallback) {
-        const update: VideoFrameRequestCallback = (_, frame) => {
-          demonstration.widgetFrame = Math.floor(frame.mediaTime);
-          callback = video.requestVideoFrameCallback(update);
-        };
-        callback = video.requestVideoFrameCallback(update);
-      }
-    }
     return () => {
-      if (callback) video?.cancelVideoFrameCallback(callback);
       demonstration.video = undefined;
-      demonstration.widgetFrame = undefined;
       demonstration.state = undefined;
     };
-  }, [clip.id, clip.rec, clip.widget]);
+  }, [clip.id, clip.rec]);
   const sync = () => {
     if (!ref.current || demonstration.clip !== clip.id) return;
-    if (clip.widget) {
-      if (!ref.current.requestVideoFrameCallback) demonstration.widgetFrame = Math.floor(ref.current.currentTime);
-      return;
-    }
     const state = stateAt(clip.rec.cues, ref.current.currentTime);
     demonstration.state = state;
     setReading(state.reading ?? "");
@@ -163,8 +149,7 @@ function Player({
       <video
         ref={ref}
         lang={clip.lang}
-        className={clip.widget ? "widget" : ""}
-        controls={!clip.widget}
+        controls
         muted
         autoPlay
         playsInline
@@ -270,15 +255,25 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
   const [selected, setSelected] = useState(0);
   const [ended, setEnded] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [subject, setSubject] = useState(0);
+  const [subject, setSubject] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("at") === "platform") return 4;
+    const scene = Number(params.get("scene"));
+    return index === 0 && Number.isInteger(scene) && scene >= 1 && scene <= shots.overview.length ? scene - 1 : 0;
+  });
+  const [updated, setUpdated] = useState(false);
   const [playing, setPlaying] = useState(true);
   const [frozen, setFrozen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const step = steps[index],
     last = index === steps.length - 1;
+  const intro = step.id === "overview";
   const clips = clipsFor(step, subject);
   const sequence = shots[step.id];
   const shot = sequence[subject];
+  // The two fan captures show the stopped and running machine.
+  const still = intro && subject >= 6 ? (updated ? 7 : 6) : subject;
+  const demo = demos[step.id + "/" + subject];
   const activeTopic = step.topics.findIndex((item) => item.number === shot.topic);
   const clip = clips.at(selected);
   const [arrived, setArrived] = useState(false);
@@ -304,7 +299,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
 
   function focus(n: number, run = false) {
     setFrozen(false);
-    setPlaying(run);
+    setPlaying(run || intro);
     if (!run) setAutomatic(false);
     setSubject(n);
     setSelected(0);
@@ -329,6 +324,8 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
     demonstration.arrive = illustrated ? undefined : () => setArrived(true);
     const url = new URL(location.href);
     url.searchParams.set("at", step.id);
+    if (intro && subject) url.searchParams.set("scene", String(subject + 1));
+    else url.searchParams.delete("scene");
     history.replaceState(null, "", url);
     return () => {
       demonstration.step = "";
@@ -371,13 +368,22 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
     return () => window.removeEventListener("keydown", key);
   }, [menu, index]);
 
+  function advance() {
+    if (subject + 1 < sequence.length) focus(subject + 1, true);
+    else if (automatic && !last) go(index + 1, true);
+    else {
+      setPlaying(false);
+      setAutomatic(false);
+    }
+  }
+
   // Play the subjects once in manual mode. Only autoplay crosses a step boundary.
   const elapsed = useRef(0);
   useLayoutEffect(() => {
     elapsed.current = 0;
   }, [revision, subject, selected]);
   useEffect(() => {
-    if (!showing || !playing) return;
+    if (intro || !showing || !playing) return;
     const topic = step.topics[activeTopic];
     const visits = sequence.filter((s) => s.topic === shot.topic).length;
     const read = t(topic.detail).split(/\s+/).length / 2.4 + 2;
@@ -386,18 +392,9 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
       if (document.hidden) return;
       elapsed.current += 0.25;
       if (clip && !ended && elapsed.current < clip.rec.duration + 2) return;
-      if (clip?.widget && clips[selected + 1]?.widget) {
-        setSelected(selected + 1);
-        setEnded(false);
-        return;
-      }
+      if (demo && !ended) return;
       if (elapsed.current < duration) return;
-      if (subject + 1 < sequence.length) focus(subject + 1, true);
-      else if (automatic && !last) go(index + 1, true);
-      else {
-        setPlaying(false);
-        setAutomatic(false);
-      }
+      advance();
     }, 250);
     return () => clearInterval(timer);
   }, [
@@ -433,8 +430,9 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
     pause();
     panel.current?.querySelector("video")?.pause();
   }
-  const finished = !playing && !frozen && subject + 1 === sequence.length;
-  const control = playing ? say("مکث", "Pause") : finished ? say("پخش دوباره", "Replay") : say("ادامه", "Resume");
+  const finished = !playing && !frozen && (!demo || ended) && subject + 1 === sequence.length;
+  const running = playing || (!frozen && !!demo && !ended);
+  const control = running ? say("مکث", "Pause") : finished ? say("پخش دوباره", "Replay") : say("ادامه", "Resume");
 
   function topicCard(i: number) {
     const item = step.topics[i];
@@ -464,7 +462,9 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
   return (
     <>
       <div className="vista" data-step={step.id} data-subject={subject} data-moving={!showing}>
-        {illustrated && <Still id={frameId(step.id, subject)} title={t(shot)} />}
+        {illustrated && <Still id={frameId(step.id, still)} title={t(shot)} />}
+        {illustrated && intro && subject === 5 && <OfficeStill delivered={updated} />}
+        {illustrated && intro && [0, 1, 3, 4].includes(subject) && <IntroStill shot={shot} />}
         {!illustrated && (
           <>
             <canvas className="annotation" hidden aria-hidden />
@@ -483,12 +483,12 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
           <button
             aria-label={control}
             title={control}
-            onClick={() => (playing ? stop() : finished ? go(index) : resume(false))}
+            onClick={() => (running ? stop() : finished ? go(index) : resume(false))}
           >
-            {playing ? "Ⅱ" : finished ? "↻" : "▶"}
+            {running ? "Ⅱ" : finished ? "↻" : "▶"}
           </button>
           <select
-            aria-label={say("نمای سه‌بعدی", "Camera subject")}
+            aria-label={intro ? say("انتخاب صحنه", "Introduction scene") : say("نمای سه‌بعدی", "Camera subject")}
             value={subject}
             onChange={(e) => {
               focus(+e.target.value);
@@ -531,7 +531,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
           </a>
         </header>
         <progress value={index + 1} max={steps.length} aria-label={say("پیشرفت تور", "Tour progress")} />
-        <div className="guide-body" key={revision} ref={panel}>
+        <div className={"guide-body" + (demo || intro ? " has-device" : "")} key={revision} ref={panel}>
           <section className="explanation" aria-labelledby="step-title">
             <div className="heading">
               <div className="section-name">
@@ -546,9 +546,35 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
               </h1>
               <Farmland />
             </div>
-            {topicCard(activeTopic)}
+            {!demo && !intro && topicCard(activeTopic)}
           </section>
-          {!clip && <Example step={step.id} topic={shot.topic} />}
+          {intro && (
+            <Introduction
+              setStill={setUpdated}
+              key={subject}
+              scene={subject}
+              ready={ready || !!illustrated}
+              arrived={!!showing}
+              playing={playing && !frozen}
+              done={advance}
+            />
+          )}
+          {demo && (
+            <LiveDemo
+              key={step.id + subject}
+              demo={demo}
+              ready={!!showing}
+              frozen={frozen}
+              done={() => setEnded(true)}
+              retry={() => {
+                setPlaying(false);
+                setAutomatic(false);
+                setFrozen(false);
+                setEnded(false);
+              }}
+            />
+          )}
+          {!intro && !clip && !demo && <Example step={step.id} topic={shot.topic} />}
           {clip && (
             <section className="demo" data-channel={clip.id}>
               <div className="demo-title">
@@ -596,40 +622,15 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
                   }}
                 />
               ) : (
-                <img className={clip.widget ? "widget" : ""} src={clip.path + ".webp"} alt={t(clip.title)} />
-              )}
-              {clip.widget && (
-                <div className="clip-tools">
-                  <span>{say("داده‌های شبیه‌سازی‌شده", "Simulated device data")}</span>
-                  {clips[1]?.widget &&
-                    clips.map(
-                      (item, i) =>
-                        item.widget && (
-                          <button
-                            key={item.id}
-                            className="channel-dot"
-                            title={t(item.title)}
-                            aria-label={t(item.title)}
-                            aria-pressed={i === selected}
-                            onClick={() => chooseClip(i)}
-                          />
-                        ),
-                    )}
-                  <button
-                    className="clip-replay"
-                    aria-label={say("پخش دوبارهٔ ویدئو", "Replay recording")}
-                    onClick={() => chooseClip(selected)}
-                  >
-                    <Icon name="replay" />
-                  </button>
-                </div>
+                <img src={clip.path + ".webp"} alt={t(clip.title)} />
               )}
             </section>
           )}
+          {(demo || intro) && topicCard(activeTopic)}
           {step.topics.length > 1 && (
             <div className="topic-stack">{step.topics.map((_, i) => i !== activeTopic && topicCard(i))}</div>
           )}
-          {step.id === "hardware" && <Architecture />}
+
           <Details step={step} pause={stop} />
         </div>
         <footer>

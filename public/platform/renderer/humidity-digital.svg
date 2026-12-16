@@ -1,0 +1,426 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 537 538" width="537" height="538"
+     data-icon="humidity" data-state="normal" role="img" aria-labelledby="hy-title hy-desc"
+     style="--hy-value:0;--hy-display:0">
+  <title id="hy-title">Humidity</title>
+  <desc id="hy-desc">Combined thermo-hygrometer: the thermometer column reads temperature with its number in the bulb, the droplet reads humidity with its number on a lens inside the drop, each from its own value.</desc>
+  <style>
+  /* ============================================================================
+     humidity - stateful, TWO-value-reactive icon (thermo-hygrometer)
+     Contract:
+       data-icon="humidity"    required on the root svg element
+       data-state=            inactive | low | normal | high | loading | error | disabled
+       data-theme=            light | dark          (omit to follow the OS)
+       data-readout="svg"     swap the foreignObject readout for SVG text nodes
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --hy-value             0..100  humidity headline; also feeds both instruments
+                              when --hy-temp / --hy-humidity are unset
+       --hy-humidity          0..100  the droplet fill and the number inside the drop
+       --hy-temp              0..100  the thermometer column and the number in the bulb
+       --hy-display           integer fallback for both numbers
+       --hy-humidity-display  integer for the drop number
+       --hy-temp-display      integer for the bulb number
+       --hy-hum-text / --hy-temp-text   quoted string, overrides a number
+       --hy-hum-unit / --hy-temp-unit   quoted string appended after the number,
+                              defaults "%" (drop) and "°" (bulb) - set "°C" / "°F"
+     ==========================================================================*/
+
+  [data-icon="humidity"] {
+    /* Two values in. Each instrument reads its own derived fraction; both fall
+       back to --hy-value so a widget that only knows the shared single-value
+       contract still drives the icon. States that clamp the reading (inactive,
+       error, disabled, loading) pin BOTH fractions. */
+    --hy-hum-fill:  clamp(0, calc(var(--hy-humidity, var(--hy-value, 0)) / 100), 1);
+    --hy-temp-fill: clamp(0, calc(var(--hy-temp, var(--hy-value, 50)) / 100), 1);
+
+    --hy-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ------------------------------------------------------- */
+    --hy-bg-1: #ECF1F9;        --hy-bg-2: #F3F6FB;
+    /* Glass and droplet shell are STRUCTURE - cool neutral tints, never a state
+       accent, so the fluid inside stays the thing that indicates. */
+    --hy-glass-c: #CFE6F4;     --hy-glass-sh-c: rgba(12,26,54,.07);
+    --hy-bore-c: #E3EEF7;      --hy-tick-c: rgba(20,34,60,.28);
+    --hy-crest-c: rgba(255,255,255,.60);
+    --hy-drop-glass-c: #DBEAF3; --hy-drop-rim-c: rgba(12,26,54,.16);
+    --hy-cond-c: rgba(120,170,220,.72);
+    --hy-lcd-bg: #DCE6F3;
+    --hy-ink: #20223B;        --hy-ink-dim: #77809A;
+
+    /* motion - every state retunes these; speed carries load. */
+    --hy-bob-dur: 2.8s;  --hy-bob-amp: 1;
+    --hy-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="humidity"]:not([data-theme="light"]) {
+      --hy-bg-1: #12161F;        --hy-bg-2: #181D28;
+      --hy-glass-c: #26333F;     --hy-glass-sh-c: rgba(0,0,0,.28);
+      --hy-bore-c: #1B2531;      --hy-tick-c: rgba(190,210,235,.24);
+      --hy-crest-c: rgba(255,255,255,.42);
+      --hy-drop-glass-c: #1B2530; --hy-drop-rim-c: rgba(0,0,0,.42);
+      --hy-cond-c: rgba(210,230,245,.34);
+      --hy-lcd-bg: #0F1420;
+      --hy-ink: #EDF2FC;        --hy-ink-dim: #8590AB;
+    }
+  }
+  [data-icon="humidity"][data-theme="dark"] {
+    --hy-bg-1: #12161F;        --hy-bg-2: #181D28;
+    --hy-glass-c: #26333F;     --hy-glass-sh-c: rgba(0,0,0,.28);
+    --hy-bore-c: #1B2531;      --hy-tick-c: rgba(190,210,235,.24);
+    --hy-crest-c: rgba(255,255,255,.42);
+    --hy-drop-glass-c: #1B2530; --hy-drop-rim-c: rgba(0,0,0,.42);
+    --hy-cond-c: rgba(210,230,245,.34);
+    --hy-lcd-bg: #0F1420;
+    --hy-ink: #EDF2FC;        --hy-ink-dim: #8590AB;
+  }
+
+  /* --- paint --------------------------------------------------------------- */
+  .hy-bg-1       { fill: var(--hy-bg-1); }
+  .hy-bg-2       { fill: var(--hy-bg-2); }
+  .hy-glass      { fill: var(--hy-glass-c); }
+  .hy-glass-sh   { fill: var(--hy-glass-sh-c); }
+  .hy-bore-c     { fill: var(--hy-bore-c); }
+  .hy-tick       { fill: var(--hy-tick-c); }
+  .hy-fluid      { fill: var(--hy-accent); }
+  .hy-drop-fill  { fill: var(--hy-accent); }
+  .hy-crest      { fill: var(--hy-crest-c); }
+  .hy-drop-glass { fill: var(--hy-drop-glass-c); }
+  .hy-drop-rim   { fill: none; stroke: var(--hy-drop-rim-c); stroke-width: 4; }
+  .hy-lcd-plate,
+  .hy-drop-cap   { fill: var(--hy-lcd-bg); }
+  .hy-cap-rim,
+  .hy-drop-cap-rim { fill: none; stroke: var(--hy-accent); stroke-width: 3; }
+
+  /* --- fluid level ----------------------------------------------------------
+     --hy-h (travel) and --hy-lf (0..1 fraction) are set per surface in the
+     parts: the column binds --hy-lf to --hy-temp-fill, the droplet to
+     --hy-hum-fill. hy-lvl carries the value shift with a transition, hy-bob the
+     idle wobble nested inside it so the transforms compose. */
+  .hy-lvl {
+    transform: translateY(calc((1 - var(--hy-lf, 0)) * var(--hy-h, 0) * 1px));
+    transition: transform .7s var(--hy-ease);
+  }
+  .hy-bob { animation: hy-bob var(--hy-bob-dur) ease-in-out infinite; }
+  @keyframes hy-bob {
+    0%, 100% { transform: translateY(calc(var(--hy-bob-amp) * -1px)); }
+    50%      { transform: translateY(calc(var(--hy-bob-amp) * 1.4px)); }
+  }
+
+  /* --- readout -----------------------------------------------------------------
+     Two numbers, one per instrument: hy-num (temperature) on the bulb plate,
+     hy-dnum (humidity) on the lens inside the drop. Both foreignObjects, so the
+     HOST page's CSS reaches them - reset the subtree first: "all: initial"
+     deliberately does not touch custom properties, so the hy- vars still inherit
+     in. Keep this rule at specificity (0,1,0) and ABOVE the specific rules so
+     those win on source order. */
+  .hy-lcd-in,
+  .hy-lcd-in > * { all: initial; font-family: var(--hy-font); display: block; }
+  .hy-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .hy-lcd, .hy-drop-lcd { transition: opacity .25s linear; overflow: hidden; }
+  .hy-num {
+    counter-reset: hyt var(--hy-temp-display, var(--hy-display, 0));
+    font-size: 29px; font-weight: 700; letter-spacing: -.6px;
+    color: var(--hy-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .hy-num::after { content: var(--hy-temp-text, counter(hyt) var(--hy-temp-unit, "°")); }
+  .hy-dnum {
+    counter-reset: hyh var(--hy-humidity-display, var(--hy-display, 0));
+    font-size: 21px; font-weight: 700; letter-spacing: -.4px;
+    color: var(--hy-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .hy-dnum::after { content: var(--hy-hum-text, counter(hyh) var(--hy-hum-unit, "%")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; these do. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .hy-num-svg, .hy-dnum-svg { display: none; font-family: var(--hy-font); fill: var(--hy-ink); }
+  .hy-num-svg  { font-size: 29px; font-weight: 700; letter-spacing: -.6px; }
+  .hy-dnum-svg { font-size: 21px; font-weight: 700; letter-spacing: -.4px; }
+  [data-icon="humidity"][data-readout="svg"] .hy-lcd,
+  [data-icon="humidity"][data-readout="svg"] .hy-drop-lcd { display: none; }
+  [data-icon="humidity"][data-readout="svg"] .hy-num-svg,
+  [data-icon="humidity"][data-readout="svg"] .hy-dnum-svg { display: block; }
+
+  /* --- overlays ---------------------------------------------------------------- */
+  .hy-halo { fill: none; stroke: var(--hy-accent); stroke-width: 4; opacity: 0; }
+  .hy-cond { display: none; }
+  .hy-cond ellipse { fill: var(--hy-cond-c); }
+  .hy-glyph-load, .hy-glyph-error, .hy-glyph-disabled { display: none; }
+  .hy-glyph-load circle   { fill: var(--hy-accent); }
+  .hy-glyph-error > *     { fill: var(--hy-accent); }
+  .hy-glyph-disabled rect { fill: var(--hy-ink-dim); opacity: .85; }
+
+  /* ============================== STATES ==================================== */
+
+  [data-icon="humidity"][data-state="inactive"] {
+    --hy-accent: #8C9ECF; --hy-temp-fill: .10; --hy-hum-fill: .06;
+    --hy-bob-dur: 6.5s; --hy-bob-amp: .5;
+  }
+
+  [data-icon="humidity"][data-state="low"] {
+    --hy-accent: #0EA5E9;
+    --hy-bob-dur: 3.6s; --hy-bob-amp: .8;
+  }
+
+  [data-icon="humidity"][data-state="normal"] {
+    --hy-accent: #3765FC;
+    --hy-bob-dur: 2.8s;
+  }
+
+  [data-icon="humidity"][data-state="high"] {
+    --hy-accent: #F59E0B;
+    --hy-bob-dur: 1.4s; --hy-bob-amp: 2;
+  }
+  [data-icon="humidity"][data-state="high"] .hy-cond { display: block; }
+  [data-icon="humidity"][data-state="high"] .hy-cond ellipse {
+    animation: hy-drip 2.2s ease-in infinite; animation-delay: var(--hy-d);
+  }
+  [data-icon="humidity"][data-state="high"] .hy-halo {
+    animation: hy-halo 1.5s ease-out infinite;
+  }
+
+  /* loading = awaiting telemetry: surfaces drift, readout hidden, dots glyph. */
+  [data-icon="humidity"][data-state="loading"] {
+    --hy-accent: #3765FC; --hy-temp-fill: .5; --hy-hum-fill: .5;
+    --hy-bob-dur: 1.8s;
+  }
+  [data-icon="humidity"][data-state="loading"] .hy-lcd,
+  [data-icon="humidity"][data-state="loading"] .hy-drop-lcd,
+  [data-icon="humidity"][data-state="loading"] .hy-num-svg,
+  [data-icon="humidity"][data-state="loading"] .hy-dnum-svg { opacity: 0; }
+  [data-icon="humidity"][data-state="loading"] .hy-glyph-load { display: block; }
+  [data-icon="humidity"][data-state="loading"] .hy-glyph-load circle {
+    animation: hy-dots 1.05s ease-in-out infinite; animation-delay: var(--hy-d);
+  }
+  [data-icon="humidity"][data-state="loading"] .hy-lvl {
+    transition: none; animation: hy-drift 2.6s ease-in-out infinite;
+  }
+
+  /* error = sensor fault: no reading, red mark and halo. */
+  [data-icon="humidity"][data-state="error"] {
+    --hy-accent: #EF4444; --hy-temp-fill: .06; --hy-hum-fill: .05;
+    --hy-bob-dur: 5s; --hy-bob-amp: .4;
+  }
+  [data-icon="humidity"][data-state="error"] .hy-lcd,
+  [data-icon="humidity"][data-state="error"] .hy-drop-lcd,
+  [data-icon="humidity"][data-state="error"] .hy-num-svg,
+  [data-icon="humidity"][data-state="error"] .hy-dnum-svg { opacity: 0; }
+  [data-icon="humidity"][data-state="error"] .hy-glyph-error {
+    display: block; animation: hy-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="humidity"][data-state="error"] .hy-halo {
+    animation: hy-halo 1.15s ease-out infinite;
+  }
+
+  [data-icon="humidity"][data-state="disabled"] {
+    --hy-accent: #B8C2D4; --hy-temp-fill: .32; --hy-hum-fill: .18;
+  }
+  [data-icon="humidity"][data-state="disabled"] .hy-root { filter: grayscale(.9); opacity: .48; }
+  [data-icon="humidity"][data-state="disabled"] .hy-lcd,
+  [data-icon="humidity"][data-state="disabled"] .hy-drop-lcd,
+  [data-icon="humidity"][data-state="disabled"] .hy-num-svg,
+  [data-icon="humidity"][data-state="disabled"] .hy-dnum-svg { opacity: .5; }
+  [data-icon="humidity"][data-state="disabled"] .hy-glyph-disabled { display: block; }
+  [data-icon="humidity"][data-state="disabled"] * { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes hy-drift {
+    0%, 100% { transform: translateY(calc((1 - var(--hy-lf, 0)) * var(--hy-h, 0) * 1px)); }
+    50%      { transform: translateY(calc((1 - var(--hy-lf, 0)) * var(--hy-h, 0) * 1px - 7px)); }
+  }
+  @keyframes hy-dots {
+    0%, 100% { transform: translateY(0); opacity: .35; }
+    40%      { transform: translateY(-6px); opacity: 1; }
+  }
+  @keyframes hy-drip {
+    0%   { transform: translateY(0); opacity: 0; }
+    15%  { opacity: 1; }
+    80%  { opacity: .7; }
+    100% { transform: translateY(46px); opacity: 0; }
+  }
+  @keyframes hy-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes hy-halo  { 0% { opacity: .5; r: 96; } 100% { opacity: 0; r: 122; } }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="humidity"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read without motion. */
+    [data-icon="humidity"][data-state="loading"] .hy-glyph-load circle { opacity: 1; }
+    [data-icon="humidity"][data-state="high"]  .hy-halo,
+    [data-icon="humidity"][data-state="error"] .hy-halo { opacity: .4; }
+    /* Beads that cannot drip read as spots - drop them. */
+    [data-icon="humidity"][data-state="high"] .hy-cond { display: none; }
+  }
+  </style>
+  <g class="hy-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs. Every id carries the hy- prefix so this icon can share a page
+       with the fm-, ev-, cf- and hy- icons without url reference collisions.
+       hy-bore  clips the thermometer fluid (temperature) to the capillary.
+       hy-drop  clips the droplet fill (humidity) to the teardrop.
+       Both clip shapes are the untouched source paths, shared with humidity. -->
+  <defs>
+    <clipPath id="hy-bore">
+      <path d="M229 375.09H224.93C217.71 375.09 211.85 369.24 211.85 362.02V131.3C211.85 124.08 217.71 118.22 224.93 118.22H229C236.22 118.22 242.08 124.08 242.08 131.3V362.02C242.08 369.24 236.22 375.09 229 375.09Z"/>
+    </clipPath>
+    <clipPath id="hy-drop">
+      <path d="M325.83 145.09C325.83 145.09 386.27 201.64 386.27 265.97C386.27 299.35 359.21 326.41 325.83 326.41C292.45 326.41 265.39 299.35 265.39 265.97C265.39 201.64 325.83 145.09 325.83 145.09Z"/>
+    </clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. Two discs, untouched geometry, shared with the icon family. -->
+  <g class="hy-backdrop">
+    <path class="hy-bg-1" d="M536.59 269.03C536.59 417.14 416.52 537.2 268.41 537.2C120.3 537.2 0.239746 417.14 0.239746 269.03C0.239746 120.92 120.3 0.849609 268.41 0.849609C416.52 0.849609 536.59 120.92 536.59 269.03Z"/>
+    <path class="hy-bg-2" d="M512.48 269.03C512.48 403.82 403.21 513.09 268.42 513.09C133.62 513.09 24.3496 403.82 24.3496 269.03C24.3496 207.76 46.9296 151.76 84.2196 108.9C90.1063 102.127 96.3529 95.697 102.96 89.6104C146.44 49.4804 204.57 24.96 268.42 24.96C332.27 24.96 390.39 49.4804 433.88 89.6104C440.473 95.697 446.72 102.127 452.62 108.9C489.9 151.76 512.48 207.76 512.48 269.03Z"/>
+  </g>
+
+    <!-- 20-glass.svg -->
+  <!-- PART: glass. The thermometer body, source geometry verbatim (shared with
+       humidity). Structure, painted a neutral cool tone (hy-glass-c), never the
+       state accent - the fluid inside is the temperature indicator. hy-glass-sh
+       is the source's curved shading sliver, baked to an alpha overlay. -->
+  <path class="hy-glass" d="M302.52 375.09C302.52 416.82 268.69 450.64 226.96 450.64C185.24 450.64 151.41 416.82 151.41 375.09C151.41 350.38 163.28 328.43 181.63 314.65V133.33C181.63 108.3 201.93 88 226.96 88C239.48 88 250.81 93.0798 259.02 101.28C267.22 109.48 272.3 120.81 272.3 133.33V314.65C272.387 314.717 272.477 314.783 272.57 314.85C280.23 320.66 286.75 327.91 291.74 336.18C294.99 341.58 297.58 347.41 299.41 353.58C301.43 360.4 302.52 367.62 302.52 375.09Z"/>
+  <path class="hy-glass-sh" d="M272.3 198.17C261.73 218.96 253.84 242.82 253.84 267.67C253.84 285.79 260.82 302.32 272.3 314.81V294.05C267.89 285.66 265.39 276.11 265.39 265.97C265.39 252.43 268.07 239.24 272.3 226.84V198.17Z"/>
+
+    <!-- 30-bore.svg -->
+  <!-- PART: bore. The empty capillary channel plus five scale ticks spanning
+       the temperature travel band (y 112..320). Static structure, drawn before
+       the fluid so the liquid sits over the groove. -->
+  <g class="hy-bore">
+    <path class="hy-bore-c" d="M229 375.09H224.93C217.71 375.09 211.85 369.24 211.85 362.02V131.3C211.85 124.08 217.71 118.22 224.93 118.22H229C236.22 118.22 242.08 124.08 242.08 131.3V362.02C242.08 369.24 236.22 375.09 229 375.09Z"/>
+    <rect class="hy-tick" x="243" y="110.5" width="13" height="3" rx="1.5"/>
+    <rect class="hy-tick" x="243" y="162.5" width="13" height="3" rx="1.5"/>
+    <rect class="hy-tick" x="243" y="214.5" width="13" height="3" rx="1.5"/>
+    <rect class="hy-tick" x="243" y="266.5" width="13" height="3" rx="1.5"/>
+    <rect class="hy-tick" x="243" y="318.5" width="13" height="3" rx="1.5"/>
+  </g>
+
+    <!-- 40-fluid.svg -->
+  <!-- PART: fluid. TEMPERATURE. A full reservoir disc in the bulb (r 58 about
+       226.96,375.09) plus a column that rises inside the capillary. The column
+       group carries var hy-h (208, the travel) and var hy-lf bound to
+       var hy-temp-fill, and is shifted down by (1 - hy-lf) * hy-h: fill 1 puts
+       the surface at y112, fill 0 leaves just the reservoir at y320. Clipped to
+       hy-bore. hy-lvl carries the value shift with a transition, hy-bob the
+       idle wobble, hy-crest the bright meniscus. The droplet (part 50) reads
+       var hy-hum-fill the same way - two indicators, two values, one mechanism. -->
+  <circle class="hy-fluid" cx="226.96" cy="375.09" r="58"/>
+  <g clip-path="url(#hy-bore)">
+    <g class="hy-lvl" style="--hy-h:208; --hy-lf:var(--hy-temp-fill)">
+      <g class="hy-bob">
+        <rect class="hy-fluid" x="211.85" y="112" width="30.23" height="271"/>
+        <rect class="hy-crest" x="211.85" y="110" width="30.23" height="5"/>
+      </g>
+    </g>
+  </g>
+
+    <!-- 50-drop.svg -->
+  <!-- PART: drop. HUMIDITY. The bead's fill rises with var hy-hum-fill,
+       translated by (1 - hy-lf) * 181.32 and clipped to the teardrop.
+       hy-drop-glass is the shell - its own container token (hy-drop-glass-c),
+       distinct from hy-accent. hy-drop-rim is the source outline. hy-drop-cap
+       is an opaque lens disc at the fat centre of the bead (r 32) that hosts
+       the humidity readout: the fill rises BEHIND it, so the moving surface
+       never crosses the digits - the same reservoir-plus-plate trick the bulb
+       uses. hy-drop-cap-rim is a thin ring in the state accent. -->
+  <g class="hy-drop">
+    <path class="hy-drop-glass" d="M325.83 145.09C325.83 145.09 386.27 201.64 386.27 265.97C386.27 299.35 359.21 326.41 325.83 326.41C292.45 326.41 265.39 299.35 265.39 265.97C265.39 201.64 325.83 145.09 325.83 145.09Z"/>
+    <g clip-path="url(#hy-drop)">
+      <g class="hy-lvl" style="--hy-h:181.32; --hy-lf:var(--hy-hum-fill)">
+        <g class="hy-bob">
+          <rect class="hy-drop-fill" x="265.39" y="145.09" width="120.88" height="190"/>
+          <rect class="hy-crest" x="265.39" y="143" width="120.88" height="5"/>
+        </g>
+      </g>
+    </g>
+    <path class="hy-drop-rim" d="M325.83 145.09C325.83 145.09 386.27 201.64 386.27 265.97C386.27 299.35 359.21 326.41 325.83 326.41C292.45 326.41 265.39 299.35 265.39 265.97C265.39 201.64 325.83 145.09 325.83 145.09Z"/>
+    <circle class="hy-drop-cap" cx="325.83" cy="272" r="32"/>
+    <circle class="hy-drop-cap-rim" cx="325.83" cy="272" r="32"/>
+  </g>
+
+    <!-- 60-cap.svg -->
+  <!-- PART: cap. The readout plate recessed into the reservoir disc. hy-lcd-plate
+       is the two-line number well (r 50), hy-cap-rim a thin ring in the state
+       accent. The reservoir accent (r 58, from the fluid part) shows as a ring
+       around it, so the bulb still reads as a thermometer bulb. The column
+       never descends below y320, so both readout lines are clear of the moving
+       surface at every value. -->
+  <g class="hy-cap">
+    <circle class="hy-lcd-plate" cx="226.96" cy="375.09" r="50"/>
+    <circle class="hy-cap-rim" cx="226.96" cy="375.09" r="50"/>
+  </g>
+
+    <!-- 70-readout.svg -->
+  <!-- PART: readout. Two numbers, each on its own instrument:
+       hy-num  - TEMPERATURE, on the bulb plate. counter hy-temp-display (else
+                 hy-display), unit var hy-temp-unit default degree; hy-temp-text
+                 overrides.
+       hy-dnum - HUMIDITY, on the lens inside the drop. counter
+                 hy-humidity-display (else hy-display), unit var hy-hum-unit
+                 default "%"; hy-hum-text overrides.
+       hy-num-svg / hy-dnum-svg are the SVG-text fallback for img-src /
+       background use, shown only under data-readout="svg". The loading dots row
+       sits on the bulb centre - the slot the fault and disabled marks take. -->
+  <g class="hy-readout" data-digital-only="true">
+    <foreignObject class="hy-lcd" x="179.96" y="349.09" width="94" height="52">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="hy-lcd-in">
+        <div class="hy-num"></div>
+      </div>
+    </foreignObject>
+    <text id="hy-temp-text" class="hy-num-svg" x="226.96" y="377.09"
+          text-anchor="middle" dominant-baseline="central">0°</text>
+
+    <foreignObject class="hy-drop-lcd" x="290.83" y="252" width="70" height="40">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="hy-lcd-in">
+        <div class="hy-dnum"></div>
+      </div>
+    </foreignObject>
+    <text id="hy-hum-text" class="hy-dnum-svg" x="325.83" y="273"
+          text-anchor="middle" dominant-baseline="central">0%</text>
+
+    <g class="hy-glyph-load">
+      <circle cx="212.96" cy="375.09" r="4.5" style="--hy-d:0s"/>
+      <circle cx="226.96" cy="375.09" r="4.5" style="--hy-d:.16s"/>
+      <circle cx="240.96" cy="375.09" r="4.5" style="--hy-d:.32s"/>
+    </g>
+  </g>
+
+    <!-- 80-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its own.
+       hy-halo pulses out from the bulb on high and error. hy-cond is three
+       condensation beads shown only when the humidity state is high, sliding
+       down the glass on staggered delays. hy-glyph-error and hy-glyph-disabled
+       take the bulb centre, the slot the readout occupies. -->
+  <g class="hy-overlay">
+    <circle class="hy-halo" cx="226.96" cy="375.09" r="96"/>
+
+    <g class="hy-cond">
+      <ellipse cx="196" cy="168" rx="5.5" ry="7" style="--hy-d:0s"/>
+      <ellipse cx="263" cy="206" rx="4.5" ry="6" style="--hy-d:.7s"/>
+      <ellipse cx="200" cy="258" rx="6" ry="7.5" style="--hy-d:1.3s"/>
+    </g>
+
+    <g class="hy-glyph-error">
+      <rect x="220.96" y="356" width="12" height="27" rx="6"/>
+      <circle cx="226.96" cy="391" r="6.5"/>
+    </g>
+
+    <g class="hy-glyph-disabled">
+      <rect x="220.96" y="337" width="12" height="76" rx="6"
+            transform="rotate(45 226.96 375.09)"/>
+    </g>
+  </g>
+  </g>
+</svg>

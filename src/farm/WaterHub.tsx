@@ -258,8 +258,8 @@ export function WaterHub({ tier }: { tier: Tier }) {
     // the well's outfall: a column of water dropping into the reservoir, foaming where it lands. The
     // platform story may hold the well pump off; switched on, the water reaches the outfall after a
     // couple of seconds and the column falls from the pipe's mouth.
-    const on = storyOn("water.pump");
-    const since = storyOnFor("water.pump");
+    const on = storyOn("pond.inlet")??storyOn("water.pump");
+    const since = storyOnFor("pond.inlet")??storyOnFor("water.pump");
     const fill = on === undefined ? Number(pondAt(time).inlet) : !on || since === undefined ? 0 : THREE.MathUtils.smoothstep(since, 1.6, 3.2);
     const f = fallRef.current;
     if (f) {

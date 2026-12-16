@@ -1,3 +1,4 @@
+import {demonstration} from "../story/now";
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { refreshShadows, type Tier } from "../perf";
@@ -16,7 +17,7 @@ import { wellPuffs } from "./Well";
 const OFF = new Set<string>(import.meta.env.DEV ? (new URLSearchParams(location.search).get("ghoff")?.split(",") ?? []) : []);
 
 function Climate() {
-  useFrame((_, delta) => stepClimate(Math.min(delta, 0.1), zoneRange));
+  useFrame((_, delta) => !demonstration.paused && stepClimate(Math.min(delta, 0.1), zoneRange));
   return null;
 }
 

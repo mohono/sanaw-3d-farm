@@ -28,7 +28,6 @@ const STOCK = [
 ] as const;
 const ZS = -48.3;
 const VALVE = (i: number) => V(x0 + 2.2 + i * 0.75, Y + 1.5, z0 + 0.32);
-export const ROOM_PANEL = { x: x0 + 8.8, y: Y + 1.8, z: z0 + 0.36 };
 
 export function buildRoom({ p, flat }: Builders) {
   flat.add("concrete", slabM(x0 - 0.5, x1 + 0.5, -0.3, Y + 0.09, z0, z1 + 0.5));

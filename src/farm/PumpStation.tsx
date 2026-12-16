@@ -1,10 +1,8 @@
-import { storyOn, widgetReading } from "../story/now";
-import { instruments } from "../tour/instruments";
+import { storyOn } from "../story/now";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { building, hoop, rail, slabM, vcyl, type SP } from "../kit/build";
-import { farmClock } from "../kit/clock";
 import { booster, hubShift as H, pumpPad, reservoir, well } from "./layout";
 import { box3, Parts, tube, V } from "../kit/geo";
 import { siteMaterials, type SiteFinish } from "../kit/site";
@@ -15,10 +13,10 @@ import { refreshShadows } from "../perf";
 // Field B's old corner, plus the hub's shift, H). Over the borehole a vertical-turbine
 // pump: its hollow-shaft motor under a rain cap on the discharge head. The 250 mm discharge runs
 // east through a check valve (with its vacuum relief and drain), a butterfly valve, an
-// electromagnetic flow meter with its live display (the well's yield) and the pressure gauge
+// electromagnetic flow meter with a wired transmitter and the pressure gauge
 // and transducer, then climbs the reservoir's berm and pours into it (see WaterHub). The
 // control panel stands on its own frame under a sun hood (the VFD inside; run, auto and fault
-// lamps on the door): the natural place for the farm's own controller later. A small block
+// lamps on the door). The SANAW boards sit in the water hub’s solar cabinet. A small block
 // pump house keeps the spares.
 
 const PY = 0.95; // discharge centre-line height
@@ -67,12 +65,13 @@ function build() {
   p.add("red", new THREE.TorusGeometry(0.16, 0.022, 6, 16).rotateX(Math.PI / 2).translate(wx + 3.65, cy + 0.56, wz));
   flange(p, wx + 3.8, cy, wz);
   run(wx + 3.8, wx + 4.6);
-  // the electromagnetic flow meter: its spool and the transmitter on top (the display is live, below)
+  // the electromagnetic flow meter: its spool and the transmitter on top
   flange(p, wx + 4.6, cy, wz);
   p.add("blue", tube(V(wx + 4.6, cy, wz), V(wx + 5.5, cy, wz), R + 0.06, 16));
   flange(p, wx + 5.5, cy, wz);
   p.add("galvDark", vcyl(wx + 5.05, wz, cy + R + 0.05, cy + 0.45, 0.06, 10));
   p.add("white", box3(wx + 4.85, wx + 5.25, cy + 0.45, cy + 0.75, wz - 0.15, wz + 0.15));
+  p.add("dark", tube(V(wx + 5.05, cy + .56, wz + .14), V(wx + 5.05, y, wz + .34), .013));
   run(wx + 5.5, wx + 8.6);
   // pressure gauge and transducer
   p.add("galv", vcyl(wx + 6.1, wz, cy, cy + 0.45, 0.02, 6));
@@ -103,7 +102,6 @@ function build() {
   p.add("galv", tube(V(px - 1.1, y + 0.5, pz), V(px + 1.1, y + 0.5, pz), 0.04, 6));
   p.add("white", box3(px - 0.85, px + 0.85, y + 0.55, y + 2.45, pz + 0.06, pz + 0.56));
   p.add("dark", box3(px - 0.02, px + 0.02, y + 0.6, y + 2.4, pz + 0.565, pz + 0.575)); // door seam
-  p.add("dark", box3(px - 0.6, px - 0.25, y + 1.75, y + 2.05, pz + 0.565, pz + 0.58)); // HMI
   p.add("red", box3(px + 0.55, px + 0.7, y + 1.4, y + 1.6, pz + 0.565, pz + 0.62)); // isolator handle
   const hood = new THREE.BoxGeometry(2.4, 0.05, 1.3).rotateX(0.25).translate(px, y + 2.85, pz + 0.3);
   p.add("galv", hood);
@@ -123,24 +121,9 @@ function build() {
   return p.build();
 }
 
-/** The flow meter's display: flow now and the running total, lit. */
-function displayCanvas() {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 128;
-  return c;
-}
-
 export function PumpStation() {
   const parts = useMemo(build, []);
   const sm = siteMaterials();
-  const canvas = useMemo(displayCanvas, []);
-  const tex = useMemo(() => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, [canvas]);
-  const last = useRef<number | string[]>(NaN);
   const g = g0() + 0.15;
   useEffect(() => refreshShadows(), []);
 
@@ -149,22 +132,6 @@ export function PumpStation() {
     // the platform story may hold the well pump off until its recording switches it on
     const on = storyOn("water.pump") ?? true;
     if (runLamp.current) runLamp.current.emissiveIntensity = on ? 2.2 : 0.05;
-    // update the display once a farm second: about 190 m³/h, the total counting up
-    const sample = widgetReading("well");
-    const s = sample ?? (Math.floor(farmClock.t) * 2 + (on ? 1 : 0));
-    if (s === last.current) return;
-    last.current = s;
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#0e1a14";
-    ctx.fillRect(0, 0, 256, 128);
-    ctx.fillStyle = "#8ef0b8";
-    ctx.font = "bold 44px monospace";
-    const [flow, total] = sample ?? instruments.well.read(farmClock.t, Number(on));
-    ctx.fillText(flow.split(" ")[0], 14, 56);
-    ctx.font = "22px monospace";
-    ctx.fillText("m³/h", 186, 56);
-    ctx.fillText("Σ "+total, 14, 104);
-    tex.needsUpdate = true;
   });
 
   return (
@@ -172,11 +139,6 @@ export function PumpStation() {
       {[...parts].map(([k, geo]) => (
         <mesh key={k} geometry={geo} material={sm[k]} castShadow receiveShadow />
       ))}
-      {/* the flow meter's display, and the panel's run (lit), auto (lit) and fault lamps */}
-      <mesh position={[WELL.x + 5.05, g + PY - 0.15 + 0.6, WELL.z + 0.155]}>
-        <planeGeometry args={[0.34, 0.17]} />
-        <meshBasicMaterial map={tex} toneMapped={false} />
-      </mesh>
       {[["#3dff7a", 1], ["#ffb020", 1], ["#ff3030", 0]].map(([c, on], i) => (
         <mesh key={i} position={[PANEL.x + 0.15 + i * 0.16, g + 2.2, PANEL.z + 0.58]}>
           <sphereGeometry args={[0.035, 10, 8]} />

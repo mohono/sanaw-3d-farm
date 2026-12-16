@@ -1,0 +1,578 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 539 540" width="539" height="540"
+     data-icon="water-pump" data-state="normal" role="img" aria-labelledby="wpm-title wpm-desc"
+     style="--wpm-value:0;--wpm-display:0">
+  <title id="wpm-title">Water pump</title>
+  <desc id="wpm-desc">End-suction centrifugal pump: a finned electric motor drives an impeller in the wet-end casing; one value spins the impeller, fills the discharge foot, drives the flow arrow and the readout on the terminal box.</desc>
+  <style>
+  /* ============================================================================
+     water-pump - stateful, value-reactive icon
+     Contract:
+       data-icon="water-pump"  required on the root svg element
+       data-state=             inactive | low | normal | high | loading | error | disabled
+       data-theme=             light | dark          (omit to follow the OS)
+       data-readout="svg"      swap the foreignObject readout for an SVG text node
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --wpm-value              0..100  pump throughput. Drives the casing level,
+                               the impeller spin rate, the discharge fill, the
+                               flow arrow and the readout
+       --wpm-display            integer shown in the readout when --wpm-text is unset
+       --wpm-text               quoted string, wins over --wpm-display, e.g. "OFF"
+       --wpm-unit               quoted string after the number, default "%"
+       --wpm-level-wet          0..1 casing level override
+       --wpm-level-dis          0..1 discharge foot level override
+     ==========================================================================*/
+
+  [data-icon="water-pump"] {
+    /* One value in. --wpm-fill (0..1) drives the casing level, the discharge
+       fill, the spin duration and the readout. States that clamp the reading
+       (inactive, error, disabled) pin --wpm-fill so the impeller, both water
+       surfaces and the digits move together instead of contradicting each
+       other - never read one indicator off --wpm-value and the rest off
+       --wpm-fill. */
+    --wpm-fill: clamp(0, calc(var(--wpm-value, 0) / 100), 1);
+    --wpm-level-wet: var(--wpm-fill);
+    --wpm-level-dis: var(--wpm-fill);
+
+    --wpm-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ------------------------------------------------------- */
+    --wpm-bg-1: #ECF1F9;      --wpm-bg-2: #F3F6FB;
+    --wpm-cast-c: rgba(20,26,45,.06);
+    --wpm-pipe-c: #C7D4EC;    --wpm-pipe-dk-c: #8C9ECF;  --wpm-pipe-2c: #6980C0;
+    --wpm-shell-c: #B6C7E6;   --wpm-shell-hi-c: #C7D4EC;
+    /* Impeller vanes are STRUCTURE, a step deeper than any state accent, so the
+       water reads as the fluid and the vanes as the rotor. */
+    --wpm-vane-c: #5C6EA8;    --wpm-hub-c: #38477E;
+    /* The discharge foot holds water, so its body gets its own indigo, a shade
+       off the normal-state accent - a container and its contents must not read
+       as one mass. */
+    --wpm-foot-c: #45569F;    --wpm-foot-lo-c: rgba(8,14,45,.28);
+    --wpm-foot-hi-c: rgba(255,255,255,.18);
+    /* The motor never touches water, so it can stay the source blue. Its shading
+       is re-expressed as alpha overlays so the whole cylinder retints from one
+       token. */
+    --wpm-motor-c: #3765FC;   --wpm-motor-lo-c: rgba(8,14,45,.17);
+    --wpm-motor-hi-c: rgba(255,255,255,.15);  --wpm-fin-c: rgba(8,14,45,.34);
+    --wpm-flange-plate-c: #C7D4EC; --wpm-flange-web-c: #A3B8E8; --wpm-flange-rib-c: #6980C0;
+    --wpm-term-collar-c: #2B4EE3;
+    --wpm-empty-c: #CBD7EC;
+    --wpm-dry-c:   rgba(20,26,45,.06);
+    --wpm-deep-c:  rgba(6,14,50,.12);
+    --wpm-rim-c:   rgba(6,14,50,.10);
+    --wpm-crest-c: rgba(255,255,255,.55);
+    --wpm-arrow-c: rgba(255,255,255,.92);
+    --wpm-lcd-bg:  #37394F;
+    --wpm-lcd-ink: #EDF2FC;
+    --wpm-ink: #20223B;       --wpm-ink-dim: #77809A;
+
+    /* motion - every state retunes these -------------------------------------
+       --wpm-spin-dur lerps between the slow endpoint (fill 0) and the fast one
+       (fill 1), so the impeller tracks the value inside a state while the state
+       sets how hard the pump can run. */
+    --wpm-spin-slow: 3.2s; --wpm-spin-fast: .5s;
+    --wpm-spin-dur: calc(var(--wpm-spin-slow) - (var(--wpm-spin-slow) - var(--wpm-spin-fast)) * var(--wpm-fill));
+    --wpm-wave-dur: 3.6s; --wpm-bob-dur: 2.8s; --wpm-arrow-dur: 1.6s; --wpm-bob-amp: 1;
+    --wpm-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="water-pump"]:not([data-theme="light"]) {
+      --wpm-bg-1: #12161F;      --wpm-bg-2: #181D28;
+      --wpm-cast-c: rgba(0,0,0,.24);
+      --wpm-pipe-c: #2C3547;    --wpm-pipe-dk-c: #222937;  --wpm-pipe-2c: #3A4767;
+      --wpm-shell-c: #2A3346;   --wpm-shell-hi-c: #333D52;
+      --wpm-vane-c: #8A9AC9;    --wpm-hub-c: #59689F;
+      --wpm-foot-c: #333F6B;    --wpm-foot-lo-c: rgba(0,0,0,.3);
+      --wpm-foot-hi-c: rgba(255,255,255,.12);
+      --wpm-motor-c: #33406E;   --wpm-motor-lo-c: rgba(0,0,0,.24);
+      --wpm-motor-hi-c: rgba(255,255,255,.1);  --wpm-fin-c: rgba(0,0,0,.32);
+      --wpm-flange-plate-c: #2C3547; --wpm-flange-web-c: #3B4763; --wpm-flange-rib-c: #2C3547;
+      --wpm-term-collar-c: #26304A;
+      --wpm-empty-c: #252C3C;
+      --wpm-dry-c:   rgba(0,0,0,.22);
+      --wpm-deep-c:  rgba(0,0,0,.26);
+      --wpm-rim-c:   rgba(0,0,0,.30);
+      --wpm-crest-c: rgba(255,255,255,.40);
+      --wpm-arrow-c: rgba(255,255,255,.86);
+      --wpm-lcd-bg:  #0F1420;
+      --wpm-lcd-ink: #EDF2FC;
+      --wpm-ink: #EDF2FC;       --wpm-ink-dim: #8590AB;
+    }
+  }
+  [data-icon="water-pump"][data-theme="dark"] {
+    --wpm-bg-1: #12161F;      --wpm-bg-2: #181D28;
+    --wpm-cast-c: rgba(0,0,0,.24);
+    --wpm-pipe-c: #2C3547;    --wpm-pipe-dk-c: #222937;  --wpm-pipe-2c: #3A4767;
+    --wpm-shell-c: #2A3346;   --wpm-shell-hi-c: #333D52;
+    --wpm-vane-c: #6E7FB4;    --wpm-hub-c: #46538A;
+    --wpm-foot-c: #333F6B;    --wpm-foot-lo-c: rgba(0,0,0,.3);
+    --wpm-foot-hi-c: rgba(255,255,255,.12);
+    --wpm-motor-c: #33406E;   --wpm-motor-lo-c: rgba(0,0,0,.24);
+    --wpm-motor-hi-c: rgba(255,255,255,.1);  --wpm-fin-c: rgba(0,0,0,.32);
+    --wpm-flange-plate-c: #2C3547; --wpm-flange-web-c: #3B4763; --wpm-flange-rib-c: #2C3547;
+    --wpm-term-collar-c: #26304A;
+    --wpm-empty-c: #252C3C;
+    --wpm-dry-c:   rgba(0,0,0,.22);
+    --wpm-deep-c:  rgba(0,0,0,.26);
+    --wpm-rim-c:   rgba(0,0,0,.30);
+    --wpm-crest-c: rgba(255,255,255,.40);
+    --wpm-arrow-c: rgba(255,255,255,.86);
+    --wpm-lcd-bg:  #0F1420;
+    --wpm-lcd-ink: #EDF2FC;
+    --wpm-ink: #EDF2FC;       --wpm-ink-dim: #8590AB;
+  }
+
+  /* --- paint --------------------------------------------------------------- */
+  .wpm-bg-1        { fill: var(--wpm-bg-1); }
+  .wpm-bg-2        { fill: var(--wpm-bg-2); }
+  .wpm-cast        { fill: var(--wpm-cast-c); }
+  .wpm-pipe        { fill: var(--wpm-pipe-c); }
+  .wpm-pipe-dk     { fill: var(--wpm-pipe-dk-c); }
+  .wpm-pipe-2      { fill: var(--wpm-pipe-2c); }
+  .wpm-shell       { fill: var(--wpm-shell-c); }
+  .wpm-shell-hi    { fill: var(--wpm-shell-hi-c); }
+  .wpm-empty       { fill: var(--wpm-empty-c); }
+  .wpm-dry         { fill: var(--wpm-dry-c); }
+  .wpm-crest       { fill: var(--wpm-crest-c); }
+  .wpm-water       { fill: var(--wpm-accent); }
+  .wpm-deep        { fill: var(--wpm-deep-c); }
+  .wpm-rim         { fill: var(--wpm-rim-c); }
+  .wpm-vane        { fill: var(--wpm-vane-c); }
+  .wpm-hub         { fill: var(--wpm-hub-c); }
+  .wpm-hub-cap     { fill: var(--wpm-shell-hi-c); }
+  .wpm-foot        { fill: var(--wpm-foot-c); }
+  .wpm-foot-lo     { fill: var(--wpm-foot-lo-c); }
+  .wpm-foot-hi     { fill: var(--wpm-foot-hi-c); }
+  .wpm-arrow       { fill: var(--wpm-arrow-c); }
+  .wpm-motor-body  { fill: var(--wpm-motor-c); }
+  .wpm-motor-lo    { fill: var(--wpm-motor-lo-c); }
+  .wpm-motor-hi    { fill: var(--wpm-motor-hi-c); }
+  .wpm-fin         { fill: var(--wpm-fin-c); }
+  .wpm-flange-plate{ fill: var(--wpm-flange-plate-c); }
+  .wpm-flange-web  { fill: var(--wpm-flange-web-c); }
+  .wpm-flange-rib  { fill: var(--wpm-flange-rib-c); }
+  .wpm-term-collar { fill: var(--wpm-term-collar-c); }
+  .wpm-lcd-plate   { fill: var(--wpm-lcd-bg); }
+
+  /* --- water level -------------------------------------------------------------
+     Same mechanics as flowmeter / electric-valve: --wpm-h is the bore height and
+     --wpm-l the 0..1 level, both set per region in the parts. The casing runs off
+     --wpm-level-wet and the discharge off --wpm-level-dis, both = --wpm-fill, so
+     the two surfaces rise together with the value. Each region carries its own
+     wave phase so the liquid still moves independently. */
+  .wpm-lvl {
+    transform: translateY(calc((1 - var(--wpm-l)) * var(--wpm-h) * 1px));
+    transition: transform .75s var(--wpm-ease);
+  }
+  .wpm-wav { animation: wpm-wave var(--wpm-wave-dur) linear infinite; animation-delay: var(--wpm-ph, 0s); }
+  .wpm-bob { animation: wpm-bob var(--wpm-bob-dur) ease-in-out infinite; animation-delay: var(--wpm-ph, 0s); }
+  @keyframes wpm-wave { to { transform: translateX(-52px); } }
+  @keyframes wpm-bob { 0%, 100% { transform: translateY(calc(var(--wpm-bob-amp) * -1px)); } 50% { transform: translateY(calc(var(--wpm-bob-amp) * 1.6px)); } }
+
+  /* --- impeller --------------------------------------------------------------
+     The whole vane set spins about the casing axis. --wpm-spin-dur is derived,
+     so a faster value spins it faster with no keyframe change. */
+  .wpm-rotor {
+    transform-box: view-box;
+    transform-origin: 139.65px 272px;
+    animation: wpm-spin var(--wpm-spin-dur) linear infinite;
+  }
+  @keyframes wpm-spin { to { transform: rotate(1turn); } }
+
+  /* --- flow arrow ----------------------------------------------------------------
+     Runs left-to-right through the discharge foot. The threshold state rules hide
+     it at value 0; this just animates it. */
+  .wpm-arrow { animation: wpm-arrow var(--wpm-arrow-dur) ease-in-out infinite; }
+  @keyframes wpm-arrow {
+    0%   { transform: translateX(-9px);  opacity: 0; }
+    30%  { opacity: 1; }
+    70%  { opacity: 1; }
+    100% { transform: translateX(11px);  opacity: 0; }
+  }
+
+  /* --- readout -------------------------------------------------------------
+     Digits live in a foreignObject, so the HOST page's CSS reaches them. Reset
+     the subtree first: "all: initial" deliberately does not touch custom
+     properties, so the wpm- vars still inherit in. Keep this rule at specificity
+     (0,1,0) and ABOVE the specific rules so those win on source order. The plate
+     is always the dark terminal box, so the ink is a fixed near-white in both
+     themes rather than an inherited colour that could wash out. */
+  .wpm-lcd-in,
+  .wpm-lcd-in > * { all: initial; font-family: var(--wpm-font); display: block; }
+  .wpm-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .wpm-lcd { transition: opacity .25s linear; overflow: hidden; }
+  .wpm-num {
+    counter-reset: wpmn var(--wpm-display, 0);
+    font-size: 30px; font-weight: 700; letter-spacing: -.5px;
+    color: var(--wpm-lcd-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .wpm-num::after { content: var(--wpm-text, counter(wpmn) var(--wpm-unit, "%")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; this does. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .wpm-num-svg { display: none; font-family: var(--wpm-font); font-size: 30px;
+                font-weight: 700; letter-spacing: -.5px; fill: var(--wpm-lcd-ink); }
+  [data-icon="water-pump"][data-readout="svg"] .wpm-lcd     { display: none; }
+  [data-icon="water-pump"][data-readout="svg"] .wpm-num-svg { display: block; }
+
+  /* --- overlays ---------------------------------------------------------------- */
+  .wpm-halo { fill: none; stroke: var(--wpm-accent); stroke-width: 4; opacity: 0; }
+  .wpm-glyph-load, .wpm-glyph-error, .wpm-glyph-disabled { display: none; }
+  .wpm-glyph-load circle   { fill: var(--wpm-accent); }
+  .wpm-glyph-error > *     { fill: var(--wpm-accent); }
+  .wpm-glyph-disabled rect { fill: var(--wpm-ink-dim); opacity: .85; }
+
+  /* ============================== STATES ==================================== */
+
+  [data-icon="water-pump"][data-state="inactive"] {
+    --wpm-accent: #8C9ECF; --wpm-fill: .06;
+    --wpm-spin-slow: 14s; --wpm-spin-fast: 11s;
+    --wpm-wave-dur: 11s; --wpm-bob-dur: 7s; --wpm-bob-amp: .5;
+  }
+  [data-icon="water-pump"][data-state="inactive"] .wpm-arrow { display: none; }
+
+  [data-icon="water-pump"][data-state="low"] {
+    --wpm-accent: #0EA5E9;
+    --wpm-spin-slow: 3.4s; --wpm-spin-fast: 1.7s;
+    --wpm-wave-dur: 6.5s; --wpm-bob-dur: 4.6s; --wpm-arrow-dur: 2.8s; --wpm-bob-amp: .7;
+  }
+
+  [data-icon="water-pump"][data-state="normal"] {
+    --wpm-accent: #3765FC;
+    --wpm-spin-slow: 2.3s; --wpm-spin-fast: .9s;
+  }
+
+  [data-icon="water-pump"][data-state="high"] {
+    --wpm-accent: #F59E0B;
+    --wpm-spin-slow: 1s; --wpm-spin-fast: .34s;
+    --wpm-wave-dur: 1.5s; --wpm-bob-dur: 1.1s; --wpm-arrow-dur: .7s; --wpm-bob-amp: 2.3;
+  }
+  [data-icon="water-pump"][data-state="high"] .wpm-rotor {
+    animation: wpm-spin var(--wpm-spin-dur) linear infinite,
+               wpm-wobble .2s ease-in-out infinite;
+  }
+  [data-icon="water-pump"][data-state="high"] .wpm-halo {
+    animation: wpm-halo 1.5s ease-out infinite;
+  }
+
+  /* loading = priming / awaiting telemetry: constant spin, digits hidden, dots
+     glyph, the water sloshes without settling. */
+  [data-icon="water-pump"][data-state="loading"] {
+    --wpm-accent: #3765FC; --wpm-fill: .5;
+    --wpm-spin-slow: 1s; --wpm-spin-fast: 1s;
+    --wpm-wave-dur: 2.4s; --wpm-bob-dur: 2s; --wpm-arrow-dur: 1s;
+  }
+  [data-icon="water-pump"][data-state="loading"] .wpm-lcd,
+  [data-icon="water-pump"][data-state="loading"] .wpm-num-svg { opacity: 0; }
+  [data-icon="water-pump"][data-state="loading"] .wpm-glyph-load { display: block; }
+  [data-icon="water-pump"][data-state="loading"] .wpm-glyph-load circle {
+    animation: wpm-dots 1.05s ease-in-out infinite; animation-delay: var(--wpm-d);
+  }
+  [data-icon="water-pump"][data-state="loading"] .wpm-lvl {
+    animation: wpm-drift 2.6s ease-in-out infinite;
+  }
+
+  /* error = dead pump: the impeller judders instead of turning, the casing has
+     lost prime, no reading. */
+  [data-icon="water-pump"][data-state="error"] {
+    --wpm-accent: #EF4444; --wpm-fill: 0;
+    --wpm-wave-dur: 9s; --wpm-bob-dur: 6s; --wpm-bob-amp: .4;
+  }
+  [data-icon="water-pump"][data-state="error"] .wpm-arrow { display: none; }
+  [data-icon="water-pump"][data-state="error"] .wpm-lcd,
+  [data-icon="water-pump"][data-state="error"] .wpm-num-svg { opacity: 0; }
+  [data-icon="water-pump"][data-state="error"] .wpm-rotor {
+    animation: wpm-stall 1s steps(5) infinite;
+  }
+  [data-icon="water-pump"][data-state="error"] .wpm-glyph-error {
+    display: block; animation: wpm-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="water-pump"][data-state="error"] .wpm-halo {
+    animation: wpm-halo 1.15s ease-out infinite;
+  }
+
+  [data-icon="water-pump"][data-state="disabled"] {
+    --wpm-accent: #B8C2D4; --wpm-fill: .15;
+  }
+  [data-icon="water-pump"][data-state="disabled"] .wpm-root { filter: grayscale(.9); opacity: .48; }
+  [data-icon="water-pump"][data-state="disabled"] .wpm-arrow { display: none; }
+  [data-icon="water-pump"][data-state="disabled"] .wpm-lcd,
+  [data-icon="water-pump"][data-state="disabled"] .wpm-num-svg { opacity: .5; }
+  [data-icon="water-pump"][data-state="disabled"] .wpm-glyph-disabled { display: block; }
+  [data-icon="water-pump"][data-state="disabled"] * { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes wpm-wobble { 0%, 100% { rotate: -1.1deg; } 50% { rotate: 1.1deg; } }
+  @keyframes wpm-stall  { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(12deg); } }
+  @keyframes wpm-halo   { 0% { opacity: .5; r: 140; } 100% { opacity: 0; r: 176; } }
+  @keyframes wpm-dots   { 0%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-6px); opacity: 1; } }
+  @keyframes wpm-blink  { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes wpm-drift {
+    0%, 100% { transform: translateY(calc((1 - var(--wpm-l)) * var(--wpm-h) * 1px)); }
+    50%      { transform: translateY(calc((1 - var(--wpm-l)) * var(--wpm-h) * 1px - 6px)); }
+  }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="water-pump"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read without motion. */
+    [data-icon="water-pump"][data-state="loading"] .wpm-glyph-load circle { opacity: 1; }
+    [data-icon="water-pump"][data-state="high"] .wpm-halo,
+    [data-icon="water-pump"][data-state="error"] .wpm-halo { opacity: .4; }
+  }
+  </style>
+  <g class="wpm-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs. Same tileable water slab as flowmeter / electric-valve
+       (half-period 26, amplitude 3, 12 half-waves, 312 wide, 220 deep) so the
+       liquid reads as the same fluid across the icon family. Every id carries
+       the wpm- prefix so this icon can sit on a page beside fm- / ev- without
+       url reference collisions.
+
+       Two water regions, each with its own clip:
+         wpm-clip-wet  the impeller casing interior (rounded capsule)
+         wpm-clip-dis  the discharge foot bore
+       wpm-clip-rotor keeps the spinning vanes inside the casing. -->
+  <defs>
+    <path id="wpm-wave" d="M0,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 c8.667,4 17.333,4 26,0 c8.667,-4 17.333,-4 26,0 L312,220 L0,220 Z"/>
+
+    <clipPath id="wpm-clip-wet"><rect x="96.87" y="152" width="85.56" height="243" rx="42.78"/></clipPath>
+    <clipPath id="wpm-clip-dis"><rect x="286" y="356" width="103" height="61" rx="3"/></clipPath>
+    <clipPath id="wpm-clip-rotor"><circle cx="139.65" cy="272" r="42"/></clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. The two source discs (centre 269.45,269.96 - r 269.14 and
+       r 244.95), untouched, plus one soft grounding shadow under the pump that
+       the flat source lacked but every sibling carries. -->
+  <g class="wpm-backdrop">
+    <path class="wpm-bg-1" d="M538.59 269.96C538.59 418.6 418.09 539.1 269.45 539.1C120.81 539.1 0.30957 418.6 0.30957 269.96C0.30957 121.31 120.81 0.810059 269.45 0.810059C418.09 0.810059 538.59 121.31 538.59 269.96Z"/>
+    <path class="wpm-bg-2" d="M514.39 269.96C514.39 405.23 404.729 514.9 269.449 514.9C134.169 514.9 24.4995 405.23 24.4995 269.96C24.4995 134.68 134.169 25.0098 269.449 25.0098C404.729 25.0098 514.39 134.68 514.39 269.96Z"/>
+    <ellipse class="wpm-cast" cx="272" cy="432" rx="196" ry="30"/>
+  </g>
+
+    <!-- 20-suction.svg -->
+  <!-- PART: suction pipework + supports. All fixed structure - the vertical
+       suction pipe behind the casing (x 104.68..174.62), the riser elbow
+       leaving the top of the frame, the small inlet stub on the left
+       (x 24.5..61.65), and the two pedestal blocks the pump sits on. Tinted
+       with structural pipe tokens, never the state accent: nothing here
+       indicates a value. -->
+  <g class="wpm-suction">
+    <path class="wpm-pipe-dk" d="M174.62 357.65H104.68V119.57H174.62V357.65Z"/>
+    <path class="wpm-pipe"    d="M183.54 40.5V119.5H95.7598V97.24C120.38 72.49 150.24 52.97 183.54 40.5Z"/>
+    <path class="wpm-pipe-2"  d="M174.62 140.11H104.68V126.14H174.62V140.11Z"/>
+    <path class="wpm-pipe-2"  d="M183.54 125.39H95.7598V110.67H183.54V125.39Z"/>
+
+    <path class="wpm-pipe"    d="M61.6495 229.17V316.95H28.9995C26.0495 301.74 24.4995 286.03 24.4995 269.96C24.4995 256.06 25.6595 242.44 27.8895 229.17H61.6495Z"/>
+    <path class="wpm-pipe-2"  d="M67.5396 229.17V316.95H52.8096V229.17H67.5396Z"/>
+
+    <path class="wpm-pipe-dk" d="M244.709 336.07H166.27V209.53H244.709V336.07Z"/>
+    <path class="wpm-pipe-2"  d="M200.81 336.07H166.27V209.53H200.81V336.07Z"/>
+    <path class="wpm-pipe-dk" d="M108.709 238.09V308.02H60.8994V238.09H108.709Z"/>
+    <path class="wpm-pipe-2"  d="M81.8193 238.09V308.02H60.8994V238.09H81.8193Z"/>
+    <path class="wpm-pipe"    d="M60.8994 215.23V330.88H74.1794V215.23H60.8994Z"/>
+    <path class="wpm-pipe"    d="M197.469 119.5H81.8193V132.77H197.469V119.5Z"/>
+  </g>
+
+    <!-- 30-wetend.svg -->
+  <!-- PART: wet end. The impeller casing - a vertical rounded capsule,
+       centre 139.65,272.8, half-width 48.78, source geometry verbatim (paths
+       that were #B6C7E6 shell and #C7D4EC inner highlight).
+
+       The casing is the glanceable magnitude indicator: var wpm-level-wet
+       (= wpm-fill) rises 0..100 with the value, so a still frame reads the
+       number off the water height. States that clamp the reading pin wpm-fill.
+       The bore is inset ~6 from the shell so a rim of casing shows around the
+       liquid. Wave phase 0s (reference). -->
+  <g class="wpm-wetend">
+    <path class="wpm-shell"    d="M188.43 191.05V354.54C188.43 381.49 166.59 403.32 139.65 403.32C112.71 403.32 90.8696 381.49 90.8696 354.54V191.05C90.8696 164.12 112.71 142.27 139.65 142.27C148.09 142.27 156.04 144.42 162.97 148.19C167.09 150.44 170.85 153.27 174.14 156.56C182.97 165.39 188.43 177.58 188.43 191.05Z"/>
+    <path class="wpm-shell-hi" d="M162.97 148.19V333.29C162.97 353.2 146.83 369.34 126.92 369.34C107 369.34 90.8696 353.2 90.8696 333.29V191.05C90.8696 164.12 112.71 142.27 139.65 142.27C148.09 142.27 156.04 144.42 162.97 148.19Z"/>
+
+    <g clip-path="url(#wpm-clip-wet)">
+      <rect class="wpm-empty" x="96.87" y="152" width="85.56" height="243"/>
+      <rect class="wpm-dry"   x="96.87" y="152" width="85.56" height="20"/>
+
+      <g class="wpm-lvl" style="--wpm-h:233; --wpm-l:var(--wpm-level-wet)">
+        <g class="wpm-wav" style="--wpm-ph:0s">
+          <g class="wpm-bob">
+            <use class="wpm-crest" href="#wpm-wave" x="96.87" y="152.5"/>
+            <use class="wpm-water" href="#wpm-wave" x="96.87" y="155"/>
+          </g>
+        </g>
+      </g>
+
+      <rect class="wpm-deep" x="96.87" y="355" width="85.56" height="40"/>
+      <rect class="wpm-rim"  x="96.87" y="152" width="9"  height="243"/>
+      <rect class="wpm-rim"  x="173.43" y="152" width="9" height="243"/>
+    </g>
+  </g>
+
+    <!-- 40-impeller.svg -->
+  <!-- PART: impeller. Three backward-curved vanes on a hub, centred on the
+       casing axis (139.65, 272), clipped to the casing interior. The whole
+       set spins about that axis; wpm-spin-dur is derived from wpm-fill, so a
+       higher value turns it faster with no keyframe change (exhaust-fan's
+       rotor instrument, shrunk into the wet end).
+
+       The vanes carry a structural steel tint (wpm-vane-c / wpm-hub-c), never
+       the state accent - the accent is the water, the vanes are the rotor,
+       and the two must not read as one mass. -->
+  <g class="wpm-impeller">
+    <g class="wpm-rotor" clip-path="url(#wpm-clip-rotor)">
+      <path class="wpm-vane" transform="rotate(0 139.65 272)"   d="M133,267 C129.5,255 132.5,242 141,237 C150.5,240.5 157,250 157,259.5 C151,264.5 142.5,267.5 133,267 Z"/>
+      <path class="wpm-vane" transform="rotate(120 139.65 272)" d="M133,267 C129.5,255 132.5,242 141,237 C150.5,240.5 157,250 157,259.5 C151,264.5 142.5,267.5 133,267 Z"/>
+      <path class="wpm-vane" transform="rotate(240 139.65 272)" d="M133,267 C129.5,255 132.5,242 141,237 C150.5,240.5 157,250 157,259.5 C151,264.5 142.5,267.5 133,267 Z"/>
+    </g>
+    <circle class="wpm-hub"     cx="139.65" cy="272" r="12"/>
+    <circle class="wpm-hub-cap" cx="139.65" cy="272" r="4.5"/>
+  </g>
+
+    <!-- 50-discharge.svg -->
+  <!-- PART: discharge foot. Source geometry: the riser block (x 282.42..392.2),
+       its dark top band, and the wide base plate. It is a second magnitude
+       surface - wpm-level-dis (= wpm-fill) fills it 0..100 with the value, in
+       step with the casing, and a flow arrow runs left-to-right through it
+       (speed state-driven, hidden below the low threshold).
+
+       The foot body carries its own structural indigo (wpm-foot-c), a shade off
+       the normal-state accent, so the foot and the water it holds never read
+       as one mass. Wave phase -1.2s, out of step with the casing. -->
+  <g class="wpm-discharge">
+    <path class="wpm-foot"    d="M282.419 420.41V351.34H392.199V420.41H282.419Z"/>
+    <path class="wpm-foot-lo" d="M282.419 370.33V351.34H392.199V370.33H282.419Z"/>
+    <path class="wpm-foot"    d="M259.39 420.411V399.69H415.22V420.411H259.39Z"/>
+    <rect class="wpm-foot-hi" x="259.39" y="399.69" width="155.83" height="7"/>
+
+    <g clip-path="url(#wpm-clip-dis)">
+      <rect class="wpm-empty" x="286" y="356" width="103" height="61"/>
+      <rect class="wpm-dry"   x="286" y="356" width="103" height="10"/>
+
+      <g class="wpm-lvl" style="--wpm-h:61; --wpm-l:var(--wpm-level-dis)">
+        <g class="wpm-wav" style="--wpm-ph:-1.2s">
+          <g class="wpm-bob">
+            <use class="wpm-crest" href="#wpm-wave" x="286" y="353.5"/>
+            <use class="wpm-water" href="#wpm-wave" x="286" y="356"/>
+          </g>
+        </g>
+      </g>
+
+      <rect class="wpm-deep" x="286" y="400" width="103" height="17"/>
+    </g>
+
+    <path class="wpm-arrow" d="M319,379 h24 v-8 l17,13 l-17,13 v-8 h-24 Z"/>
+  </g>
+
+    <!-- 60-motor.svg -->
+  <!-- PART: motor. The big finned drive cylinder, x 244.71..489.87 (endcap
+       included), source geometry verbatim. It is fixed STRUCTURE: the body
+       keeps wpm-motor-c through every state, and the source's own shading
+       (#2B4EE3 / #377DFF / #1A3AAC) is re-expressed as black / white / fin
+       alpha overlays so the whole cylinder retints from one token. Nothing
+       here indicates a value - the accent is reserved for the water and the
+       flow arrow. Disabled greys the whole root instead. -->
+  <g class="wpm-motor">
+    <path class="wpm-motor-body" d="M489.869 228.17V317.43C489.869 325.98 487.359 333.96 483.039 340.65C475.409 352.49 462.109 360.32 446.969 360.32H431.739V185.28H446.969C470.669 185.28 489.869 204.48 489.869 228.17Z"/>
+    <path class="wpm-motor-body" d="M244.709 360.32V185.28H431.75V360.32H244.709Z"/>
+
+    <path class="wpm-motor-lo" d="M415.22 298.73H259.39V360.32H415.22V298.73Z"/>
+    <path class="wpm-motor-hi" d="M415.22 261.19H259.39V225.62H415.22V261.19Z"/>
+    <path class="wpm-motor-lo" d="M415.22 360.32V185.28H431.75V360.32H415.22Z"/>
+    <path class="wpm-motor-lo" d="M244.709 360.32V185.28H259.39V360.32H244.709Z"/>
+
+    <g class="wpm-fin">
+      <path d="M404.93 219.24H273.81C271.87 219.24 270.3 220.81 270.3 222.75V230.9C270.3 232.84 271.87 234.41 273.81 234.41H404.93C406.87 234.41 408.44 232.84 408.44 230.9V222.75C408.44 220.81 406.87 219.24 404.93 219.24Z"/>
+      <path d="M404.93 242.36H273.81C271.87 242.36 270.3 243.93 270.3 245.87V254.01C270.3 255.95 271.87 257.53 273.81 257.53H404.93C406.87 257.53 408.44 255.95 408.44 254.01V245.87C408.44 243.93 406.87 242.36 404.93 242.36Z"/>
+      <path d="M404.93 265.47H273.81C271.87 265.47 270.3 267.04 270.3 268.98V277.13C270.3 279.07 271.87 280.64 273.81 280.64H404.93C406.87 280.64 408.44 279.07 408.44 277.13V268.98C408.44 267.04 406.87 265.47 404.93 265.47Z"/>
+      <path d="M404.93 288.59H273.81C271.87 288.59 270.3 290.16 270.3 292.1V300.25C270.3 302.19 271.87 303.76 273.81 303.76H404.93C406.87 303.76 408.44 302.19 408.44 300.25V292.1C408.44 290.16 406.87 288.59 404.93 288.59Z"/>
+      <path d="M404.93 311.7H273.81C271.87 311.7 270.3 313.27 270.3 315.21V323.36C270.3 325.3 271.87 326.87 273.81 326.87H404.93C406.87 326.87 408.44 325.3 408.44 323.36V315.21C408.44 313.27 406.87 311.7 404.93 311.7Z"/>
+    </g>
+
+    <path class="wpm-motor-lo" d="M483.039 340.65C475.409 352.49 462.109 360.32 446.969 360.32H431.739V340.65H483.039Z"/>
+    <path class="wpm-motor-hi" d="M431.75 263.16V225.62H489.859V263.16H431.75Z"/>
+    <path class="wpm-motor-lo" d="M431.75 185.28H424.41V360.32H431.75V185.28Z"/>
+  </g>
+
+    <!-- 70-flange.svg -->
+  <!-- PART: coupling flange. The clamp assembly joining the motor shaft to the
+       casing: four grip teeth (x 210.01..252.32) with the flange plate and its
+       dark centre stripe on top, source geometry verbatim. Fixed structure -
+       structural flange tokens, no accent, no motion. -->
+  <g class="wpm-flange">
+    <path class="wpm-flange-plate" d="M252.32 209.53H210.01V191.2H252.32V209.53Z"/>
+    <path class="wpm-flange-plate" d="M252.32 257.99H210.01V239.66H252.32V257.99Z"/>
+    <path class="wpm-flange-plate" d="M252.32 306.45H210.01V288.12H252.32V306.45Z"/>
+    <path class="wpm-flange-plate" d="M252.32 354.91H210.01V336.58H252.32V354.91Z"/>
+    <path class="wpm-flange-web"   d="M244.709 380.01H218.649V165.58H244.709V380.01Z"/>
+    <path class="wpm-flange-rib"   d="M235.919 380.01H227.449V165.58H235.919V380.01Z"/>
+  </g>
+
+    <!-- 80-terminal.svg -->
+  <!-- PART: terminal box. The junction box on top of the motor - source
+       geometry verbatim (collar #2B4EE3, box #37394F with the chamfered
+       top-left corner). The dark box doubles as the readout plate: it is the
+       one large area on the icon that never carries a moving part, so the
+       spinning impeller and the flow arrow clear the digits by construction. -->
+  <g class="wpm-terminal">
+    <path class="wpm-term-collar" d="M392.2 170.02H272.64V185.28H392.2V170.02Z"/>
+    <path class="wpm-lcd-plate"   d="M392.2 119.57H306.03L272.64 138.28V170.02H392.2V119.57Z"/>
+  </g>
+
+    <!-- 90-readout.svg -->
+  <!-- PART: readout. Digits on the terminal box. Same contract as flowmeter /
+       electric-valve / exhaust-fan: a foreignObject div whose ::after resolves
+       to var wpm-text when set, else counter(wpm-display) followed by var wpm-unit
+       (default "%"). wpm-num-svg is the SVG-text fallback for img-src /
+       background use, shown only under data-readout="svg" - foreignObject does
+       not render in those contexts. wpm-lcd-ink is a fixed near-white in both
+       themes so the number holds contrast on the dark box whatever the state. -->
+  <g class="wpm-readout" data-digital-only="true">
+    <foreignObject class="wpm-lcd" x="280" y="122" width="105" height="44">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="wpm-lcd-in">
+        <div class="wpm-num"></div>
+      </div>
+    </foreignObject>
+    <text id="wpm-num-text" class="wpm-num-svg" x="332.4" y="145"
+          text-anchor="middle" dominant-baseline="central">0%</text>
+  </g>
+
+    <!-- 95-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its own.
+       The halo pulses out from the motor axis on high and error. The loading
+       dots, the error mark and the disabled slash all take the terminal box /
+       motor centre - the same slot the digits occupy - so silencing the
+       reading and flagging the fault share one place, clear of every moving
+       part. -->
+  <g class="wpm-overlay">
+    <circle class="wpm-halo" cx="338" cy="272" r="145"/>
+
+    <g class="wpm-glyph-load">
+      <circle cx="316.4" cy="144" r="5" style="--wpm-d:0s"/>
+      <circle cx="332.4" cy="144" r="5" style="--wpm-d:.16s"/>
+      <circle cx="348.4" cy="144" r="5" style="--wpm-d:.32s"/>
+    </g>
+
+    <g class="wpm-glyph-error">
+      <rect x="326.4" y="127" width="12" height="26" rx="6"/>
+      <circle cx="332.4" cy="160" r="6.5"/>
+    </g>
+
+    <g class="wpm-glyph-disabled">
+      <rect x="332" y="192" width="12" height="160" rx="6"
+            transform="rotate(45 338 272)"/>
+    </g>
+  </g>
+  </g>
+</svg>

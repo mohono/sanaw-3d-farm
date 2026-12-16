@@ -1,85 +1,43 @@
-import { relay } from "../tour/instruments";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { type Mesh, type MeshBasicMaterial, SRGBColorSpace, TextureLoader, VideoTexture } from "three";
+import { type Mesh, SRGBColorSpace, TextureLoader, CanvasTexture } from "three";
 import { paintedTexture } from "../kit/signs";
 import { LANG, RTL } from "../story/lang";
+import { paintOffice } from "../tour/officeScreen";
 import { demonstration } from "../story/now";
 import { hq } from "../estate/layout";
-import { Meter } from "../tour/Meter";
-import { amber, blue, Camera, ink, ivory, Motion, red, Rotor, Solid, Staff, Station, type Model, steel, teal } from "./model";
+import { Camera, ink, ivory, Solid, Staff, Station, type Model, steel, teal } from "./model";
+import {OfficeLink} from "../smart/Cabinet";
 
-function Bench() {
-  return <group position={[4.6,1.08,0]}>
-    <Solid build={m=>{
-      m.box(ink,0,.32,0,2.52,.68,.09);
-      m.box(teal,0,.32,.053,2.45,.62,.025);
-      for(const y of [.083,.54]) m.box(steel,0,y,.077,2.39,.025,.02);
-      // Slotted humidity sensor and terminal pins.
-      m.box(ivory,-1.035,.365,.122,.186,.266,.095);
-      for(let i=0;i<5;i++) for(let j=0;j<4;j++) m.box(ink,-1.095+j*.04,.29+i*.038,.17,.025,.022,.005);
-      for(let i=0;i<4;i++) m.rod(amber,[-1.095+i*.04,.128,.112],[-1.095+i*.04,.24,.112],.006);
-      for(let i=0;i<2;i++) {
-        const x=-.77+i*.18;
-        m.box(blue,x,.34,.134,.15,.17,.12);
-        m.box(steel,x,.205,.117,.15,.068,.07);
-        for(let j=-1;j<2;j++) m.disc(ink,x+j*.045,.205,.154,.014,.006);
-      }
-      m.disc(ink,-.22,.33,.109,.232,.087);
-      m.box(ink,.3,.28,.16,.46,.31,.29);
-      m.box(steel,.3,.43,.16,.48,.033,.31);
-      for(const s of [-1,1]){
-        m.rod(s<0?red:ink,[.3+s*.14,.435,.235],[.3+s*.14,.55,.235],.031);
-        m.rod(s<0?red:ink,[.3+s*.14,.55,.235],[.3+s*.14,.55,.06],.014);
-        const x=.912+s*.153;
-        m.box(ivory,x,.31,.13,.264,.35,.13);
-        m.box(ink,x,.3,.21,.21,.072,.036);
-        for(let j=-1;j<2;j++) m.box(amber,x+j*.063,.3,.231,.042,.041,.013);
-        m.rod(ink,[x,.46,.135],[x,.76,.135],.016);
-      }
-    }}/>
-    <Rotor at={[-.22,.33,.18]} rate={t=>Math.floor(t/8)*85+Math.max(0,t%8-3)*17}/>
-    <Motion run={(g,t)=>{g.visible=relay(t);}}>
-      <Solid lit build={m=>{m.ball("#72ffc5",-.77,.465,.194,.027); m.box("#8beabb",.3,.28,.307,.33,.087,.01);}}/>
-    </Motion>
-    <Meter position={[-.825,.93,0]} width={.81} station="relay" />
-    <Meter position={[0,.93,0]} width={.79} station="power" />
-    <Meter position={[.825,.93,0]} width={.81} station="gateway" />
-    <Meter position={[.445,.114,.34]} width={.8} station="twin" />
-  </group>;
-}
-
-// The office recordings open on the same dashboard. Use the actual map at 27s
-// and the charts at 22s (19s in English) alongside the opening device grid.
 const monitors = [
   { x: -1.38, screen: "monitor-map" },
   { x: 0, screen: "monitor-chart" },
   { x: 1.38, screen: "office-dashboards" },
 ];
 
-// Reuse the guide's player on the monitor in close-up. The other displays
-// keep their own dashboard captures, without three extra video decoders.
 function ActiveScreen() {
   const screen = useRef<Mesh>(null!);
-  const material = useRef<MeshBasicMaterial>(null!);
-  const playback = useRef<VideoTexture | null>(null);
-  useEffect(() => () => playback.current?.dispose(), []);
+  const last = useRef("");
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width=960;
+    canvas.height=600;
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    return map;
+  },[]);
+  useEffect(() => () => texture.dispose(),[texture]);
   useFrame(() => {
-    const { step, subject, video } = demonstration;
-    const monitor = monitors[subject - 1];
-    const source = step === "platform" && monitor && video && !video.error ? video : undefined;
-    if (playback.current?.image !== source) {
-      playback.current?.dispose();
-      const texture = source ? new VideoTexture(source) : null;
-      if (texture) texture.colorSpace = SRGBColorSpace;
-      material.current.map = playback.current = texture;
-    }
-    screen.current.visible = !!source && source.readyState >= source.HAVE_CURRENT_DATA;
-    if (screen.current.visible) screen.current.position.x = monitor.x;
+    const frame = demonstration.intro;
+    screen.current.visible = !!frame;
+    if (!frame || last.current === frame.dashboard.stamp) return;
+    paintOffice(texture.image,frame);
+    last.current = frame.dashboard.stamp;
+    texture.needsUpdate = true;
   });
   return <mesh ref={screen} name="sanaw-playback" position={[0,1.66,.005]} visible={false}>
     <planeGeometry args={[1.28,.8]}/>
-    <meshBasicMaterial ref={material} toneMapped={false}/>
+    <meshBasicMaterial map={texture} toneMapped={false}/>
   </mesh>;
 }
 
@@ -151,7 +109,6 @@ function interior(m: Model) {
   workstations(m);
   // Diagnostics workbench and the adjacent network rack.
   m.table(4.6,1.08,0,2.68,1.05);
-  for(const x of [3.775,4.6,5.425]) m.box(ink,x,2,-.057,.822,.55,.09);
   m.box(ink,4.6,1.67,-.142,2.61,1.37,.085);
   m.box(ink,6.35,1.14,-.095,.69,1.96,.79);
   for(let i=0;i<11;i++) {
@@ -184,6 +141,6 @@ export function Office() {
     <Staff at={[-3.05,.16,.95]} role="manager" yaw={1.04}/>
     <Screens/>
     <ActiveScreen/>
-    <Bench/>
+    <OfficeLink/>
   </Station>;
 }

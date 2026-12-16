@@ -1,0 +1,495 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 537 538" width="537" height="538"
+     data-icon="soil-sensor" data-state="normal" role="img" aria-labelledby="ss-title ss-desc"
+     style="--ss-value:0;--ss-display:0">
+  <title id="ss-title">Soil sensor</title>
+  <desc id="ss-desc">Handheld soil probe in a pot of earth, wired to a digital meter. One value raises the moisture line in the soil, drives the meter readout and paces the signal pulse from probe to meter.</desc>
+  <style>
+  /* ============================================================================
+     soil-sensor - stateful, value-reactive icon
+     Contract:
+       data-icon="soil-sensor"  required on the root svg element
+       data-state=              inactive | low | normal | high | loading | error | disabled
+       data-theme=              light | dark          (omit to follow the OS)
+       data-readout="svg"       swap the foreignObject readout for an SVG text node
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --ss-value               0..100  the soil moisture line, the meter digits
+                                and the probe->meter signal-pulse cadence
+       --ss-display             integer shown in the readout when --ss-text is unset
+       --ss-text                quoted string, wins over --ss-display, e.g. "EC"
+       --ss-unit                quoted string after the number, default "%"
+     ==========================================================================*/
+
+  [data-icon="soil-sensor"] {
+    /* One value in. --ss-fill (0..1) drives the wet-soil slab, the digits and
+       the pulse together. States that clamp the reading (inactive, error,
+       disabled, loading) pin --ss-fill so every indicator moves as one. */
+    --ss-fill: clamp(0, calc(var(--ss-value, 0) / 100), 1);
+
+    --ss-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ------------------------------------------------------- */
+    --ss-bg-1: #ECF1F9;        --ss-bg-2: #F3F6FB;
+
+    /* Soil + pot are STRUCTURE - warm earth tones, never a state accent. */
+    --ss-soil-dark-c: #6E2C0C; --ss-soil-mid-c: #8A3A17; --ss-soil-top-c: #A5522F;
+    --ss-pot-rim-c: rgba(255,255,255,.20);
+    /* Damp earth - its own dark cool-brown, distinct from --ss-accent. */
+    --ss-wet-c: #34251C;
+    --ss-crest-c: rgba(255,255,255,.55);
+
+    /* Probe - the rod body is a fixed probe-blue, not the accent. */
+    --ss-rod-c: #6E9BF0;      --ss-rod-sh-c: rgba(10,22,54,.24);
+    --ss-pin-c: #5A2A12;      --ss-pin-sh-c: rgba(10,4,0,.34);
+    --ss-cap-c: #23263A;      --ss-cap-hi-c: #4E5063; --ss-cap-trim-c: #6C83C2;
+
+    /* Cable + meter - each its own structural token. */
+    --ss-cable-c: #AEBFDD;    --ss-cast-c: #8C9ECF;
+    --ss-body-c: #C2D0EA;     --ss-bezel-c: #ADBADD;
+    --ss-lcd-bg: #F1F6FF;
+    --ss-btn-c: #6C83C2;
+
+    /* Readout ink - fixed per theme, high contrast, NOT the state accent, so the
+       number never washes out on the state where it matters most. */
+    --ss-lcd-ink: #2440B8;
+    --ss-ink: #20223B;        --ss-ink-dim: #77809A;
+    --ss-bead-c: rgba(120,170,220,.7);
+
+    /* motion - every state retunes these. Speed carries load. */
+    --ss-pulse-dur: 2.2s; --ss-bob-dur: 2.8s; --ss-bob-amp: 1; --ss-btn-dur: 2.6s;
+    --ss-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="soil-sensor"]:not([data-theme="light"]) {
+      --ss-bg-1: #12161F;      --ss-bg-2: #181D28;
+      --ss-soil-dark-c: #3A1C0C; --ss-soil-mid-c: #4B2412; --ss-soil-top-c: #5E3320;
+      --ss-pot-rim-c: rgba(255,255,255,.10);
+      --ss-wet-c: #100C0A;
+      --ss-crest-c: rgba(255,255,255,.38);
+      --ss-rod-c: #3C5A9E;    --ss-rod-sh-c: rgba(0,0,0,.4);
+      --ss-pin-c: #351808;    --ss-pin-sh-c: rgba(0,0,0,.5);
+      --ss-cap-c: #14161F;    --ss-cap-hi-c: #363B52; --ss-cap-trim-c: #46506A;
+      --ss-cable-c: #39445A;  --ss-cast-c: #0E1520;
+      --ss-body-c: #2A3243;   --ss-bezel-c: #3A4458;
+      --ss-lcd-bg: #0F1420;
+      --ss-lcd-ink: #8FB4FF;
+      --ss-ink: #EDF2FC;      --ss-ink-dim: #8590AB;
+      --ss-bead-c: rgba(210,230,245,.32);
+    }
+  }
+  [data-icon="soil-sensor"][data-theme="dark"] {
+    --ss-bg-1: #12161F;      --ss-bg-2: #181D28;
+    --ss-soil-dark-c: #3A1C0C; --ss-soil-mid-c: #4B2412; --ss-soil-top-c: #5E3320;
+    --ss-pot-rim-c: rgba(255,255,255,.10);
+    --ss-wet-c: #100C0A;
+    --ss-crest-c: rgba(255,255,255,.38);
+    --ss-rod-c: #3C5A9E;    --ss-rod-sh-c: rgba(0,0,0,.4);
+    --ss-pin-c: #351808;    --ss-pin-sh-c: rgba(0,0,0,.5);
+    --ss-cap-c: #14161F;    --ss-cap-hi-c: #363B52; --ss-cap-trim-c: #46506A;
+    --ss-cable-c: #39445A;  --ss-cast-c: #0E1520;
+    --ss-body-c: #2A3243;   --ss-bezel-c: #3A4458;
+    --ss-lcd-bg: #0F1420;
+    --ss-lcd-ink: #8FB4FF;
+    --ss-ink: #EDF2FC;      --ss-ink-dim: #8590AB;
+    --ss-bead-c: rgba(210,230,245,.32);
+  }
+
+  /* --- paint --------------------------------------------------------------- */
+  .ss-bg-1      { fill: var(--ss-bg-1); }
+  .ss-bg-2      { fill: var(--ss-bg-2); }
+  .ss-soil-dark { fill: var(--ss-soil-dark-c); }
+  .ss-soil-mid  { fill: var(--ss-soil-mid-c); }
+  .ss-soil-top  { fill: var(--ss-soil-top-c); }
+  .ss-pot-rim   { fill: var(--ss-pot-rim-c); }
+  .ss-wet       { fill: var(--ss-wet-c); }
+  .ss-wet-glow  { fill: var(--ss-accent); opacity: .2; }
+  .ss-waterline { fill: var(--ss-accent); }
+  .ss-crest     { fill: var(--ss-crest-c); }
+  .ss-pin       { fill: var(--ss-pin-c); }
+  .ss-pin-sh    { fill: var(--ss-pin-sh-c); }
+  .ss-rod       { fill: var(--ss-rod-c); }
+  .ss-rod-sh    { fill: var(--ss-rod-sh-c); }
+  .ss-tip       { fill: var(--ss-accent); }
+  .ss-cap       { fill: var(--ss-cap-c); }
+  .ss-cap-hi    { fill: var(--ss-cap-hi-c); }
+  .ss-cap-trim  { fill: var(--ss-cap-trim-c); }
+  .ss-cable-c   { fill: var(--ss-cable-c); }
+  .ss-cast      { fill: var(--ss-cast-c); }
+  .ss-body      { fill: var(--ss-body-c); }
+  .ss-bezel     { fill: var(--ss-bezel-c); }
+  .ss-lcd-plate { fill: var(--ss-lcd-bg); }
+  .ss-btn       { fill: var(--ss-btn-c); }
+  .ss-btn-glow  { fill: var(--ss-accent); opacity: 0; }
+
+  /* --- soil moisture line --------------------------------------------------
+     --ss-h (travel, in user units) is set on the group in the part. ss-lvl
+     carries the value shift with a transition; ss-bob the idle wobble nested
+     inside it, so the two transforms compose. Reads off --ss-fill. */
+  .ss-lvl {
+    transform: translateY(calc((1 - var(--ss-fill)) * var(--ss-h, 0) * 1px));
+    transition: transform .7s var(--ss-ease);
+  }
+  .ss-bob { animation: ss-bob var(--ss-bob-dur) ease-in-out infinite; }
+  @keyframes ss-bob {
+    0%, 100% { transform: translateY(calc(var(--ss-bob-amp) * -1px)); }
+    50%      { transform: translateY(calc(var(--ss-bob-amp) * 1.4px)); }
+  }
+
+  /* --- signal pulse ------------------------------------------------------------
+     A bright dash rises inside the rod (tip -> cap), then a dot runs the derived
+     cable centreline (cap -> meter). Both loop on --ss-pulse-dur; the cable dot
+     starts part-way through so the reading looks continuous. */
+  .ss-pulse-rod {
+    fill: var(--ss-accent);
+    animation: ss-rise var(--ss-pulse-dur) linear infinite;
+  }
+  .ss-pulse-cable {
+    fill: var(--ss-accent);
+    offset-path: path("M159.3,188 V150 Q159.3,133 176,131 L258,131 Q275.4,131 275.4,150 V380 Q275.4,398 292,404 L320,404 Q335,404 342.6,388 V338");
+    offset-rotate: 0deg;
+    offset-distance: 0%;
+    animation: ss-flow var(--ss-pulse-dur) linear infinite;
+    animation-delay: calc(var(--ss-pulse-dur) * -0.55);
+  }
+  @keyframes ss-rise {
+    0%   { transform: translateY(184px); opacity: 0; }
+    12%  { opacity: 1; }
+    78%  { opacity: 1; }
+    100% { transform: translateY(-6px);  opacity: 0; }
+  }
+  @keyframes ss-flow {
+    0%   { offset-distance: 0%;   opacity: 0; }
+    10%  { opacity: 1; }
+    85%  { opacity: 1; }
+    100% { offset-distance: 100%; opacity: 0; }
+  }
+
+  /* --- readout -----------------------------------------------------------
+     Digits live in a foreignObject, so the HOST page's CSS reaches them. Reset
+     the subtree first: "all: initial" deliberately does not touch custom
+     properties, so the ss- vars still inherit in. Keep this rule at specificity
+     (0,1,0) and ABOVE the specific rules so those win on source order. */
+  .ss-lcd-in,
+  .ss-lcd-in > * { all: initial; font-family: var(--ss-font); display: block; }
+  .ss-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .ss-lcd { transition: opacity .25s linear; overflow: hidden; }
+  .ss-num {
+    counter-reset: ssn var(--ss-display, 0);
+    font-size: 37px; font-weight: 700; letter-spacing: -1px;
+    color: var(--ss-lcd-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .ss-num::after { content: var(--ss-text, counter(ssn) var(--ss-unit, "%")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; this does. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .ss-num-svg { display: none; font-family: var(--ss-font); font-size: 37px;
+                font-weight: 700; letter-spacing: -1px; fill: var(--ss-lcd-ink); }
+  [data-icon="soil-sensor"][data-readout="svg"] .ss-lcd     { display: none; }
+  [data-icon="soil-sensor"][data-readout="svg"] .ss-num-svg { display: block; }
+
+  /* --- overlays ------------------------------------------------------------ */
+  .ss-halo { fill: none; stroke: var(--ss-accent); stroke-width: 4; opacity: 0; }
+  .ss-bead { display: none; }
+  .ss-bead ellipse { fill: var(--ss-bead-c); }
+  .ss-glyph-load, .ss-glyph-error, .ss-glyph-disabled { display: none; }
+  .ss-glyph-load circle   { fill: var(--ss-accent); }
+  .ss-glyph-error > *     { fill: var(--ss-accent); }
+  .ss-glyph-disabled rect { fill: var(--ss-ink-dim); opacity: .85; }
+
+  /* ============================== STATES ==================================== */
+
+  [data-icon="soil-sensor"][data-state="inactive"] {
+    --ss-accent: #8C9ECF; --ss-fill: .05;
+    --ss-pulse-dur: 9s; --ss-bob-dur: 6.5s; --ss-bob-amp: .5; --ss-btn-dur: 6s;
+  }
+  [data-icon="soil-sensor"][data-state="inactive"] .ss-pulse-rod,
+  [data-icon="soil-sensor"][data-state="inactive"] .ss-pulse-cable { display: none; }
+
+  [data-icon="soil-sensor"][data-state="low"] {
+    --ss-accent: #0EA5E9;
+    --ss-pulse-dur: 3.4s; --ss-bob-dur: 3.6s; --ss-bob-amp: .8; --ss-btn-dur: 3.6s;
+  }
+
+  [data-icon="soil-sensor"][data-state="normal"] {
+    --ss-accent: #3765FC;
+    --ss-pulse-dur: 2.2s; --ss-bob-dur: 2.8s;
+  }
+  [data-icon="soil-sensor"][data-state="normal"] .ss-btn-glow {
+    animation: ss-led var(--ss-btn-dur) ease-in-out infinite;
+  }
+
+  [data-icon="soil-sensor"][data-state="high"] {
+    --ss-accent: #F59E0B;
+    --ss-pulse-dur: 1.05s; --ss-bob-dur: 1.4s; --ss-bob-amp: 2; --ss-btn-dur: 1.3s;
+  }
+  [data-icon="soil-sensor"][data-state="high"] .ss-btn-glow {
+    animation: ss-led var(--ss-btn-dur) ease-in-out infinite;
+  }
+  [data-icon="soil-sensor"][data-state="high"] .ss-bead { display: block; }
+  [data-icon="soil-sensor"][data-state="high"] .ss-bead ellipse {
+    animation: ss-dew 2.4s ease-in-out infinite; animation-delay: var(--ss-d);
+  }
+  [data-icon="soil-sensor"][data-state="high"] .ss-halo {
+    animation: ss-halo 1.5s ease-out infinite;
+  }
+
+  /* loading = awaiting telemetry: line drifts, digits hidden, dots on the screen,
+     pulse sweeps fast. */
+  [data-icon="soil-sensor"][data-state="loading"] {
+    --ss-accent: #3765FC; --ss-fill: .5;
+    --ss-pulse-dur: 1s; --ss-bob-dur: 1.8s; --ss-btn-dur: 1s;
+  }
+  [data-icon="soil-sensor"][data-state="loading"] .ss-lcd,
+  [data-icon="soil-sensor"][data-state="loading"] .ss-num-svg { opacity: 0; }
+  [data-icon="soil-sensor"][data-state="loading"] .ss-glyph-load { display: block; }
+  [data-icon="soil-sensor"][data-state="loading"] .ss-glyph-load circle {
+    animation: ss-dots 1.05s ease-in-out infinite; animation-delay: var(--ss-d);
+  }
+  [data-icon="soil-sensor"][data-state="loading"] .ss-lvl {
+    transition: none; animation: ss-drift 2.6s ease-in-out infinite;
+  }
+  [data-icon="soil-sensor"][data-state="loading"] .ss-btn-glow {
+    animation: ss-led var(--ss-btn-dur) ease-in-out infinite;
+  }
+
+  /* error = sensor fault: no reading, red mark on the screen, halo, no signal. */
+  [data-icon="soil-sensor"][data-state="error"] {
+    --ss-accent: #EF4444; --ss-fill: .05;
+    --ss-pulse-dur: 6s; --ss-bob-dur: 5s; --ss-bob-amp: .4; --ss-btn-dur: 1.15s;
+  }
+  [data-icon="soil-sensor"][data-state="error"] .ss-pulse-rod,
+  [data-icon="soil-sensor"][data-state="error"] .ss-pulse-cable { display: none; }
+  [data-icon="soil-sensor"][data-state="error"] .ss-lcd,
+  [data-icon="soil-sensor"][data-state="error"] .ss-num-svg { opacity: 0; }
+  [data-icon="soil-sensor"][data-state="error"] .ss-glyph-error {
+    display: block; animation: ss-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="soil-sensor"][data-state="error"] .ss-btn-glow {
+    animation: ss-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="soil-sensor"][data-state="error"] .ss-halo {
+    animation: ss-halo 1.15s ease-out infinite;
+  }
+
+  [data-icon="soil-sensor"][data-state="disabled"] { --ss-accent: #B8C2D4; --ss-fill: .16; }
+  [data-icon="soil-sensor"][data-state="disabled"] .ss-root { filter: grayscale(.9); opacity: .48; }
+  [data-icon="soil-sensor"][data-state="disabled"] .ss-lcd,
+  [data-icon="soil-sensor"][data-state="disabled"] .ss-num-svg { opacity: .5; }
+  [data-icon="soil-sensor"][data-state="disabled"] .ss-pulse-rod,
+  [data-icon="soil-sensor"][data-state="disabled"] .ss-pulse-cable { display: none; }
+  [data-icon="soil-sensor"][data-state="disabled"] .ss-glyph-disabled { display: block; }
+  [data-icon="soil-sensor"][data-state="disabled"] * { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes ss-led   { 0%, 100% { opacity: .12; } 50% { opacity: .6; } }
+  @keyframes ss-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .2; } }
+  @keyframes ss-halo  { 0% { opacity: .5; r: 120; } 100% { opacity: 0; r: 150; } }
+  @keyframes ss-dew {
+    0%, 100% { opacity: 0; transform: translateY(0); }
+    30%      { opacity: 1; }
+    70%      { opacity: .7; }
+    100%     { transform: translateY(10px); }
+  }
+  @keyframes ss-dots {
+    0%, 100% { transform: translateY(0);  opacity: .35; }
+    40%      { transform: translateY(-6px); opacity: 1; }
+  }
+  @keyframes ss-drift {
+    0%, 100% { transform: translateY(calc((1 - var(--ss-fill)) * var(--ss-h, 0) * 1px)); }
+    50%      { transform: translateY(calc((1 - var(--ss-fill)) * var(--ss-h, 0) * 1px - 8px)); }
+  }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="soil-sensor"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read without motion. */
+    [data-icon="soil-sensor"][data-state="loading"] .ss-glyph-load circle { opacity: 1; }
+    [data-icon="soil-sensor"][data-state="high"]  .ss-halo,
+    [data-icon="soil-sensor"][data-state="error"] .ss-halo { opacity: .4; }
+    /* The signal dot cannot travel - park it mid-rod so "sensing" still reads. */
+    [data-icon="soil-sensor"] .ss-pulse-rod { transform: translateY(84px); opacity: .9; }
+    [data-icon="soil-sensor"] .ss-pulse-cable { opacity: 0; }
+    [data-icon="soil-sensor"][data-state="high"] .ss-bead { display: none; }
+  }
+  </style>
+  <g class="ss-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs. Every id carries the ss prefix so this icon can share a page
+       with the fm flowmeter, the hy humidity meter and the rest of the family
+       without url() reference collisions.
+       ss-pot-clip  bounds the wet-soil fill to the pot outline, so a translated
+                    fill rect can never spill past the container walls or floor.
+                    The clip shape is the untouched source pot path. -->
+  <defs>
+    <clipPath id="ss-pot-clip">
+      <path d="M234.16 248.79V398.5C234.16 405.68 229.13 411.49 222.93 411.49H96.0597C89.8597 411.49 84.8296 405.68 84.8296 398.5V248.79H234.16Z"/>
+    </clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. The family's two discs, source geometry verbatim
+       (soil-sensor.svg paths 0 and 1). Cool neutral tints, never the accent. -->
+  <g class="ss-backdrop">
+    <path class="ss-bg-1" d="M536.59 269.03C536.59 417.14 416.52 537.2 268.41 537.2C120.3 537.2 0.239746 417.14 0.239746 269.03C0.239746 120.92 120.3 0.849609 268.41 0.849609C416.52 0.849609 536.59 120.92 536.59 269.03Z"/>
+    <path class="ss-bg-2" d="M512.48 269.03C512.48 403.82 403.21 513.09 268.41 513.09C133.62 513.09 24.3496 403.82 24.3496 269.03C24.3496 134.23 133.62 24.96 268.41 24.96C403.21 24.96 512.48 134.23 512.48 269.03Z"/>
+  </g>
+
+    <!-- 20-pot.svg -->
+  <!-- PART: pot. The container of earth, left of centre. Source paths 4/5/6,
+       verbatim geometry, re-tokenised into a layered soil cross-section:
+         ss-soil-dark  the pot body / deep soil  (source 4, dark brown)
+         ss-soil-mid   the middle stratum        (source 5, y248.79..283.28)
+         ss-soil-top   the tilled surface crust  (source 6, y248.79..267.37)
+       All three are STRUCTURE - warm earth tones, never the state accent. The
+       wet-soil indicator rises over them in the next part. ss-pot-rim is a
+       bright sliver along the top edge so the container lip always reads even
+       when the moisture line is near the surface. -->
+  <g class="ss-pot">
+    <path class="ss-soil-dark" d="M234.16 248.79V398.5C234.16 405.68 229.13 411.49 222.93 411.49H96.0597C89.8597 411.49 84.8296 405.68 84.8296 398.5V248.79H234.16Z"/>
+    <path class="ss-soil-mid" d="M234.16 283.28H84.8296V248.79H234.16V283.28Z"/>
+    <path class="ss-soil-top" d="M234.16 248.79V267.37H84.8296V248.79H234.16Z"/>
+    <rect class="ss-pot-rim" x="84.83" y="248.79" width="149.33" height="3.4"/>
+  </g>
+
+    <!-- 30-fill.svg -->
+  <!-- PART: fill. The reading, seen in the soil. A wet-soil slab clipped to the
+       pot outline (ss-pot-clip) that rises as the value climbs: the ss-lvl group
+       carries the travel (ss-h = 149.5) and is shifted down by (1 - fill) * ss-h,
+       so fill 1 leaves the water line at y262 with a dry crust still showing
+       above it, and fill 0 pushes the slab below the pot floor.
+         ss-wet        damp earth - its OWN dark cool-brown token, kept distinct
+                       from ss-accent so the level stays visible against the pot.
+         ss-waterline  the moisture line itself, 4px, in the state accent - this
+                       is the one accent-coloured mark in the soil, so the state
+                       still reads here.
+         ss-crest      a thin bright meniscus over the line.
+       ss-lvl carries the value shift (transitioned); ss-bob the idle wobble
+       nested inside it so the two transforms compose. Everything is driven by
+       ss-fill, not ss-value, so the states that clamp the reading (inactive,
+       error, disabled, loading) move this slab together with the digits. -->
+  <g clip-path="url(#ss-pot-clip)">
+    <g class="ss-lvl" style="--ss-h:149.5">
+      <g class="ss-bob">
+        <rect class="ss-wet" x="84.83" y="262" width="149.33" height="160"/>
+        <rect class="ss-wet-glow" x="84.83" y="262" width="149.33" height="20"/>
+        <rect class="ss-waterline" x="84.83" y="259" width="149.33" height="5"/>
+        <rect class="ss-crest" x="84.83" y="256.5" width="149.33" height="2.5"/>
+      </g>
+    </g>
+  </g>
+
+    <!-- 40-probe.svg -->
+  <!-- PART: probe. The electrode assembly stuck into the pot, drawn over the
+       soil so it reads as buried. Source paths 7/8 (metal pin + shade), 9/10
+       (blue rod body + shade), 31 (base triangle), 16/17/18/19 (black cap and
+       its trims).
+         ss-pin / ss-pin-sh   the metal spike - STRUCTURE, dark neutral.
+         ss-rod / ss-rod-sh   the rod body - STRUCTURE, a fixed probe-blue kept
+                              distinct from ss-accent; the bright dash that
+                              rises inside it (overlay part) is the indicator.
+         ss-tip               the electrode point where it meets the earth -
+                              this one takes ss-accent, it is the business end.
+         ss-cap / ss-cap-hi / ss-cap-trim   the grip and its blue collar bits. -->
+  <g class="ss-probe">
+    <path class="ss-pin" d="M168.189 396.49L152.54 380.84L172.62 380.97V248.9H183.439V380.84L168.189 396.49Z"/>
+    <path class="ss-pin-sh" d="M168.189 396.49L152.54 380.84L159.469 364.76L172.62 286.36H183.439V380.84L168.189 396.49Z"/>
+    <path class="ss-rod" d="M174.94 372.34L159.49 373.28L144.05 372.34V180.74H174.94V372.34Z"/>
+    <path class="ss-rod-sh" d="M174.939 372.34L164.129 372.99V180.74H174.939V372.34Z"/>
+    <path class="ss-tip" d="M144.05 372.34L159.59 387.89L174.94 372.34H144.05Z"/>
+    <path class="ss-cap" d="M181.51 168.77V210.86H138.25V168.77C138.25 163.67 142.42 159.5 147.52 159.5H172.24C177.34 159.5 181.51 163.67 181.51 168.77Z"/>
+    <path class="ss-cap-hi" d="M176.489 171.86V210.86H163.359V171.86C163.359 168.24 166.309 165.29 169.919 165.29C171.729 165.29 173.369 166.03 174.559 167.22C175.749 168.41 176.489 170.05 176.489 171.86Z"/>
+    <path class="ss-cap-trim" d="M174.94 217.81H144.05V210.86H174.94V217.81Z"/>
+    <path class="ss-cap-trim" d="M166.83 159.5H152.16V150.52H166.83V159.5Z"/>
+  </g>
+
+    <!-- 50-cable.svg -->
+  <!-- PART: cable. The lead from the probe cap, up and over, down the right
+       side and into the meter. Source path 11 drawn as-is (a closed tube
+       outline), plus the two plug nubs (source 12, 20). All STRUCTURE in the
+       cable tint - the moving signal dot runs along a derived centreline in the
+       overlay part, not along this outline. -->
+  <g class="ss-cable">
+    <path class="ss-cable-c" d="M320.61 411.49H297.44C281.26 411.49 268.09 398.33 268.09 382.14V151.19C268.09 143.1 261.51 136.52 253.41 136.52H181.51C173.42 136.52 166.83 143.1 166.83 151.19V187.69H152.16V151.19C152.16 135.01 165.32 121.84 181.51 121.84H253.41C269.6 121.84 282.77 135.01 282.77 151.19V382.14C282.77 390.23 289.35 396.82 297.44 396.82H320.61C328.71 396.82 335.29 390.23 335.29 382.14V331.55H349.96V382.14C349.96 398.33 336.8 411.49 320.61 411.49Z"/>
+    <path class="ss-cast" d="M347.619 367.85H336.859C330.259 367.85 324.859 362.45 324.859 355.85V350.5C324.859 343.9 330.259 338.5 336.859 338.5H347.619C354.219 338.5 359.619 343.9 359.619 350.5V355.85C359.619 362.45 354.219 367.85 347.619 367.85Z"/>
+    <path class="ss-cast" d="M349.959 376.83H335.29V367.85H349.959V376.83Z"/>
+  </g>
+
+    <!-- 60-meter.svg -->
+  <!-- PART: meter. The handheld readout unit on the right. Source path 13
+       (housing), 15 (screen bezel ring, even-odd), 14 (screen), 30 (button).
+         ss-body    the shell - its OWN structural token, distinct from both the
+                    cable tint and every state accent, so the screen and the
+                    shell never read as one mass.
+         ss-bezel   the raised frame around the glass.
+         ss-lcd-plate  the screen ground the digits sit on - a fixed pale panel.
+         ss-btn     the face button - structure. ss-btn-glow (overlay part) is
+                    the accent wash that pulses it as a status light. -->
+  <g class="ss-meter">
+    <path class="ss-body" d="M425.659 351.63H325.249C311.809 351.63 300.919 340.74 300.919 327.3V145.02C300.919 131.58 311.809 120.68 325.249 120.68H425.659C439.099 120.68 449.989 131.58 449.989 145.02V327.3C449.989 340.74 439.099 351.63 425.659 351.63Z"/>
+    <path class="ss-bezel" fill-rule="evenodd" clip-rule="evenodd" d="M441.69 147.1V199.32C441.69 209.42 433.47 217.65 423.36 217.65H326.85C316.74 217.65 308.51 209.42 308.51 199.32V147.1C308.51 136.99 316.74 128.77 326.85 128.77H423.36C433.47 128.77 441.69 136.99 441.69 147.1ZM326.85 140.77C323.35 140.77 320.51 143.6 320.51 147.1V199.32C320.51 202.81 323.35 205.65 326.85 205.65H423.36C426.86 205.65 429.69 202.81 429.69 199.32V147.1C429.69 143.6 426.86 140.77 423.36 140.77H326.85Z"/>
+    <path class="ss-lcd-plate" d="M423.36 205.65H326.85C323.35 205.65 320.51 202.81 320.51 199.32V147.1C320.51 143.6 323.35 140.77 326.85 140.77H423.36C426.86 140.77 429.69 143.6 429.69 147.1V199.32C429.69 202.81 426.86 205.65 423.36 205.65Z"/>
+    <path class="ss-btn" d="M418.199 273.23H395.809C389.489 273.23 384.319 268.06 384.319 261.74V260.4C384.319 254.08 389.489 248.9 395.809 248.9H418.199C424.519 248.9 429.689 254.08 429.689 260.4V261.74C429.689 268.06 424.519 273.23 418.199 273.23Z"/>
+    <path class="ss-btn-glow" d="M418.199 273.23H395.809C389.489 273.23 384.319 268.06 384.319 261.74V260.4C384.319 254.08 389.489 248.9 395.809 248.9H418.199C424.519 248.9 429.689 254.08 429.689 260.4V261.74C429.689 268.06 424.519 273.23 418.199 273.23Z"/>
+  </g>
+
+    <!-- 70-readout.svg -->
+  <!-- PART: readout. The number on the meter screen - the same contract as the
+       rest of the family. A foreignObject div whose ::after resolves to
+       var ss-text when set, else counter(ss-display) followed by var ss-unit
+       (default "%"). ss-num-svg is the SVG-text fallback for img-src /
+       background-image use, shown only under data-readout="svg". ss-glyph-load
+       is the loading dot row on the screen centre - the same slot the fault and
+       disabled marks take in the overlay part, so silencing the reading and
+       flagging the state share one place. The screen rect is fixed and nothing
+       animates across it, so no clip is needed. -->
+
+
+    <!-- 80-overlay.svg -->
+  <!-- PART: state overlays and the signal pulse. All hidden or inert by
+       default; each state switches on what it needs.
+         ss-pulse-rod    a bright dash that rises inside the rod, tip to cap -
+                         the probe taking a reading. Speed is var ss-pulse-dur,
+                         retuned per state.
+         ss-pulse-cable  a dot that then runs the derived cable centreline from
+                         the cap (0%) to the meter plug (100%) via offset-path,
+                         so the reading visibly travels from soil to screen.
+         ss-halo         pulses out from the pot on high (waterlogged) and error.
+         ss-bead         three damp spots on the pot, shown only on high.
+         ss-glyph-error / ss-glyph-disabled  take the screen centre, the slot
+                         the digits occupy. -->
+  <g class="ss-overlay">
+    <circle class="ss-halo" cx="159.5" cy="330" r="120"/>
+
+    <g class="ss-bead">
+      <ellipse cx="108" cy="300" rx="5.5" ry="7" style="--ss-d:0s"/>
+      <ellipse cx="196" cy="288" rx="4.5" ry="6" style="--ss-d:.6s"/>
+      <ellipse cx="150" cy="322" rx="6" ry="7.5" style="--ss-d:1.2s"/>
+    </g>
+
+    <rect class="ss-pulse-rod" x="148" y="190" width="23" height="7" rx="3.5"/>
+    <circle class="ss-pulse-cable" r="4.5"/>
+
+    <g class="ss-glyph-error">
+      <rect x="369.1" y="150" width="12" height="27" rx="6"/>
+      <circle cx="375.1" cy="185" r="6.5"/>
+    </g>
+
+    <g class="ss-glyph-disabled">
+      <rect x="369.1" y="150" width="12" height="46" rx="6"
+            transform="rotate(45 375.1 173.2)"/>
+    </g>
+  </g>
+  </g>
+</svg>

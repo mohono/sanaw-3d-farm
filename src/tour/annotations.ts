@@ -1,3 +1,5 @@
+import {drawNetwork} from "./network";
+import {demonstration} from "../story/now";
 import { Vector3, type PerspectiveCamera } from "three";
 import { cowAt, herd } from "../animal/motion";
 import { passWidth, passX0, passZ0, passZ1 } from "../farm/layout";
@@ -19,6 +21,7 @@ type Coord = [number, number, number];
 
 /** Project the farm's own coordinates, even as the lens or moving subject changes. */
 export function annotate(canvas:HTMLCanvasElement, camera:PerspectiveCamera, layer:Shot["overlay"]) {
+  if(layer==="network")return drawNetwork(canvas,camera,demonstration.networkTime??0);
   const g = canvas.getContext("2d")!;
   if (!g) return;
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -80,10 +83,8 @@ export function annotate(canvas:HTMLCanvasElement, camera:PerspectiveCamera, lay
     rect(a+(pass===0?1:-1)*passWidth,lo,passWidth,hi-lo,sun,"",1.3);
     dot([x,groundAt(x,z)+4,z],5,sea);
     label(w/2,50,local(speedLabel(farm.combine.v)+"   ·   "+passWidth.toFixed(2)+" m"));
-  } else if (layer==="network" || layer==="route") {
-    const routes:Coord[][]=layer==="route"
-      ? [[[-17,2,71],[15,2,71],[15,2,90],[95,2,90],[95,2,319]]]
-      : [[57,2,59],[-103,2,108],[-175,3,224]].map(([x,y,z])=>[[138,1.5,165],[x,22,z],[x,y,z]]);
+  } else if (layer==="route") {
+    const routes:Coord[][]=[[[-17,2,71],[15,2,71],[15,2,90],[95,2,90],[95,2,319]]];
     for (const route of routes) {
       for(let i=1;i<route.length;i++) {
         const a=route[i-1],b=route[i];

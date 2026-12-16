@@ -12,6 +12,7 @@ All third-party material is free to use commercially. The normal version has no 
 
 | Asset | Source | Licence |
 |---|---|---|
+| Tour widget fonts, Figtree and Vazirmatn FD | SANAW workspace font assets | [SIL Open Font License 1.1](public/platform/renderer/OFL.txt) |
 | Sky, horizon and image-based light: `goegap_road` | [Poly Haven](https://polyhaven.com/a/goegap_road) | CC0 |
 | Building surfaces: `corrugated_iron`, `corrugated_iron_02`, `concrete_floor_worn_001`, `asphalt_02` | [Poly Haven](https://polyhaven.com/textures) | CC0 |
 | Apple shape and yard objects: `food_apple_01`, `old_tyre`, `Barrel_01`, `barrel_03`, `wooden_crate_01`, `plastic_crate_01`, `propane_tank`, `metal_jerrycan_green`, `metal_trash_can`, `cement_bag`, `compost_bags`, `concrete_road_barrier`, `wooden_ladder`, `trashbag` (thinned, smaller textures) | [Poly Haven](https://polyhaven.com/models) | CC0 |

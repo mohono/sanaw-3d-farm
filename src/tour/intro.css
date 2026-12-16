@@ -1,0 +1,164 @@
+.intro .telemetry {
+  margin-bottom: 10px;
+}
+.intro .signal header {
+  font-size: 13px;
+}
+.intro .hops {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: clamp(10px, 0.87vw, 13px);
+}
+.hops span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 6px;
+  padding: 6px 5px;
+  background: #ffffff14;
+  color: #e5fff7;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.hops span + span::before {
+  content: "›";
+  position: absolute;
+  right: calc(100% + 3px);
+  color: #92d9c2;
+  font-size: 16px;
+}
+.hops span[data-active="true"] {
+  background: #8ff0bc;
+  color: #0c392f;
+}
+.hops span[data-past="true"] {
+  color: #8ff0bc;
+}
+.intro[data-stage="sending"] .hops span[data-active="true"] {
+  background: #ffc472;
+}
+.trace-sample,
+.operator,
+.local-rule {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px 12px;
+  gap: 4px;
+}
+.trace-sample {
+  background: white;
+}
+.trace-sample small {
+  display: block;
+  color: #637c77;
+  margin-top: 3px;
+}
+.trace-sample bdi {
+  font-size: clamp(15px, 1.3vw, 20px);
+  color: #07624d;
+  font-weight: 700;
+}
+.intro .decision {
+  margin: 5px 6px 10px;
+}
+.intro .live-widget {
+  height: clamp(136px, 24vh, 240px);
+}
+.stop-fan {
+  padding: 7px 18px;
+  font-weight: 650;
+  border-radius: 8px;
+  position: relative;
+  background: #106855;
+  color: white;
+}
+.stop-fan[data-hover="true"] {
+  background: #064839;
+  box-shadow: 0 0 0 4px #72ddbe;
+}
+.stop-fan[data-click="true"] {
+  transform: scale(0.94);
+  box-shadow: 0 0 0 7px #ffc862;
+}
+.stop-fan svg {
+  position: absolute;
+  width: 24px;
+  top: 50%;
+  left: 50%;
+  filter: drop-shadow(0 1px 3px #15362977);
+}
+.scene-progress {
+  height: 3px;
+  background: #19af81;
+}
+.vista[data-step="overview"][data-subject="6"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0b3029;
+  pointer-events: none;
+  animation: fan-cut 0.52s ease-out both;
+}
+@keyframes fan-cut {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trace-sample[data-arrived="true"] {
+    animation: packet-arrival 0.95s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stop-fan svg {
+    transform: none !important;
+  }
+  .vista[data-step="overview"][data-subject="6"]::after {
+    display: none;
+  }
+}
+@media (max-width: 820px), (max-aspect-ratio: 1/1), (max-height: 700px) {
+  .intro .signal {
+    padding: 6px 8px;
+  }
+  .intro .hops {
+    margin-top: 5px;
+  }
+  .intro .hops span {
+    padding: 4px 3px;
+  }
+  .intro .hops svg {
+    width: 13px;
+    height: 13px;
+  }
+  .intro .live-widget {
+    height: clamp(100px, 17vh, 150px);
+  }
+  .trace-sample,
+  .operator,
+  .local-rule {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .intro .decision {
+    margin-block: 2px 6px;
+  }
+  .intro .telemetry {
+    margin-bottom: 6px;
+  }
+}
+.office-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.vista:has(.office-still) :is(.subjects, .signature, .full-scene) {
+  z-index: 1;
+}

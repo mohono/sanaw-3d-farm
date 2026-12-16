@@ -5,5 +5,6 @@ export function tourLink(enabled: boolean) {
   if (enabled) url.searchParams.set("tour", "1");
   else url.searchParams.delete("tour");
   url.searchParams.delete("at");
+  url.searchParams.delete("scene");
   return url.href;
 }

@@ -9,7 +9,7 @@ export const mast = { x: 150, z: 245, h: 30, hwFoot: 1.6, hwTop: 0.55, compound:
 const bearing = Math.PI / 4;
 const edge = (r: number) => [pivot.x + Math.cos(bearing) * r, pivot.z + Math.sin(bearing) * r] as [number, number];
 
-/** The maize's edge: a station with no cable back (off grid), a soil station, and where its probes lie in the wet part of the crop. */
+/** The maize's edge: the solar cabinet, climate post and soil probes in the wet part of the crop. */
 export const maizeEdge = { station: edge(maizeRadius + 5), soil: edge(maizeRadius + 2.5), soilProbes: edge(maizeRadius - 9) };
 
 /** The wheat's margin, between the main road and Field A: clear of the combine's passes (they start at x 117) and of the parked pickup (z −108). */

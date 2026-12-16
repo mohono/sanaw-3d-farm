@@ -1,0 +1,477 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 537 538" width="537" height="538"
+     data-icon="stand-heater" data-state="normal" role="img" aria-labelledby="sh-title sh-desc"
+     style="--sh-value:0;--sh-display:0">
+  <title id="sh-title">Stand heater</title>
+  <desc id="sh-desc">Two-head fan heater on a bolt-down stand: one value spins both flame-coloured rotors, fills both bezel gauge rings, and drives a single readout on the stand's face.</desc>
+  <style>
+  /* ============================================================================
+     stand-heater - stateful, value-reactive icon
+     Contract:
+       data-icon="stand-heater"   required on the root svg element
+       data-state=                 inactive | low | normal | high | loading | error | disabled
+       data-theme=                 light | dark          (omit to follow the OS)
+       data-readout="svg"          swap the foreignObject readout for an SVG text node
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --sh-value                  0..100  blade spin rate, both gauge rings and the readout
+       --sh-display                integer shown in the readout when --sh-text is unset
+       --sh-text                   quoted string, wins over --sh-display, e.g. "MAX"
+       --sh-unit                   quoted string after the number, default "%"
+     ==========================================================================*/
+
+  [data-icon="stand-heater"] {
+    /* One value in. --sh-fill (0..1) drives both gauge rings and the spin
+       duration; states that clamp the reading (inactive, error, disabled) pin
+       --sh-fill so the rings and the blades move together instead of
+       contradicting each other. */
+    --sh-fill: clamp(0, calc(var(--sh-value, 0) / 100), 1);
+
+    --sh-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ------------------------------------------------------- */
+    --sh-bg-1: #ECF1F9;      --sh-bg-2: #F3F6FB;
+    --sh-neck-c: #A4B2D9;
+    /* The stand is the container, never the accent - it holds the flame, it
+       is not the flame. Kept close to the source art's own red so the icon
+       still reads as "heater" at a glance. */
+    --sh-base-c: #E02121;    --sh-base-edge-c: #C20000;
+    --sh-bezel-outer-c: #C7D4EC; --sh-bezel-mid-c: #6980C0; --sh-bezel-dark-c: #262840;
+    --sh-pip-c: #8EA9E3;
+    --sh-cap-c: #C7D4EC;     --sh-cap-core-c: #B6C7E6;
+    --sh-track-c: rgba(12,16,38,.40);
+    /* A fixed dark chip on the red stand, independent of the base colour, so
+       the digits keep a guaranteed-contrast plate to sit on in both themes. */
+    --sh-lcd-bg: #241417;
+    --sh-ink: #FFF6F0;       --sh-ink-dim: #C79A96;
+
+    /* motion - every state retunes these -------------------------------------
+       --sh-spin-dur lerps between the slow endpoint (fill 0) and the fast one
+       (fill 1), so both heads track the value inside a state and the state
+       sets how hard the heater can run. */
+    --sh-spin-slow: 3.4s; --sh-spin-fast: .5s;
+    --sh-spin-dur: calc(var(--sh-spin-slow) - (var(--sh-spin-slow) - var(--sh-spin-fast)) * var(--sh-fill));
+    --sh-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="stand-heater"]:not([data-theme="light"]) {
+      --sh-bg-1: #12161F;      --sh-bg-2: #181D28;
+      --sh-neck-c: #3E4C6E;
+      --sh-base-c: #9C1C1C;    --sh-base-edge-c: #7A1212;
+      --sh-bezel-outer-c: #2A3346; --sh-bezel-mid-c: #3A4767; --sh-bezel-dark-c: #0E101A;
+      --sh-pip-c: #4A5A9E;
+      --sh-cap-c: #232B3C;     --sh-cap-core-c: #1B2230;
+      --sh-track-c: rgba(0,0,0,.52);
+      --sh-lcd-bg: #0C0808;
+      --sh-ink: #FFF6F0;       --sh-ink-dim: #9C7874;
+    }
+  }
+  [data-icon="stand-heater"][data-theme="dark"] {
+    --sh-bg-1: #12161F;      --sh-bg-2: #181D28;
+    --sh-neck-c: #3E4C6E;
+    --sh-base-c: #9C1C1C;    --sh-base-edge-c: #7A1212;
+    --sh-bezel-outer-c: #2A3346; --sh-bezel-mid-c: #3A4767; --sh-bezel-dark-c: #0E101A;
+    --sh-pip-c: #4A5A9E;
+    --sh-cap-c: #232B3C;     --sh-cap-core-c: #1B2230;
+    --sh-track-c: rgba(0,0,0,.52);
+    --sh-lcd-bg: #0C0808;
+    --sh-ink: #FFF6F0;       --sh-ink-dim: #9C7874;
+  }
+
+  /* --- paint --------------------------------------------------------------- */
+  .sh-bg-1        { fill: var(--sh-bg-1); }
+  .sh-bg-2        { fill: var(--sh-bg-2); }
+  .sh-neck        { fill: var(--sh-neck-c); }
+  .sh-base        { fill: var(--sh-base-c); }
+  .sh-base-edge   { fill: var(--sh-base-edge-c); }
+  .sh-bezel-outer { fill: var(--sh-bezel-outer-c); }
+  .sh-bezel-mid   { fill: var(--sh-bezel-mid-c); }
+  .sh-bezel-dark  { fill: var(--sh-bezel-dark-c); }
+  .sh-pip         { fill: var(--sh-pip-c); }
+  .sh-cap         { fill: var(--sh-cap-c); }
+  .sh-cap-core    { fill: var(--sh-cap-core-c); }
+  .sh-lcd-plate   { fill: var(--sh-lcd-bg); }
+
+  /* --- rotor ------------------------------------------------------------------
+     The blade colour is the signal here, not the structure: sh-blade-1 carries
+     the state accent directly, sh-blade-2 the same accent at reduced opacity -
+     the alpha-overlay this family bakes shading with, applied across the two
+     non-overlapping blade sets instead of one stacked rect. Each head spins
+     about its own centre; --sh-spin-dur is derived, so a faster value spins
+     both heads faster with no keyframe changes. */
+  .sh-rotor {
+    transform-box: view-box;
+    animation: sh-spin var(--sh-spin-dur) linear infinite;
+  }
+  .sh-rotor-l { transform-origin: 186.28px 166.88px; }
+  .sh-rotor-r { transform-origin: 361.78px 166.88px; }
+  @keyframes sh-spin { to { transform: rotate(1turn); } }
+
+  .sh-blade-1 { fill: var(--sh-accent); }
+  .sh-blade-2 { fill: var(--sh-accent); opacity: .72; }
+
+  /* --- gauge ------------------------------------------------------------------
+     One speed ring per head, in the groove between the bezel rim and the mid
+     ring. pathLength is normalised to 100, so the dash math is unitless. Both
+     rings read off --sh-fill, not --sh-value. */
+  .sh-track, .sh-arc {
+    fill: none;
+    stroke-width: 6;
+    transform-box: view-box;
+    transform: rotate(90deg);
+  }
+  .sh-gauge-l .sh-track, .sh-gauge-l .sh-arc { transform-origin: 186.28px 166.88px; }
+  .sh-gauge-r .sh-track, .sh-gauge-r .sh-arc { transform-origin: 361.78px 166.88px; }
+  .sh-track { stroke: var(--sh-track-c); }
+  .sh-arc {
+    stroke: var(--sh-accent);
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: calc(100 * (1 - var(--sh-fill)));
+    transition: stroke-dashoffset .7s var(--sh-ease);
+  }
+
+  /* --- hub cap ----------------------------------------------------------------- */
+  .sh-cap-rim { fill: none; stroke: var(--sh-accent); stroke-width: 3; }
+
+  /* --- readout -------------------------------------------------------------
+     Digits live in a foreignObject, so the HOST page's CSS reaches them. Reset
+     the subtree first: "all: initial" deliberately does not touch custom
+     properties, so the sh- vars still inherit in. Keep this rule at
+     specificity (0,1,0) and ABOVE the specific rules so those win on source
+     order. */
+  .sh-lcd-in,
+  .sh-lcd-in > * { all: initial; font-family: var(--sh-font); display: block; }
+  .sh-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .sh-lcd { transition: opacity .25s linear; overflow: hidden; }
+  .sh-num {
+    counter-reset: shn var(--sh-display, 0);
+    font-size: 32px; font-weight: 700; letter-spacing: -.5px;
+    color: var(--sh-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .sh-num::after { content: var(--sh-text, counter(shn) var(--sh-unit, "%")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; this does. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .sh-num-svg { display: none; font-family: var(--sh-font); font-size: 32px;
+                font-weight: 700; letter-spacing: -.5px; fill: var(--sh-ink); }
+  [data-icon="stand-heater"][data-readout="svg"] .sh-lcd     { display: none; }
+  [data-icon="stand-heater"][data-readout="svg"] .sh-num-svg { display: block; }
+
+  /* --- overlays ---------------------------------------------------------------- */
+  .sh-halo { fill: none; stroke: var(--sh-accent); stroke-width: 4; opacity: 0; }
+  .sh-glyph-load, .sh-glyph-error, .sh-glyph-disabled { display: none; }
+  .sh-glyph-load circle   { fill: var(--sh-accent); }
+  .sh-glyph-error > *     { fill: var(--sh-accent); }
+  .sh-glyph-disabled rect { fill: var(--sh-ink-dim); opacity: .85; }
+
+  /* ============================== STATES ==================================== */
+
+  /* inactive = the heater is off: both blade heads are stopped dead, not just
+     slowed. The rotor's base rule always applies sh-spin, so this state has to
+     override the animation itself (not just its duration) and pin the blades at
+     rest - otherwise "off" still reads as "running very slowly". */
+  [data-icon="stand-heater"][data-state="inactive"] {
+    --sh-accent: #8C9ECF; --sh-fill: .04;
+  }
+  [data-icon="stand-heater"][data-state="inactive"] .sh-rotor {
+    animation: none;
+    transform: rotate(0deg);
+  }
+  [data-icon="stand-heater"][data-state="inactive"] .sh-cap-rim { opacity: .5; }
+
+  [data-icon="stand-heater"][data-state="low"] {
+    --sh-accent: #0EA5E9;
+    --sh-spin-slow: 3.4s; --sh-spin-fast: 1.7s;
+  }
+
+  [data-icon="stand-heater"][data-state="normal"] {
+    --sh-accent: #3765FC;
+    --sh-spin-slow: 2.3s; --sh-spin-fast: .9s;
+  }
+
+  [data-icon="stand-heater"][data-state="high"] {
+    --sh-accent: #F59E0B;
+    --sh-spin-slow: 1s; --sh-spin-fast: .34s;
+  }
+  [data-icon="stand-heater"][data-state="high"] .sh-rotor {
+    animation: sh-spin var(--sh-spin-dur) linear infinite,
+               sh-wobble .2s ease-in-out infinite;
+  }
+  [data-icon="stand-heater"][data-state="high"] .sh-halo {
+    animation: sh-halo 1.5s ease-out infinite;
+  }
+
+  /* loading = spinning up / awaiting telemetry: constant spin, digits hidden,
+     dots glyph, indeterminate rings. */
+  [data-icon="stand-heater"][data-state="loading"] {
+    --sh-accent: #3765FC; --sh-fill: .5;
+    --sh-spin-slow: 1s; --sh-spin-fast: 1s;
+  }
+  [data-icon="stand-heater"][data-state="loading"] .sh-lcd,
+  [data-icon="stand-heater"][data-state="loading"] .sh-num-svg { opacity: 0; }
+  [data-icon="stand-heater"][data-state="loading"] .sh-glyph-load { display: block; }
+  [data-icon="stand-heater"][data-state="loading"] .sh-glyph-load circle {
+    animation: sh-dots 1.05s ease-in-out infinite; animation-delay: var(--sh-d);
+  }
+  [data-icon="stand-heater"][data-state="loading"] .sh-arc {
+    transition: none; animation: sh-arc-indet 1.4s ease-in-out infinite;
+  }
+
+  /* error = stalled rotors: both heads judder in place instead of turning,
+     no reading. */
+  [data-icon="stand-heater"][data-state="error"] {
+    --sh-accent: #EF4444; --sh-fill: 0;
+  }
+  [data-icon="stand-heater"][data-state="error"] .sh-rotor {
+    animation: sh-stall 1s steps(5) infinite;
+  }
+  [data-icon="stand-heater"][data-state="error"] .sh-lcd,
+  [data-icon="stand-heater"][data-state="error"] .sh-num-svg { opacity: 0; }
+  [data-icon="stand-heater"][data-state="error"] .sh-glyph-error {
+    display: block; animation: sh-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="stand-heater"][data-state="error"] .sh-halo {
+    animation: sh-halo 1.15s ease-out infinite;
+  }
+  [data-icon="stand-heater"][data-state="error"] .sh-arc { opacity: .3; }
+
+  [data-icon="stand-heater"][data-state="disabled"] { --sh-accent: #B8C2D4; --sh-fill: .15; }
+  [data-icon="stand-heater"][data-state="disabled"] .sh-root { filter: grayscale(.9); opacity: .48; }
+  [data-icon="stand-heater"][data-state="disabled"] .sh-lcd,
+  [data-icon="stand-heater"][data-state="disabled"] .sh-num-svg { opacity: .5; }
+  [data-icon="stand-heater"][data-state="disabled"] .sh-glyph-disabled { display: block; }
+  [data-icon="stand-heater"][data-state="disabled"] * { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes sh-wobble { 0%, 100% { rotate: -1.1deg; } 50% { rotate: 1.1deg; } }
+  @keyframes sh-stall  { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }
+  @keyframes sh-halo   { 0% { opacity: .5; r: 84; } 100% { opacity: 0; r: 100; } }
+  @keyframes sh-dots {
+    0%, 100% { transform: translateY(0); opacity: .35; }
+    40%      { transform: translateY(-6px); opacity: 1; }
+  }
+  @keyframes sh-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes sh-arc-indet {
+    0%   { stroke-dasharray: 10 90; stroke-dashoffset: 0; }
+    50%  { stroke-dasharray: 45 55; stroke-dashoffset: -25; }
+    100% { stroke-dasharray: 10 90; stroke-dashoffset: -100; }
+  }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="stand-heater"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read without motion. */
+    [data-icon="stand-heater"][data-state="loading"] .sh-arc { stroke-dasharray: 40 60; stroke-dashoffset: -20; }
+    [data-icon="stand-heater"][data-state="loading"] .sh-glyph-load circle { opacity: 1; }
+    [data-icon="stand-heater"][data-state="high"] .sh-halo,
+    [data-icon="stand-heater"][data-state="error"] .sh-halo { opacity: .4; }
+  }
+  </style>
+  <g class="sh-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs. Each fan head is its own instrument with its own centre;
+       each rotor is clipped to its own head's bezel interior (r 74 about
+       that head's centre) so no blade can sweep past that head's dark
+       bezel. Every id carries the sh- prefix so this icon can share a page
+       with any sibling (fm-, ef-, cf-, wpm-, ...). -->
+  <defs>
+    <clipPath id="sh-face-l"><circle cx="186.28" cy="166.88" r="74"/></clipPath>
+    <clipPath id="sh-face-r"><circle cx="361.78" cy="166.88" r="74"/></clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. Two discs, untouched source geometry. -->
+  <g class="sh-backdrop">
+    <path class="sh-bg-1" d="M536.799 269.03C536.799 417.14 416.729 537.2 268.619 537.2C120.509 537.2 0.449219 417.14 0.449219 269.03C0.449219 120.92 120.509 0.850098 268.619 0.850098C416.729 0.850098 536.799 120.92 536.799 269.03Z"/>
+    <path class="sh-bg-2" d="M512.679 269.03C512.679 403.82 403.409 513.09 268.619 513.09C133.819 513.09 24.5488 403.82 24.5488 269.03C24.5488 207.76 47.1287 151.76 84.4187 108.9C90.3054 102.127 96.552 95.6965 103.159 89.6099C146.639 49.4799 204.769 24.96 268.619 24.96C332.469 24.96 390.589 49.4799 434.079 89.6099C440.679 95.6965 446.926 102.127 452.819 108.9C490.099 151.76 512.679 207.76 512.679 269.03Z"/>
+  </g>
+
+    <!-- 20-housing.svg -->
+  <!-- PART: housing. The stand: two duct necks (source rectangles) carry
+       each fan head down into the base plate. The base body and its top
+       trim are drawn AFTER the necks, so the base's top edge covers the
+       lower ~30px of each neck (the seam where head meets stand) exactly
+       as the flat art draws it - nothing to occlude by hand. Fixed
+       structural tones throughout; this is the container, never the
+       accent, so it never merges with the flame colour it holds. -->
+  <g class="sh-housing">
+    <path class="sh-neck" d="M269.63 281.64H102.93V166.88H269.63V281.64Z"/>
+    <path class="sh-neck" d="M445.149 281.64H278.449V166.88H445.149V281.64Z"/>
+    <path class="sh-base" d="M445.15 420.19H102.93V251.94H445.15V251.94Z"/>
+    <path class="sh-base-edge" d="M445.15 264.07H102.93V251.94H445.15V251.94Z"/>
+  </g>
+
+    <!-- 30-bezel.svg -->
+  <!-- PART: bezel. Three concentric rings per fan head, source geometry - a
+       light rim, a mid ring and the dark bezel the blades spin within -
+       plus one small screw-glint highlight per head (the source's own
+       two-path kite shape). All fixed structural tones: the gauge arc rides
+       the groove between the rim and the mid ring, and needs a steady
+       neutral background to read against. -->
+  <g class="sh-bezel">
+    <path class="sh-bezel-outer" d="M186.28 83.5298C209.34 83.5298 230.13 92.8402 245.22 107.93C260.32 123.02 269.63 143.9 269.63 166.88C269.63 189.85 260.32 210.73 245.22 225.82C230.13 240.92 209.25 250.23 186.28 250.23C163.3 250.23 142.42 240.92 127.33 225.82C112.24 210.73 102.93 189.85 102.93 166.88C102.93 143.9 112.24 123.02 127.33 107.93C142.42 92.8402 163.22 83.5298 186.28 83.5298Z"/>
+    <path class="sh-bezel-mid" d="M186.28 87.7598C208.17 87.7598 227.91 96.5899 242.24 110.92C256.56 125.25 265.4 145.07 265.4 166.88C265.4 188.69 256.56 208.51 242.24 222.83C227.91 237.16 208.09 246 186.28 246C164.47 246 144.65 237.16 130.32 222.83C115.99 208.51 107.16 188.69 107.16 166.88C107.16 145.07 115.99 125.25 130.32 110.92C144.65 96.5899 164.39 87.7598 186.28 87.7598Z"/>
+    <path class="sh-bezel-dark" d="M186.28 91.5898C207.11 91.5898 225.89 99.9999 239.52 113.63C253.16 127.26 261.57 146.12 261.57 166.88C261.57 187.63 253.16 206.49 239.52 220.12C225.89 233.76 207.03 242.16 186.28 242.16C165.52 242.16 146.66 233.76 133.03 220.12C119.4 206.49 110.99 187.63 110.99 166.88C110.99 146.12 119.4 127.26 133.03 113.63C146.66 99.9999 165.45 91.5898 186.28 91.5898Z"/>
+    <path class="sh-pip" d="M189.869 127.05L196.519 133.69L189.869 140.34L180.179 150.03L173.529 143.38L183.229 133.69L189.869 127.05Z"/>
+    <path class="sh-pip" d="M206.209 143.38L199.56 150.03L189.87 140.34L183.229 133.69L189.87 127.05L196.52 133.69L206.209 143.38Z"/>
+
+    <path class="sh-bezel-outer" d="M361.799 83.5298C384.859 83.5298 405.649 92.8402 420.739 107.93C435.839 123.02 445.149 143.9 445.149 166.88C445.149 189.85 435.839 210.73 420.739 225.82C405.649 240.92 384.769 250.23 361.799 250.23C338.819 250.23 317.939 240.92 302.849 225.82C287.759 210.73 278.449 189.85 278.449 166.88C278.449 143.9 287.759 123.02 302.849 107.93C317.939 92.8402 338.739 83.5298 361.799 83.5298Z"/>
+    <path class="sh-bezel-mid" d="M361.8 87.7598C383.69 87.7598 403.43 96.5899 417.76 110.92C432.08 125.25 440.92 145.07 440.92 166.88C440.92 188.69 432.08 208.51 417.76 222.83C403.43 237.16 383.61 246 361.8 246C339.99 246 320.17 237.16 305.84 222.83C291.51 208.51 282.68 188.69 282.68 166.88C282.68 145.07 291.51 125.25 305.84 110.92C320.17 96.5899 339.91 87.7598 361.8 87.7598Z"/>
+    <path class="sh-bezel-dark" d="M361.8 91.5898C382.63 91.5898 401.41 99.9999 415.04 113.63C428.68 127.26 437.09 146.12 437.09 166.88C437.09 187.63 428.68 206.49 415.04 220.12C401.41 233.76 382.55 242.16 361.8 242.16C341.04 242.16 322.18 233.76 308.55 220.12C294.92 206.49 286.51 187.63 286.51 166.88C286.51 146.12 294.92 127.26 308.55 113.63C322.18 99.9999 340.97 91.5898 361.8 91.5898Z"/>
+    <path class="sh-pip" d="M365.389 127.05L372.039 133.69L365.389 140.34L355.699 150.03L349.049 143.38L358.749 133.69L365.389 127.05Z"/>
+    <path class="sh-pip" d="M381.729 143.38L375.079 150.03L365.389 140.34L358.749 133.69L365.389 127.05L372.039 133.69L381.729 143.38Z"/>
+  </g>
+
+    <!-- 40-rotor.svg -->
+  <!-- PART: rotor. Six swept blades per fan head, source geometry verbatim -
+       three sh-blade-1 (was #E02121), three sh-blade-2 (was #FF631C), the
+       source's own two-tone flame shading. Unlike a plain fan's blades,
+       BOTH tokens are accent-driven here (blade-2 at reduced opacity over
+       the same hue is the alpha-overlay this family bakes shading as) -
+       on a heater the flame colour IS the signal, the same role water plays
+       in flowmeter/water-pump, so the housing/bezel stay fixed structural
+       tones and the flame carries the state. Each head's rotor spins about
+       its own centre and is clipped to its own bezel interior so nothing
+       sweeps past that head's dark bezel. The hub (part 50) is a separate,
+       non-rotating layer - a real fan hub does not spin with the blades. -->
+  <g class="sh-rotor sh-rotor-l" clip-path="url(#sh-face-l)">
+    <path class="sh-blade-1" d="M196.34 183.87L206.37 165.8C206.85 164.6 208.28 163.97 209.47 164.45L246.57 179.08L247.2 179.33C247.44 179.41 247.68 179.57 247.84 179.65C249.03 180.32 249.81 181.4 250.16 182.65C249.38 186.34 248.27 189.75 246.73 192.5C246.656 192.633 246.583 192.767 246.51 192.9L244.97 195.57C243.86 197.48 242.51 199.15 240.99 200.74C237.65 204 233.43 206.47 229.05 207.59C224.52 208.7 219.82 208.46 215.92 206.15C214.81 205.52 213.69 204.64 212.74 203.69L196.34 187.21C195.46 186.26 195.46 184.74 196.34 183.87Z"/>
+    <path class="sh-blade-1" d="M239.649 192.8C239.743 192.686 239.833 192.573 239.919 192.46C242.889 188.82 245.069 184.07 246.679 179.02C251.349 164.36 247.86 147.17 247.86 147.17C247.86 147.17 253.48 167.35 250.26 182.59C249.48 186.28 248.38 189.69 246.84 192.44C246.766 192.573 246.69 192.707 246.61 192.84L239.649 192.8Z"/>
+    <path class="sh-blade-1" d="M235.959 177.25C235.959 177.25 237.609 172.63 236.949 162.04C236.949 162.04 234.959 175.27 229.339 181.88C223.719 188.5 235.959 177.25 235.959 177.25Z"/>
+
+    <path class="sh-blade-1" d="M197 149.55L176.34 149.9C175.07 150.08 173.8 149.16 173.62 147.89L167.74 108.44L167.64 107.77C167.59 107.52 167.61 107.24 167.6 107.06C167.59 105.69 168.14 104.48 169.04 103.55C172.63 102.38 176.13 101.63 179.29 101.59C179.436 101.59 179.586 101.59 179.74 101.59L182.82 101.58C185.03 101.59 187.15 101.93 189.29 102.44C193.79 103.71 198.04 106.12 201.19 109.36C204.42 112.73 206.56 116.92 206.51 121.45C206.52 122.73 206.32 124.14 205.97 125.44L199.9 147.88C199.51 149.12 198.2 149.87 197 149.55Z"/>
+    <path class="sh-blade-1" d="M183.06 107.7C182.92 107.68 182.779 107.657 182.639 107.63C177.999 106.89 172.8 107.37 167.62 108.5C152.59 111.79 139.439 123.41 139.439 123.41C139.439 123.41 154.109 108.45 168.919 103.62C172.509 102.44 176.009 101.7 179.169 101.65C179.316 101.65 179.466 101.65 179.62 101.65L183.06 107.7Z"/>
+    <path class="sh-blade-1" d="M171.449 118.67C171.449 118.67 166.619 119.56 157.779 125.42C157.779 125.42 170.229 120.52 178.769 122.09C187.299 123.65 171.449 118.67 171.449 118.67Z"/>
+
+    <path class="sh-blade-1" d="M167.01 166.67L177.639 184.39C178.439 185.41 178.27 186.97 177.26 187.76L146.03 212.57L145.5 212.99C145.32 213.16 145.059 213.29 144.909 213.39C143.729 214.08 142.409 214.21 141.149 213.89C138.339 211.37 135.95 208.71 134.33 206C134.25 205.867 134.173 205.737 134.1 205.61L132.56 202.94C131.46 201.02 130.69 199.02 130.07 196.91C128.91 192.38 128.88 187.49 130.11 183.15C131.41 178.66 133.969 174.71 137.919 172.49C139.019 171.84 140.339 171.32 141.649 170.97L164.11 165C165.38 164.72 166.69 165.48 167.01 166.67Z"/>
+    <path class="sh-blade-1" d="M137.62 199.6C137.666 199.733 137.716 199.867 137.77 200C139.44 204.39 142.46 208.66 146.03 212.57C156.4 223.95 173.03 229.52 173.03 229.52C173.03 229.52 152.749 224.3 141.149 213.89C138.339 211.37 135.95 208.71 134.33 206C134.25 205.867 134.173 205.737 134.1 205.61L137.62 199.6Z"/>
+    <path class="sh-blade-1" d="M152.93 204.17C152.93 204.17 156.11 207.92 165.6 212.63C165.6 212.63 155.14 204.3 152.22 196.13C149.31 187.95 152.93 204.17 152.93 204.17Z"/>
+
+    <path class="sh-blade-2" d="M176.34 183.84L197.01 183.49C198.28 183.31 199.55 184.23 199.73 185.5L205.6 224.95L205.7 225.62C205.75 225.87 205.74 226.16 205.75 226.33C205.76 227.7 205.21 228.91 204.31 229.84C200.72 231.01 197.22 231.76 194.06 231.8C193.907 231.807 193.757 231.807 193.61 231.8L190.53 231.81C188.32 231.8 186.19 231.47 184.06 230.95C179.56 229.69 175.31 227.27 172.16 224.03C168.92 220.66 166.78 216.48 166.83 211.94C166.83 210.66 167.03 209.26 167.38 207.95L173.45 185.51C173.84 184.28 175.15 183.52 176.34 183.84Z"/>
+    <path class="sh-blade-2" d="M190.27 225.82C190.403 225.84 190.543 225.86 190.689 225.88C195.329 226.63 200.529 226.15 205.709 225.01C220.739 221.73 233.889 210.11 233.889 210.11C233.889 210.11 219.219 225.06 204.409 229.9C200.819 231.07 197.319 231.82 194.159 231.86C194.013 231.867 193.863 231.867 193.709 231.86L190.27 225.82Z"/>
+    <path class="sh-blade-2" d="M201.88 214.84C201.88 214.84 206.71 213.96 215.55 208.1C215.55 208.1 203.1 212.99 194.56 211.43C186.03 209.87 201.88 214.84 201.88 214.84Z"/>
+
+    <path class="sh-blade-2" d="M206.39 167.26L195.76 149.54C194.97 148.53 195.13 146.97 196.14 146.17L227.37 121.36L227.9 120.94C228.09 120.77 228.34 120.64 228.49 120.55C229.67 119.85 230.99 119.72 232.25 120.04C235.06 122.56 237.46 125.22 239.07 127.93C239.15 128.064 239.227 128.193 239.3 128.32L240.85 130.99C241.94 132.91 242.71 134.92 243.33 137.02C244.49 141.55 244.52 146.44 243.29 150.79C241.99 155.27 239.44 159.22 235.48 161.44C234.38 162.09 233.06 162.62 231.76 162.97L209.29 168.93C208.02 169.21 206.72 168.45 206.39 167.26Z"/>
+    <path class="sh-blade-2" d="M235.67 134.26C235.617 134.126 235.563 133.993 235.51 133.86C233.84 129.47 230.82 125.2 227.25 121.29C216.89 109.91 200.25 104.34 200.25 104.34C200.25 104.34 220.54 109.56 232.13 119.97C234.94 122.49 237.34 125.15 238.95 127.86C239.03 127.993 239.107 128.123 239.18 128.25L235.67 134.26Z"/>
+    <path class="sh-blade-2" d="M220.36 129.69C220.36 129.69 217.18 125.94 207.68 121.23C207.68 121.23 218.14 129.56 221.06 137.73C223.98 145.91 220.36 129.69 220.36 129.69Z"/>
+
+    <path class="sh-blade-2" d="M176.57 149.84L166.54 167.91C166.06 169.11 164.63 169.74 163.43 169.26L126.33 154.63L125.7 154.38C125.47 154.3 125.22 154.14 125.07 154.06C123.87 153.39 123.1 152.31 122.75 151.06C123.53 147.37 124.63 143.96 126.17 141.21C126.243 141.077 126.32 140.944 126.4 140.81L127.93 138.14C129.05 136.23 130.4 134.56 131.91 132.97C135.26 129.71 139.47 127.24 143.85 126.12C148.39 125.01 153.08 125.25 156.99 127.56C158.1 128.19 159.21 129.07 160.17 130.02L176.57 146.5C177.44 147.45 177.44 148.97 176.57 149.84Z"/>
+    <path class="sh-blade-2" d="M133.36 140.85C133.266 140.963 133.176 141.077 133.09 141.19C130.12 144.83 127.94 149.58 126.33 154.63C121.66 169.29 125.15 186.48 125.15 186.48C125.15 186.48 119.53 166.3 122.75 151.06C123.53 147.37 124.63 143.96 126.17 141.21C126.243 141.077 126.32 140.943 126.4 140.81L133.36 140.85Z"/>
+    <path class="sh-blade-2" d="M137.05 156.4C137.05 156.4 135.4 161.02 136.06 171.61C136.06 171.61 138.05 158.38 143.67 151.77C149.29 145.15 137.05 156.4 137.05 156.4Z"/>
+  </g>
+
+  <g class="sh-rotor sh-rotor-r" clip-path="url(#sh-face-r)">
+    <path class="sh-blade-1" d="M371.859 183.87L381.889 165.8C382.369 164.6 383.799 163.97 384.989 164.45L422.089 179.08L422.719 179.33C422.959 179.41 423.199 179.57 423.359 179.65C424.549 180.32 425.329 181.4 425.679 182.65C424.899 186.34 423.789 189.75 422.249 192.5C422.176 192.633 422.102 192.767 422.029 192.9L420.489 195.57C419.379 197.48 418.029 199.15 416.509 200.74C413.169 204 408.949 206.47 404.569 207.59C400.039 208.7 395.339 208.46 391.439 206.15C390.329 205.52 389.209 204.64 388.259 203.69L371.859 187.21C370.979 186.26 370.979 184.74 371.859 183.87Z"/>
+    <path class="sh-blade-1" d="M415.169 192.8C415.262 192.686 415.352 192.573 415.439 192.46C418.409 188.82 420.589 184.07 422.199 179.02C426.869 164.36 423.379 147.17 423.379 147.17C423.379 147.17 428.999 167.35 425.779 182.59C424.999 186.28 423.899 189.69 422.359 192.44C422.286 192.573 422.209 192.707 422.129 192.84L415.169 192.8Z"/>
+    <path class="sh-blade-1" d="M411.479 177.25C411.479 177.25 413.129 172.63 412.469 162.04C412.469 162.04 410.479 175.27 404.859 181.88C399.239 188.5 411.479 177.25 411.479 177.25Z"/>
+
+    <path class="sh-blade-1" d="M372.519 149.55L351.859 149.9C350.589 150.08 349.319 149.16 349.139 147.89L343.259 108.44L343.159 107.77C343.109 107.52 343.129 107.24 343.119 107.06C343.109 105.69 343.659 104.48 344.559 103.55C348.149 102.38 351.649 101.63 354.809 101.59C354.956 101.59 355.106 101.59 355.259 101.59L358.339 101.58C360.549 101.59 362.669 101.93 364.809 102.44C369.309 103.71 373.559 106.12 376.709 109.36C379.939 112.73 382.079 116.92 382.029 121.45C382.039 122.73 381.839 124.14 381.489 125.44L375.419 147.88C375.029 149.12 373.719 149.87 372.519 149.55Z"/>
+    <path class="sh-blade-1" d="M358.579 107.7C358.439 107.68 358.299 107.657 358.159 107.63C353.519 106.89 348.319 107.37 343.139 108.5C328.109 111.79 314.959 123.41 314.959 123.41C314.959 123.41 329.629 108.45 344.439 103.62C348.029 102.44 351.529 101.7 354.689 101.65C354.836 101.65 354.986 101.65 355.139 101.65L358.579 107.7Z"/>
+    <path class="sh-blade-1" d="M346.969 118.67C346.969 118.67 342.139 119.56 333.299 125.42C333.299 125.42 345.749 120.52 354.289 122.09C362.819 123.65 346.969 118.67 346.969 118.67Z"/>
+
+    <path class="sh-blade-1" d="M342.529 166.67L353.159 184.39C353.959 185.41 353.789 186.97 352.779 187.76L321.549 212.57L321.019 212.99C320.839 213.16 320.579 213.29 320.429 213.39C319.249 214.08 317.929 214.21 316.669 213.89C313.859 211.37 311.469 208.71 309.849 206C309.769 205.867 309.693 205.737 309.619 205.61L308.079 202.94C306.979 201.02 306.209 199.02 305.589 196.91C304.429 192.38 304.399 187.49 305.629 183.15C306.929 178.66 309.489 174.71 313.439 172.49C314.539 171.84 315.859 171.32 317.169 170.97L339.629 165C340.899 164.72 342.209 165.48 342.529 166.67Z"/>
+    <path class="sh-blade-1" d="M313.139 199.6C313.186 199.733 313.236 199.867 313.289 200C314.959 204.39 317.979 208.66 321.549 212.57C331.919 223.95 348.549 229.52 348.549 229.52C348.549 229.52 328.269 224.3 316.669 213.89C313.859 211.37 311.469 208.71 309.849 206C309.769 205.867 309.692 205.737 309.619 205.61L313.139 199.6Z"/>
+    <path class="sh-blade-1" d="M328.449 204.17C328.449 204.17 331.629 207.92 341.119 212.63C341.119 212.63 330.659 204.3 327.739 196.13C324.829 187.95 328.449 204.17 328.449 204.17Z"/>
+
+    <path class="sh-blade-2" d="M351.86 183.84L372.529 183.49C373.799 183.31 375.069 184.23 375.249 185.5L381.12 224.95L381.219 225.62C381.269 225.87 381.259 226.16 381.269 226.33C381.279 227.7 380.729 228.91 379.829 229.84C376.239 231.01 372.739 231.76 369.579 231.8C369.426 231.807 369.276 231.807 369.129 231.8L366.049 231.81C363.839 231.8 361.709 231.47 359.579 230.95C355.079 229.69 350.829 227.27 347.679 224.03C344.439 220.66 342.299 216.48 342.349 211.94C342.349 210.66 342.549 209.26 342.899 207.95L348.969 185.51C349.359 184.28 350.67 183.52 351.86 183.84Z"/>
+    <path class="sh-blade-2" d="M365.789 225.82C365.922 225.84 366.062 225.86 366.209 225.88C370.849 226.63 376.049 226.15 381.229 225.01C396.259 221.73 409.409 210.11 409.409 210.11C409.409 210.11 394.739 225.06 379.929 229.9C376.339 231.07 372.839 231.82 369.679 231.86C369.532 231.867 369.382 231.867 369.229 231.86L365.789 225.82Z"/>
+    <path class="sh-blade-2" d="M377.4 214.84C377.4 214.84 382.23 213.96 391.07 208.1C391.07 208.1 378.62 212.99 370.08 211.43C361.55 209.87 377.4 214.84 377.4 214.84Z"/>
+
+    <path class="sh-blade-2" d="M381.909 167.26L371.279 149.54C370.489 148.53 370.649 146.97 371.659 146.17L402.889 121.36L403.419 120.94C403.609 120.77 403.859 120.64 404.009 120.55C405.189 119.85 406.509 119.72 407.769 120.04C410.579 122.56 412.98 125.22 414.59 127.93C414.67 128.064 414.746 128.193 414.82 128.32L416.37 130.99C417.46 132.91 418.23 134.92 418.85 137.02C420.01 141.55 420.04 146.44 418.81 150.79C417.51 155.27 414.959 159.22 410.999 161.44C409.899 162.09 408.579 162.62 407.279 162.97L384.81 168.93C383.54 169.21 382.239 168.45 381.909 167.26Z"/>
+    <path class="sh-blade-2" d="M411.189 134.26C411.136 134.126 411.083 133.993 411.03 133.86C409.36 129.47 406.34 125.2 402.77 121.29C392.41 109.91 375.77 104.34 375.77 104.34C375.77 104.34 396.059 109.56 407.649 119.97C410.459 122.49 412.859 125.15 414.469 127.86C414.549 127.993 414.626 128.123 414.699 128.25L411.189 134.26Z"/>
+    <path class="sh-blade-2" d="M395.879 129.69C395.879 129.69 392.699 125.94 383.199 121.23C383.199 121.23 393.659 129.56 396.579 137.73C399.499 145.91 395.879 129.69 395.879 129.69Z"/>
+
+    <path class="sh-blade-2" d="M352.09 149.84L342.06 167.91C341.58 169.11 340.149 169.74 338.949 169.26L301.85 154.63L301.219 154.38C300.989 154.3 300.74 154.14 300.59 154.06C299.39 153.39 298.62 152.31 298.27 151.06C299.05 147.37 300.149 143.96 301.689 141.21C301.763 141.077 301.839 140.944 301.919 140.81L303.449 138.14C304.569 136.23 305.919 134.56 307.429 132.97C310.779 129.71 314.99 127.24 319.37 126.12C323.91 125.01 328.6 125.25 332.51 127.56C333.62 128.19 334.729 129.07 335.689 130.02L352.09 146.5C352.96 147.45 352.96 148.97 352.09 149.84Z"/>
+    <path class="sh-blade-2" d="M308.879 140.85C308.786 140.963 308.696 141.077 308.609 141.19C305.639 144.83 303.459 149.58 301.849 154.63C297.179 169.29 300.669 186.48 300.669 186.48C300.669 186.48 295.049 166.3 298.269 151.06C299.049 147.37 300.149 143.96 301.689 141.21C301.762 141.077 301.839 140.943 301.919 140.81L308.879 140.85Z"/>
+    <path class="sh-blade-2" d="M312.57 156.4C312.57 156.4 310.92 161.02 311.58 171.61C311.58 171.61 313.57 158.38 319.19 151.77C324.81 145.15 312.57 156.4 312.57 156.4Z"/>
+  </g>
+
+    <!-- 50-gauge.svg -->
+  <!-- PART: gauge. One speed ring per fan head, riding the groove between
+       the bezel rim (r 83.35) and the mid ring (r 79.1). Both read off the
+       sh-fill variable, not sh-value, so the two rings always agree with
+       each other and with the blades even in the states that clamp the
+       reading. -->
+  <g class="sh-gauge sh-gauge-l">
+    <circle class="sh-track" cx="186.28" cy="166.88" r="81.2" pathLength="100"/>
+    <circle class="sh-arc" cx="186.28" cy="166.88" r="81.2" pathLength="100"/>
+  </g>
+  <g class="sh-gauge sh-gauge-r">
+    <circle class="sh-track" cx="361.78" cy="166.88" r="81.2" pathLength="100"/>
+    <circle class="sh-arc" cx="361.78" cy="166.88" r="81.2" pathLength="100"/>
+  </g>
+
+    <!-- 60-hub.svg -->
+  <!-- PART: hub. The centre cap per fan head, source geometry, static - it
+       never rotates, drawn after the rotor so it sits over the blade
+       roots exactly as a real fan hub occludes them. A thin cap-rim in the
+       state accent gives each head a small colour cue without duplicating
+       the base-plate readout. -->
+  <g class="sh-hub">
+    <circle class="sh-cap" cx="186.28" cy="166.88" r="19.55"/>
+    <circle class="sh-cap-rim" cx="186.28" cy="166.88" r="19.55"/>
+    <circle class="sh-cap-core" cx="186.28" cy="166.88" r="12.95"/>
+
+    <circle class="sh-cap" cx="361.78" cy="166.88" r="19.55"/>
+    <circle class="sh-cap-rim" cx="361.78" cy="166.88" r="19.55"/>
+    <circle class="sh-cap-core" cx="361.78" cy="166.88" r="12.95"/>
+  </g>
+
+    <!-- 70-readout.svg -->
+  <!-- PART: readout. One display, not two: both heads read the same value,
+       so the digits live on the stand's face instead of duplicating a
+       number in each hub (there is no "which one is right" ambiguity to
+       invite, and the base plate is far larger than either hub). The lcd
+       plate is a fixed dark chip - never the accent - so the digits keep a
+       guaranteed-contrast background instead of washing out at whatever
+       hue the state happens to set. Same foreignObject/counter contract as
+       every sibling icon; ef-num-svg equivalent is the img-src/background
+       fallback under data-readout="svg". -->
+  <g class="sh-readout" data-digital-only="true">
+    <rect class="sh-lcd-plate" x="174" y="312" width="200" height="64" rx="14"/>
+    <foreignObject class="sh-lcd" x="180" y="318" width="188" height="52">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="sh-lcd-in">
+        <div class="sh-num"></div>
+      </div>
+    </foreignObject>
+    <text id="sh-num-text" class="sh-num-svg" x="274" y="345"
+          text-anchor="middle" dominant-baseline="central">0%</text>
+    <g class="sh-glyph-load">
+      <circle cx="258" cy="344" r="5" style="--sh-d:0s"/>
+      <circle cx="274" cy="344" r="5" style="--sh-d:.16s"/>
+      <circle cx="290" cy="344" r="5" style="--sh-d:.32s"/>
+    </g>
+  </g>
+
+    <!-- 80-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its
+       own. A halo pulses from each head's bezel on high and error. The
+       error mark and the disabled slash both take the readout plate, the
+       same slot the digits occupy. -->
+  <g class="sh-overlay">
+    <circle class="sh-halo" cx="186.28" cy="166.88" r="84"/>
+    <circle class="sh-halo" cx="361.78" cy="166.88" r="84"/>
+
+    <g class="sh-glyph-error">
+      <rect x="268" y="322" width="12" height="27" rx="6"/>
+      <circle cx="274" cy="357" r="6.5"/>
+    </g>
+
+    <g class="sh-glyph-disabled">
+      <rect x="268" y="306" width="12" height="76" rx="6" transform="rotate(45 274 344)"/>
+    </g>
+  </g>
+  </g>
+</svg>

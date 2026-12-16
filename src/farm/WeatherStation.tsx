@@ -12,8 +12,8 @@ import { refreshShadows } from "../perf";
 // The farm's weather station, a full meteorological garden beside the office at the crossroads: a
 // square of mown grass inside a white post-and-rail fence, gravel paths to each instrument, so it
 // reads at once from anywhere on the farm. The 10 m guyed mast carries the cup anemometer and the
-// wind vane on its cross-arm; the SANAW station, its probes, the Sensor Hubs that read the wind
-// sensors and the solar panel are on the mast too (smart/Network.tsx places them). The traditional
+// wind vane on its cross-arm. The wind sensors connect to the weather plot’s
+// solar cabinet in smart/Network.tsx. The traditional
 // instruments stand beside it, the way the farm used to read the weather by hand each morning: the
 // white louvred thermometer screen, the Class-A evaporation pan, the manual rain gauge and the
 // soil-thermometer plot. The cups spin and the vane swings with the gusts that roll through the crops.

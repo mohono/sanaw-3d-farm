@@ -3,32 +3,31 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import { Flight } from "./flight";
 import { farm } from "../farm/state";
-import { cueFeeder } from "../farm/pondClock";
-import { heightAt } from "../land/terrain";
-import { demonstration, storyLevel, storyOn } from "../story/now";
-import { RTL, local } from "../story/lang";
-import { deviceAnchors } from "../smart/Network";
+import { groundAt, heightAt } from "../land/terrain";
+import { demonstration } from "../story/now";
+import { local } from "../story/lang";
+import { circuit, slotAt, terminals, hat, fog } from "../smart/topology";
+import { introScenes, source, target } from "./intro";
+import { drawTransfer } from "./transfer";
 import { annotate } from "./annotations";
 
-// Labels follow the sensor currently shown in the device recording.
-const pins: Record<string, [string,string,string]> = {
-  filter: ["ghA.filterDp", "اختلاف فشار", "Pressure drop"],
-  well: ["ghA.wellPump", "پمپ چاه", "Well pump"],
-  irrigation: ["orchard.pump", "پمپ باغ", "Orchard pump"],
-  cold: ["orchard.coldComp", "کمپرسور", "Compressor"],
-  weather: ["weather.wind", "بادسنج", "Anemometer"],
-  grain: ["grain.fan", "فن سیلو", "Silo fan"],
-};
-
 export function TourRig({ ready }: { ready: boolean }) {
-  const camera = useThree(s => s.camera) as PerspectiveCamera;
-  const set = useThree(s => s.set);
-  const gl = useThree(s => s.gl);
-  const anchors = useMemo(() => deviceAnchors(), []);
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const set = useThree((s) => s.set);
+  const gl = useThree((s) => s.gl);
+
   const flight = useMemo(() => new Flight(matchMedia("(prefers-reduced-motion: reduce)").matches), []);
-  const rig = useMemo(() => ({
-    point: new Vector3(), pin: null as HTMLElement | null, pose: [] as number[], clearance: 1.5, overlay: null as HTMLCanvasElement | null,
-  }), []);
+  const rig = useMemo(
+    () => ({
+      point: new Vector3(),
+      pin: null as HTMLElement | null,
+      pose: [] as number[],
+      cabinet: "",
+      clearance: 1.5,
+      overlay: null as HTMLCanvasElement | null,
+    }),
+    [],
+  );
   // Install after the free camera's MapControls have released the same slot.
   useEffect(() => {
     set({ controls: flight as never });
@@ -40,26 +39,32 @@ export function TourRig({ ready }: { ready: boolean }) {
       flight.opening(camera);
       return;
     }
-    const { step, clip } = demonstration;
+    const { step, subject } = demonstration;
     if (!step) return;
     const shot = demonstration.shot;
     if (!shot) return;
     const pose = shot.pose;
     const combine = shot.track === "combine" && farm.combine;
-    const dx = combine ? combine.x - 123 : 0, dz = combine ? combine.z - 38 : 0;
+    const dx = combine ? combine.x - 123 : 0,
+      dz = combine ? combine.z - 38 : 0;
+    const intro = step === "overview" ? introScenes[subject] : undefined;
     if (rig.pose !== pose) {
-      if (step === "aeration" && shot.topic === 5) cueFeeder();
-      flight.flyTo(camera, pose, dx, dz, shot.via, shot.minWidth);
-      rig.clearance = Math.min(shot.minHeight ?? 1.5, camera.position.y - heightAt(camera.position.x,camera.position.z));
+      const pan = !!shot.cabinet && !!rig.cabinet && shot.cabinet !== rig.cabinet && camera.position.y < 6;
+      flight.flyTo(camera, pose, dx, dz, shot.via, shot.minWidth, pan, intro?.travel);
+      rig.cabinet = shot.cabinet ?? "";
+      rig.clearance = Math.min(
+        shot.minHeight ?? 1.5,
+        camera.position.y - heightAt(camera.position.x, camera.position.z),
+      );
       rig.pose = pose;
       dt = 0;
     }
-    if (demonstration.paused) return;
+    if (demonstration.paused || document.hidden) return;
     const arrived = flight.advance(camera, dt, dx, dz);
     const floor = heightAt(camera.position.x, camera.position.z);
-    rig.clearance = Math.max(rig.clearance, Math.min(shot.minHeight ?? 1.5, camera.position.y-floor));
+    rig.clearance = Math.max(rig.clearance, Math.min(shot.minHeight ?? 1.5, camera.position.y - floor));
     camera.position.y = Math.max(camera.position.y, floor + rig.clearance);
-    camera.near = MathUtils.clamp((camera.position.y - floor) * .02, .05, 5);
+    camera.near = MathUtils.clamp((camera.position.y - floor) * 0.02, 0.05, 5);
     camera.updateProjectionMatrix();
     if (arrived && demonstration.arrive) {
       demonstration.arrive();
@@ -69,27 +74,58 @@ export function TourRig({ ready }: { ready: boolean }) {
     const layer = shot.overlay;
     camera.updateMatrixWorld();
     if (rig.overlay) {
-      rig.overlay.hidden = !arrived || !layer;
-      if (arrived && layer) annotate(rig.overlay,camera,layer);
+      const transfer = intro && (subject === 0 || subject === 1 || subject === 4) && demonstration.intro;
+      rig.overlay.hidden = !arrived || (!layer && !transfer);
+      if (arrived && transfer) drawTransfer(rig.overlay, camera, transfer.time);
+      if (arrived && layer) annotate(rig.overlay, camera, layer);
     }
     rig.pin ??= gl.domElement.closest(".presentation")?.querySelector(".device-pin") ?? null;
     const tag = rig.pin;
     if (!tag) return;
-    const focus = pins[clip];
-    const at = focus && anchors.get(focus[0]);
-    if (!at || !arrived) { tag.hidden = true; return; }
-    const p = rig.point.copy(at).project(camera);
-    tag.hidden = Math.abs(p.x) > .67 || Math.abs(p.y) > .68 || Math.abs(p.z) > 1;
-    if (tag.hidden) return;
-    tag.style.left = (p.x + 1) * 50 + "%";
-    tag.style.top = (1 - p.y) * 50 + "%";
-    const on = storyOn(focus[0]), level = storyLevel(focus[0]);
-    let status = "";
-    if (on !== undefined) status = RTL ? (on ? "روشن" : "خاموش") : (on ? "On" : "Off");
-    if (level !== undefined) status = local(Math.round(level * 100) + "%");
-    if (clip === "filter") status = local("0.62 bar");
-    const text = focus[RTL ? 1 : 2] + (status ? " · " + status : "");
-    if (tag.textContent !== text) tag.textContent = text;
+    const e = demonstration.event;
+    const frame = demonstration.intro;
+    let at = e && (terminals[e.active] ?? terminals[e.source]);
+    if (shot.cabinet) {
+      const { cab } = circuit(shot.cabinet);
+      const [x, y] = slotAt(demonstration.walkthroughSlot ?? 0);
+      at = [cab.x + x + 0.037, groundAt(cab.x, cab.z) + y + 0.051, cab.z + 0.207];
+    } else if (intro && frame) {
+      if (shot.cutaway) at = [terminals[source][0], terminals[source][1] + 0.045, terminals[source][2]];
+      if (subject === 4) at = frame.fog ? fog : hat;
+      if (subject >= 6) at = terminals[target];
+    }
+    if (!arrived || !at) {
+      tag.hidden = true;
+      return;
+    }
+    const p = rig.point.set(at[0], at[1], at[2]).project(camera);
+    tag.hidden = Math.abs(p.z) > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1;
+    const inset = shot.cabinet ? Math.min(24, 8400 / gl.domElement.clientWidth) : 24;
+    tag.style.left = MathUtils.clamp((1 + p.x) * 50, inset, 100 - inset) + "%";
+    tag.style.top = MathUtils.clamp((1 - p.y) * 50, shot.cabinet ? 19 : 34, 81) + "%";
+    const text =
+      intro && frame
+        ? shot.cabinet
+          ? demonstration.walkthroughSlot
+            ? "ESP32  ·  EndDevice"
+            : "AccessPoint  ·  LoRa"
+          : shot.cutaway
+            ? frame.measured
+              ? "DHT22  ·  " + frame.reading.temperature + " °C"
+              : "DHT22"
+            : subject === 4
+              ? frame.fog
+                ? "Fog PC  ·  Ethernet"
+                : "ESP32  ·  HAT"
+              : frame.on
+                ? "Relay  ·  ON"
+                : "Relay  ·  OFF"
+        : e && (e.phase < 4 || e.phase === 5 || e.phase === 6)
+          ? e.value
+          : "";
+    if (!text) tag.hidden = true;
+    tag.dataset.phase = String(e?.phase ?? subject);
+    if (tag.textContent !== local(text)) tag.textContent = local(text);
   }, -2);
   return null;
 }

@@ -1,14 +1,10 @@
 // Render the pinned SANAW components with simulated readings. Tour-only
-// designs are tracked in the device registry for recording checks.
+// illustrations cover instruments without an existing widget.
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { NextIntlClientProvider } from "next-intl";
 import fa from "@/i18n/messages/fa/common.json";
 import en from "@/i18n/messages/en/common.json";
-import BackgroundPattern from "@/components/BackgroundPattern/BackgroundPattern";
-import DashboardPageTabs from "@/app/[locale]/(dashboard)/components/DashboardPageTabs/DashboardPageTabs";
-import SortableContainer from "@/components/dnd/SortableContainer";
-import SortableItem from "@/components/dnd/SortableItem";
 import { DeviceIcon } from "@/components/DeviceIcon/DeviceIcon";
 import { LiveSignalStatusEnum } from "@/app/[locale]/(devices)/enums/LiveSignalStatusEnum";
 import Actuator from "widgets/ActuatorSingleFixedV2/ActuatorSingleFixedV2";
@@ -104,7 +100,7 @@ function actuator(name, image, on, timer) {
     value,
     afterValue: { ...value, value: 0 },
     time: timer,
-    inputVoltage: { name: t("ولتاژ ورودی", "Voltage") },
+    inputVoltage: field(t("ولتاژ ورودی", "Voltage"), 12.6, "V"),
     analogInput: { name: t("ورودی آنالوگ", "Analog input") },
     limitSwitch1: {},
     limitSwitch2: {},
@@ -123,11 +119,33 @@ function co2(name, ppm) {
 
 // Distinct instrument illustrations for devices without a matching platform design.
 const drawings = {
-  irradiance: (
+  battery: (
     <>
-      <circle cx="60" cy="33" r="13" fill="#ffdd91" stroke="#d49129" />
-      <path d="M60 10V4M37 33H30M90 33H83M44 17L39 12M76 17L81 12M44 49L39 54M76 49L81 54M60 54V60" />
-      <path d="M34 79a26 16 0 0 1 52 0M22 79h76v9H22z" />
+      <rect x="14" y="23" width="92" height="62" rx="8" />
+      <path d="M22 23V13H38V23M82 23V13H98V23M24 42H38M82 42H96M89 35V49" />
+      <path d="M63 29L44 57H57L52 76L76 46H62Z" fill="#ffdd91" />
+    </>
+  ),
+  wind: (
+    <path
+      d="M14 40H69a14 14 0 1 0-14-14M10 52H94a14 14 0 1 0-14-14M21 64H64a13 13 0 1 1-13 13"
+      fill="none"
+      strokeWidth="5"
+      strokeLinecap="round"
+    />
+  ),
+  rain: (
+    <>
+      <path d="M31 59a17 17 0 0 1 0-34 25 25 0 0 1 45 4 16 16 0 1 1 6 30Z" />
+      <path d="M36 69L31 81M55 74L50 86M76 69L71 81" strokeWidth="5" strokeLinecap="round" />
+    </>
+  ),
+  thermometer: (
+    <>
+      <path d="M49 57V18a10 10 0 0 1 20 0v39a18 18 0 1 1-20 0Z" />
+      <path d="M59 40V72" strokeWidth="7" stroke="#ea7553" />
+      <circle cx="59" cy="72" r="10" fill="#ea7553" stroke="none" />
+      <path d="M76 22H90M76 34H84M76 46H90" />
     </>
   ),
   moisture: (
@@ -255,18 +273,38 @@ function concept(name, artwork, value, readings, alarm = false) {
   );
 }
 
-function devices(id, frame) {
-  const meter = window.channels[id];
-  const title = meter[document.documentElement.lang];
-  const values = meter.frames[frame];
+function devices(id, values, title, extra) {
   const [a, b, c, d] = values;
   const on = t("روشن", "On"),
     off = t("خاموش", "Off");
-  const temperature = t("دما", "Temperature");
-  const valve = t("شیر ورودی", "Inlet valve");
-  const open = t("باز", "Open"),
-    closed = t("بسته", "Closed");
   switch (id) {
+    case "flow":
+      return [flowmeter(title, a, b)];
+    case "airTemp":
+      return [climate(title, a)];
+    case "readout":
+      return [concept(title, illustration(extra.art || "probe"), a, extra.rows)];
+    case "command": {
+      const reading = a.endsWith("klx")
+        ? lux(title, a)
+        : concept(title, illustration(extra.art || "probe"), a, extra.rows);
+      const active = b === "1";
+      if (extra.target === "ghA.screen")
+        return [reading, concept(extra.label, icon(extra.icon, active ? 62 : 0), active ? "62 %" : "0 %", [])];
+      if (extra.target === "pond.aerator1")
+        return [reading, concept(extra.label, illustration("aerator"), active ? on : off, [])];
+      if (extra.target === "pond.feed" || extra.target === "orchard.coldComp")
+        return [
+          reading,
+          concept(
+            extra.label,
+            illustration(extra.target === "pond.feed" ? "silo" : "closedDoor"),
+            active ? on : off,
+            [],
+          ),
+        ];
+      return [reading, actuator(extra.label, extra.icon, active)];
+    }
     case "filter": {
       const [inlet, outlet] = a.split(" → ");
       return [
@@ -293,10 +331,7 @@ function devices(id, frame) {
           title + " · " + depths.map(([cm]) => cm).join("/") + " cm",
           icon("soil-sensor-analog", +depths[0][2]),
           Object.fromEntries(
-            depths.map(([cm, , kpa], i) => [
-              "depthTension" + (i + 1) + "Props",
-              field(cm + " cm", kpa, "kPa"),
-            ]),
+            depths.map(([cm, , kpa], i) => ["depthTension" + (i + 1) + "Props", field(cm + " cm", kpa, "kPa")]),
           ),
         ),
       ];
@@ -306,21 +341,16 @@ function devices(id, frame) {
     case "hiveAir":
       return [climate(t("داخل کندو", "Inside hive"), a), climate(t("بیرون کندو", "Outside hive"), b)];
     case "brooder":
-      return [
-        climate(title, a),
-        lux(t("نور در ارتفاع جوجه‌ها", "Chick-level light"), b.split(/\s{2,}/)[0]),
-      ];
-    case "lights": {
-      const [inside, outside] = a.split(" / ");
-      return [
-        lux(t("نور داخل", "Indoor light"), inside + " klx"),
-        lux(t("نور بیرون", "Outdoor light"), outside),
-      ];
-    }
+      return [climate(title, a), lux(t("نور در ارتفاع جوجه‌ها", "Chick-level light"), b.split(/\s{2,}/)[0])];
     case "relay":
       return [
         climate(t("دما و رطوبت", "Temperature & humidity"), a),
-        actuator(t("رلهٔ فن", "Fan relay"), "exhaust-fan-digital", b.endsWith("1")),
+        actuator(
+          extra.label,
+          extra.icon,
+          b === "1",
+          b === "1" && extra.target === "ghA.fan1" ? { hours: 0, minutes: 3, seconds: 0 } : undefined,
+        ),
       ];
     case "zone": {
       const [, zone, seconds] = a.split(/\s+/);
@@ -334,13 +364,6 @@ function devices(id, frame) {
         flowmeter(t("کنتور آبیاری", "Irrigation meter"), b, c),
       ];
     }
-    case "demand":
-      return [
-        concept(t("تابش‌سنج", "Pyranometer"), illustration("irradiance"), a, []),
-        concept(t("حسگر رطوبت بستر", "Substrate moisture"), illustration("moisture"), b.slice(4), [
-          [t("کمیت", "Measurement"), t("رطوبت حجمی", "VWC")],
-        ]),
-      ];
     case "drain": {
       const [input, output] = a.slice(3).split(" → ");
       const [, ph] = b.split(/\s+/);
@@ -360,11 +383,6 @@ function devices(id, frame) {
         ]),
         concept(t("حسگر سطح آب", "Water level sensor"), illustration("level"), d, []),
       ];
-    case "inlet":
-      return [
-        concept(t("هواده‌های فعال", "Active aerators"), illustration("aerator"), a, []),
-        actuator(valve, "electric-valve-digital", c === "OPEN"),
-      ];
     case "air":
       return [
         co2(t("دی‌اکسید کربن", "Carbon dioxide"), Number(a.split(/\s+/)[1])),
@@ -382,42 +400,6 @@ function devices(id, frame) {
         concept(t("حسگر زاویهٔ سینی", "Tray angle"), illustration("tray", parseFloat(tilt)), tilt, []),
       ];
     }
-    case "fan": {
-      const stopped = b.startsWith("ALARM");
-      return [
-        concept(
-          t("بازخورد فن شمارهٔ ۱", "Fan 1 feedback"),
-          icon("exhaust-fan-digital", stopped ? 0 : 100),
-          b.split(/\s{2,}/)[1],
-          [
-            [t("فرمان", "Command"), a.endsWith("ON") ? on : off],
-            [t("وضعیت", "Status"), stopped ? t("توقف فن", "Stalled") : t("در حال کار", "Running")],
-          ],
-          stopped,
-        ),
-      ];
-    }
-    case "motor": {
-      const running = c.endsWith("1");
-      return [
-        concept(
-          t("بازخورد پمپ", "Pump feedback"),
-          icon("water-pump-digital", running ? 100 : 0),
-          running ? t("در حال کار", "Running") : t("بدون بازخورد", "No feedback"),
-          [
-            [t("فرمان رله", "Relay command"), c.startsWith("R1 1") ? on : off],
-            [t("ولتاژ باتری", "Battery"), b],
-          ],
-          !running,
-        ),
-      ];
-    }
-    case "drinker":
-      return [
-        concept(t("دبی آبخوری", "Drinker flow"), icon("flowmeter-analog", parseFloat(a)), a, [
-          [valve, b.endsWith("ON") ? open : closed],
-        ]),
-      ];
     case "silo":
       return [
         concept(t("حسگر سطح دان", "Feed silo level"), illustration("silo"), b.split(/\s+/)[1], [
@@ -426,45 +408,15 @@ function devices(id, frame) {
       ];
     case "hive":
       return [concept(title, illustration("hive"), a, [[t("تغییر وزن", "Weight change"), b]])];
-    case "heater": {
-      const heating = a.startsWith("ON");
-      return [
-        concept(
-          t("گرم‌کن کندو", "Hive heater"),
-          icon("stand-heater-digital", heating ? 100 : 0),
-          heating ? on : off,
-          [[temperature, a.split(/\s+/).slice(1).join(" ")]],
-        ),
-      ];
-    }
-    case "cold": {
-      const active = b.split(/\s+/)[1] === "1";
-      return [
-        climate(title, a),
-        concept(
-          t("وضعیت در و کمپرسور", "Door & compressor"),
-          illustration(c.endsWith("1") ? "door" : "closedDoor"),
-          c.endsWith("1") ? t("در باز است", "Door open") : t("در بسته است", "Door closed"),
-          [
-            [t("کمپرسور", "Compressor"), active ? on : off],
-            [t("بازهٔ بررسی", "Interval"), b.split(/\s+/)[2] + " s"],
-          ],
-        ),
-      ];
-    }
     default:
       throw Error("No dedicated device design for " + id);
   }
 }
-window.renderWidget = (id, frame, lang) => {
+window.renderWidget = (id, values, title, lang, extra) => {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
-  const cards = devices(id, frame);
-  const tabs = [
-    t("نمای کلی مزرعه", "Farm overview"),
-    window.channels[id][lang],
-    t("تجهیزات", "Equipment"),
-  ].map((name, i) => ({ name, id: String(i) }));
+  const cards = devices(id, values, title, extra);
+  const old = Array.from(document.querySelectorAll("main *"), (el) => el.textContent);
   flushSync(() =>
     root.render(
       <NextIntlClientProvider
@@ -472,20 +424,18 @@ window.renderWidget = (id, frame, lang) => {
         messages={{ common: lang === "fa" ? fa : en, devices: lang === "fa" ? devicesFa : devicesEn }}
         timeZone="UTC"
       >
-        <BackgroundPattern />
-        <div className="relative bg-surface px-4 py-2 shadow-100">
-          <DashboardPageTabs tabs={tabs} selectedTabIndex={1} />
-        </div>
-        <div className="relative flex justify-center pt-3">
-          <SortableContainer className="flex flex-wrap gap-4" items={cards.map((_, i) => (i ? "b" : "a"))}>
-            {cards.map((item, i) => (
-              <SortableItem key={id + i} id={i ? "b" : "a"} className="flex w-fit">
-                {item}
-              </SortableItem>
-            ))}
-          </SortableContainer>
-        </div>
+        {cards.map((item, i) => (
+          <div key={id + i}>{item}</div>
+        ))}
       </NextIntlClientProvider>,
     ),
   );
+  if (old.length && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    document.querySelectorAll("main *").forEach((el, i) => {
+      if (!el.children.length && el.textContent && old[i] !== el.textContent && !el.closest("svg")) {
+        el.animate([{ background: "#baf5cb", color: "#04502e" }, { background: "transparent" }], 1000);
+      }
+    });
+  const main = document.querySelector("main");
+  main.style.zoom = Math.min(innerWidth / (cards.length * 264), innerHeight / 360);
 };

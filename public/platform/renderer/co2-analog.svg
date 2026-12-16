@@ -1,0 +1,297 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 537 538" width="537" height="538"
+     data-icon="co2" data-state="normal" role="img" aria-labelledby="c2-title c2-desc"
+     style="--c2-value:0;--c2-display:0">
+  <title id="c2-title">CO2 level</title>
+  <desc id="c2-desc">Ambient CO2 badge: a gas cloud shaped into the letters C, O and 2, cut straight from the flat source. The O doubles as a digital ppm readout; cloud density and lens both read the same value.</desc>
+  <style>
+  /* ============================================================================
+     co2 - stateful, value-reactive icon
+     Contract:
+       data-icon="co2"          required on the root svg element
+       data-state=              inactive | low | normal | high | loading | error | disabled
+       data-theme=              light | dark          (omit to follow the OS)
+       data-readout="svg"       swap the foreignObject readout for an SVG text node
+     Inputs (set inline on the root, or inherited from any ancestor):
+       --c2-value        0..100  CO2 reading against the alarm scale. Drives the
+                         cloud's density and the readout together
+       --c2-display      integer shown in the readout when --c2-text is unset
+       --c2-text         quoted string, wins over --c2-display, e.g. "HI"
+       --c2-unit         quoted string after the number, default "ppm"
+       --c2-accent       colour - overrides the state accent
+     ==========================================================================*/
+
+  [data-icon="co2"] {
+    /* One value in. --c2-fill (0..1) drives the cloud's scale, opacity and the
+       readout together - the states that clamp the reading (inactive, loading,
+       error, disabled) move all of them as one, never one indicator off
+       --c2-value and the rest off --c2-fill. */
+    --c2-fill: clamp(0, calc(var(--c2-value, 0) / 100), 1);
+
+    --c2-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+               "Helvetica Neue", Arial, sans-serif;
+
+    /* light palette ------------------------------------------------------- */
+    --c2-bg-1: #ECF1F9;   --c2-bg-2: #F3F6FB;
+    --c2-lens-bg:  #37394F;
+    --c2-lens-ink: #EDF2FC;
+    --c2-cloud-hi-c: rgba(255,255,255,.22);
+
+    /* motion - every state retunes these ----------------------------------- */
+    --c2-breathe-dur: 3.6s; --c2-breathe-amp: 1.015; --c2-pulse-dur: 1.4s;
+    --c2-ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  /* Dark palette. Declared twice on purpose: once behind the OS preference
+     (suppressed by an explicit data-theme="light"), once for the explicit
+     data-theme="dark" so a manual toggle wins in both directions. */
+  @media (prefers-color-scheme: dark) {
+    [data-icon="co2"]:not([data-theme="light"]) {
+      --c2-bg-1: #12161F;   --c2-bg-2: #181D28;
+      --c2-lens-bg:  #0F1420;
+      --c2-lens-ink: #EDF2FC;
+      --c2-cloud-hi-c: rgba(255,255,255,.10);
+    }
+  }
+  [data-icon="co2"][data-theme="dark"] {
+    --c2-bg-1: #12161F;   --c2-bg-2: #181D28;
+    --c2-lens-bg:  #0F1420;
+    --c2-lens-ink: #EDF2FC;
+    --c2-cloud-hi-c: rgba(255,255,255,.10);
+  }
+
+  /* --- paint --------------------------------------------------------------- */
+  .c2-bg-1        { fill: var(--c2-bg-1); }
+  .c2-bg-2        { fill: var(--c2-bg-2); }
+  .c2-cloud-body  { fill: var(--c2-accent); }
+  .c2-cloud-hi    { fill: var(--c2-cloud-hi-c); }
+  .c2-lens-plate  { fill: var(--c2-lens-bg); }
+  .c2-lens-rim    { fill: none; stroke: var(--c2-accent); stroke-width: 4; }
+
+  /* --- cloud (the gas indicator) ---------------------------------------------
+     Scale + opacity read off --c2-fill; the nested breathe group adds an idle
+     sway whose rate is state-tuned, so the two transforms compose (the same
+     split air-pressure uses for its cloud/cloud-drift). */
+  .c2-cloud {
+    transform-box: view-box;
+    transform-origin: 268.9px 255.88px;
+    transform: scale(calc(.94 + .08 * var(--c2-fill)));
+    opacity: calc(.35 + .55 * var(--c2-fill));
+    transition: transform .75s var(--c2-ease), opacity .75s var(--c2-ease);
+  }
+  .c2-cloud-breathe {
+    transform-box: view-box;
+    transform-origin: 268.9px 255.88px;
+    animation: c2-breathe var(--c2-breathe-dur) ease-in-out infinite;
+  }
+  @keyframes c2-breathe {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(var(--c2-breathe-amp)); }
+  }
+
+  /* --- readout -----------------------------------------------------------------
+     Digits live in a foreignObject, so the HOST page's CSS reaches them. Reset
+     the subtree first: "all: initial" deliberately does not touch custom
+     properties, so the c2- vars still inherit in. Keep this rule at specificity
+     (0,1,0) and ABOVE the specific rules so those win on source order. */
+  .c2-lcd-in,
+  .c2-lcd-in > * { all: initial; font-family: var(--c2-font); display: block; }
+  .c2-lcd-in {
+    box-sizing: border-box; height: 100%; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1; text-align: center;
+  }
+  .c2-lcd { transition: opacity .25s linear; overflow: hidden; }
+  .c2-num {
+    counter-reset: c2n var(--c2-display, 0);
+    font-size: 20px; font-weight: 700; letter-spacing: -.4px;
+    color: var(--c2-lens-ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .c2-num::after { content: var(--c2-text, counter(c2n) var(--c2-unit, "ppm")); }
+
+  /* SVG-text readout. foreignObject does not render when the file is used as an
+     img src or a CSS background; this does. Opt in with data-readout="svg" and
+     set the textContent yourself - CSS counters cannot reach SVG text. */
+  .c2-num-svg { display: none; font-family: var(--c2-font); font-size: 20px;
+                font-weight: 700; letter-spacing: -.4px; fill: var(--c2-lens-ink); }
+  [data-icon="co2"][data-readout="svg"] .c2-lcd     { display: none; }
+  [data-icon="co2"][data-readout="svg"] .c2-num-svg { display: block; }
+
+  /* --- overlays -------------------------------------------------------------- */
+  .c2-halo { fill: none; stroke: var(--c2-accent); stroke-width: 4; opacity: 0; }
+  .c2-glyph-load, .c2-glyph-error, .c2-glyph-disabled { display: none; }
+  .c2-glyph-load circle   { fill: var(--c2-accent); }
+  .c2-glyph-error > *     { fill: var(--c2-accent); }
+  .c2-glyph-disabled rect { fill: var(--c2-lens-ink); opacity: .5; }
+
+  /* ============================== STATES ==================================== */
+
+  [data-icon="co2"][data-state="inactive"] {
+    --c2-accent: #8C9ECF; --c2-fill: .06;
+    --c2-breathe-dur: 9s; --c2-breathe-amp: 1.005;
+  }
+
+  [data-icon="co2"][data-state="low"] {
+    --c2-accent: #0EA5E9;
+    --c2-breathe-dur: 5s;
+  }
+
+  [data-icon="co2"][data-state="normal"] {
+    --c2-accent: #3765FC;
+    --c2-breathe-dur: 3.6s;
+  }
+
+  /* high = elevated CO2: the halo pulses. */
+  [data-icon="co2"][data-state="high"] {
+    --c2-accent: #F59E0B;
+    --c2-breathe-dur: 1.6s; --c2-breathe-amp: 1.03;
+  }
+  [data-icon="co2"][data-state="high"] .c2-halo {
+    animation: c2-halo 1.5s ease-out infinite;
+  }
+
+  /* loading = awaiting a reading: cloud breathes fast, digits hidden, dots glyph. */
+  [data-icon="co2"][data-state="loading"] {
+    --c2-accent: #3765FC; --c2-fill: .45;
+    --c2-breathe-dur: 1.4s;
+  }
+  [data-icon="co2"][data-state="loading"] .c2-lcd,
+  [data-icon="co2"][data-state="loading"] .c2-num-svg { opacity: 0; }
+  [data-icon="co2"][data-state="loading"] .c2-glyph-load { display: block; }
+  [data-icon="co2"][data-state="loading"] .c2-glyph-load circle {
+    animation: c2-dots 1.05s ease-in-out infinite; animation-delay: var(--c2-d);
+  }
+
+  /* error = sensor fault: no reading, the lens shows a fixed mark, halo blinks. */
+  [data-icon="co2"][data-state="error"] {
+    --c2-accent: #EF4444; --c2-fill: 0;
+    --c2-breathe-dur: 9s;
+  }
+  [data-icon="co2"][data-state="error"] .c2-lcd,
+  [data-icon="co2"][data-state="error"] .c2-num-svg { opacity: 0; }
+  [data-icon="co2"][data-state="error"] .c2-glyph-error {
+    display: block; animation: c2-blink 1.15s steps(1) infinite;
+  }
+  [data-icon="co2"][data-state="error"] .c2-halo {
+    animation: c2-halo 1.15s ease-out infinite;
+  }
+
+  [data-icon="co2"][data-state="disabled"] { --c2-accent: #B8C2D4; --c2-fill: .18; }
+  [data-icon="co2"][data-state="disabled"] .c2-root {
+    filter: grayscale(.9); opacity: .48;
+  }
+  [data-icon="co2"][data-state="disabled"] .c2-lcd,
+  [data-icon="co2"][data-state="disabled"] .c2-num-svg { opacity: .5; }
+  [data-icon="co2"][data-state="disabled"] .c2-glyph-disabled { display: block; }
+  [data-icon="co2"][data-state="disabled"] * { animation: none !important; }
+
+  /* ============================= KEYFRAMES ================================== */
+  @keyframes c2-dots {
+    0%, 100% { transform: translateY(0);    opacity: .35; }
+    40%      { transform: translateY(-6px); opacity: 1; }
+  }
+  @keyframes c2-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+  @keyframes c2-halo  { 0% { opacity: .5; r: 170; } 100% { opacity: 0; r: 200; } }
+
+  /* =========================== REDUCED MOTION =============================== */
+  @media (prefers-reduced-motion: reduce) {
+    [data-icon="co2"] * {
+      animation: none !important;
+      transition-duration: .01ms !important;
+    }
+    /* Indeterminate states still have to read without motion. */
+    [data-icon="co2"][data-state="loading"] .c2-glyph-load circle { opacity: 1; }
+    [data-icon="co2"][data-state="high"]  .c2-halo,
+    [data-icon="co2"][data-state="error"] .c2-halo,
+    [data-icon="co2"][data-state="error"] .c2-glyph-error { opacity: .8; }
+  }
+  </style>
+  <g class="c2-root">
+    <!-- 00-defs.svg -->
+  <!-- PART: defs. Every id carries the c2- prefix so this icon can share a page
+       with any sibling without url reference collisions.
+       c2-cloud-clip  the cloud's own evenodd silhouette (outer blob minus the
+       C/O/2 cutouts), used to confine the highlight sheen so it never bleeds
+       into any of the three letterforms. clip-rule (not fill-rule) is what a
+       clipPath honours. -->
+  <defs>
+    <clipPath id="c2-cloud-clip">
+      <path clip-rule="evenodd" d="M472.9 281.68C474.3 338.73 427.48 385.36 370.41 385.36H146.29C100.53 385.36 63.17 347.64 64.9 301.91C66.44 261.4 97.99 228.55 137.95 224.99C153.72 168.13 205.86 126.4 267.73 126.4C313.11 126.4 353.24 148.84 377.64 183.22C429.94 186.2 471.61 228.94 472.9 281.68ZM169.69 269.22C169.69 256.68 179.86 246.5 192.4 246.5C198.67 246.5 204.35 249.05 208.46 253.16L230.2 231.42C220.52 221.75 207.16 215.77 192.4 215.77C162.88 215.77 138.96 239.7 138.96 269.22C138.96 298.73 162.88 322.66 192.4 322.66C207.16 322.66 220.52 316.68 230.2 307.01L208.46 285.27C204.35 289.38 198.67 291.93 192.4 291.93C179.86 291.93 169.69 281.76 169.69 269.22ZM332.48 270.96C333.47 240.06 308.21 214.8 277.3 215.79C249.32 216.69 226.53 239.48 225.64 267.47C224.65 298.37 249.91 323.63 280.82 322.64C308.8 321.74 331.59 298.95 332.48 270.96ZM418.27 322.52V295.23H383.09L397.99 281.67C403.063 277.097 406.89 272.947 409.47 269.22C412.057 265.487 413.773 261.933 414.62 258.56C415.467 255.18 415.89 251.8 415.89 248.42C415.883 241.76 414.093 235.993 410.52 231.12C406.94 226.253 401.97 222.477 395.61 219.79C389.243 217.11 381.937 215.77 373.69 215.77C362.457 215.77 353.063 218.007 345.51 222.48C337.957 226.947 332.293 232.76 328.52 239.92L355.05 253.19C356.643 250.01 358.83 247.6 361.61 245.96C364.397 244.32 367.33 243.5 370.41 243.5C373.79 243.5 376.323 244.22 378.01 245.66C379.703 247.1 380.55 249.113 380.55 251.7C380.55 252.893 380.35 254.16 379.95 255.5C379.55 256.847 378.78 258.363 377.64 260.05C376.5 261.737 374.737 263.723 372.35 266.01L334.63 300.9V322.52H418.27ZM301.77 269.22C301.77 281.76 291.6 291.93 279.06 291.93C266.51 291.93 256.35 281.76 256.35 269.22C256.35 256.68 266.51 246.5 279.06 246.5C291.6 246.5 301.77 256.68 301.77 269.22Z"/>
+    </clipPath>
+  </defs>
+
+    <!-- 10-backdrop.svg -->
+  <!-- PART: backdrop. The two dish discs from the source art, untouched.
+       bg-1 r~268.18 about (268.41,269.03); bg-2 r~244.07 about (268.42,269.03),
+       the family's shared badge disc. -->
+  <g class="c2-backdrop">
+    <path class="c2-bg-1" d="M536.59 269.03C536.59 417.14 416.52 537.2 268.41 537.2C120.3 537.2 0.23999 417.14 0.23999 269.03C0.23999 120.92 120.3 0.850098 268.41 0.850098C416.52 0.850098 536.59 120.92 536.59 269.03Z"/>
+    <path class="c2-bg-2" d="M512.48 269.03C512.48 403.82 403.21 513.09 268.42 513.09C133.62 513.09 24.35 403.82 24.35 269.03C24.35 207.76 46.93 151.76 84.22 108.9C90.1066 102.127 96.3533 95.6967 102.96 89.61C146.44 49.48 204.57 24.96 268.42 24.96C332.27 24.96 390.39 49.48 433.88 89.61C440.473 95.6967 446.72 102.127 452.62 108.9C489.9 151.76 512.48 207.76 512.48 269.03Z"/>
+  </g>
+
+    <!-- 20-cloud.svg -->
+  <!-- PART: cloud - the gas badge whose letters C, O and 2 are cut out of it
+       (one evenodd path, untouched from the source). This is the INDICATOR,
+       painted with the state accent: its scale and opacity read off var
+       c2-fill so a higher reading shows as a denser, very slightly larger
+       cloud. The nested breathe group adds an idle sway whose rate is
+       state-tuned, the same composition as co-warning's plaque / air-pressure's
+       cloud-drift. Silhouette bbox x 64.9..472.9, y 126.4..385.36. -->
+  <g class="c2-cloud">
+    <g class="c2-cloud-breathe">
+      <path class="c2-cloud-body" fill-rule="evenodd" d="M472.9 281.68C474.3 338.73 427.48 385.36 370.41 385.36H146.29C100.53 385.36 63.17 347.64 64.9 301.91C66.44 261.4 97.99 228.55 137.95 224.99C153.72 168.13 205.86 126.4 267.73 126.4C313.11 126.4 353.24 148.84 377.64 183.22C429.94 186.2 471.61 228.94 472.9 281.68ZM169.69 269.22C169.69 256.68 179.86 246.5 192.4 246.5C198.67 246.5 204.35 249.05 208.46 253.16L230.2 231.42C220.52 221.75 207.16 215.77 192.4 215.77C162.88 215.77 138.96 239.7 138.96 269.22C138.96 298.73 162.88 322.66 192.4 322.66C207.16 322.66 220.52 316.68 230.2 307.01L208.46 285.27C204.35 289.38 198.67 291.93 192.4 291.93C179.86 291.93 169.69 281.76 169.69 269.22ZM332.48 270.96C333.47 240.06 308.21 214.8 277.3 215.79C249.32 216.69 226.53 239.48 225.64 267.47C224.65 298.37 249.91 323.63 280.82 322.64C308.8 321.74 331.59 298.95 332.48 270.96ZM418.27 322.52V295.23H383.09L397.99 281.67C403.063 277.097 406.89 272.947 409.47 269.22C412.057 265.487 413.773 261.933 414.62 258.56C415.467 255.18 415.89 251.8 415.89 248.42C415.883 241.76 414.093 235.993 410.52 231.12C406.94 226.253 401.97 222.477 395.61 219.79C389.243 217.11 381.937 215.77 373.69 215.77C362.457 215.77 353.063 218.007 345.51 222.48C337.957 226.947 332.293 232.76 328.52 239.92L355.05 253.19C356.643 250.01 358.83 247.6 361.61 245.96C364.397 244.32 367.33 243.5 370.41 243.5C373.79 243.5 376.323 244.22 378.01 245.66C379.703 247.1 380.55 249.113 380.55 251.7C380.55 252.893 380.35 254.16 379.95 255.5C379.55 256.847 378.78 258.363 377.64 260.05C376.5 261.737 374.737 263.723 372.35 266.01L334.63 300.9V322.52H418.27ZM301.77 269.22C301.77 281.76 291.6 291.93 279.06 291.93C266.51 291.93 256.35 281.76 256.35 269.22C256.35 256.68 266.51 246.5 279.06 246.5C291.6 246.5 301.77 256.68 301.77 269.22Z"/>
+      <g clip-path="url(#c2-cloud-clip)">
+        <ellipse class="c2-cloud-hi" cx="190" cy="158" rx="85" ry="30"/>
+      </g>
+    </g>
+  </g>
+
+    <!-- 30-lens.svg -->
+  <!-- PART: lens. The cloud's O (outerR 53.44, innerR 22.72 about
+       279.06,269.22) turned into a readout instrument instead of a plain
+       cutout: an opaque dark plate at r48 - sized to nearly reach the O's own
+       outer boundary, so no sliver of backdrop is left showing between the
+       lens and the cloud - with a thin ring in the state accent at r52 tying
+       it back to the reading. Same trick co-warning used on its own O; the C
+       and the 2 stay plain cutouts either side of it. -->
+  <g class="c2-lens">
+    <circle class="c2-lens-plate" cx="279.06" cy="269.22" r="48"/>
+    <circle class="c2-lens-rim" cx="279.06" cy="269.22" r="52"/>
+  </g>
+
+    <!-- 40-readout.svg -->
+  <!-- PART: readout. Digits on the O's lens. Same contract as the rest of the
+       family: a foreignObject div whose ::after resolves to var c2-text when
+       set, else counter(c2-display) followed by var c2-unit (default "ppm").
+       c2-num-svg is the SVG-text fallback for img-src / background use, shown
+       only under data-readout="svg" - foreignObject does not render there.
+       c2-lcd-ink is a fixed near-white in both themes so the number holds
+       contrast on the dark lens whatever the state. -->
+
+
+    <!-- 50-overlay.svg -->
+  <!-- PART: state overlays. All hidden by default; each state reveals its own.
+       The halo pulses out from the badge disc centre on high and error. The
+       loading dots, the error mark and the disabled slash all take the lens
+       centre - the same slot the digits occupy - clear of the cloud and the
+       C/2 cutouts. -->
+  <g class="c2-overlay">
+    <circle class="c2-halo" cx="268.42" cy="269.03" r="170"/>
+
+    <g class="c2-glyph-load">
+      <circle cx="263.06" cy="269.22" r="5" style="--c2-d:0s"/>
+      <circle cx="279.06" cy="269.22" r="5" style="--c2-d:.16s"/>
+      <circle cx="295.06" cy="269.22" r="5" style="--c2-d:.32s"/>
+    </g>
+
+    <g class="c2-glyph-error">
+      <rect x="272.06" y="247.22" width="14" height="32" rx="7"/>
+      <circle cx="279.06" cy="289.22" r="7"/>
+    </g>
+
+    <g class="c2-glyph-disabled">
+      <rect x="273.06" y="229.22" width="12" height="80" rx="6"
+            transform="rotate(45 279.06 269.22)"/>
+    </g>
+  </g>
+  </g>
+</svg>

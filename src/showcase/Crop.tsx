@@ -1,5 +1,4 @@
-import { gh } from "../greenhouse/climate";
-import { Meter } from "../tour/Meter";
+import {storyOn,demonstration} from "../story/now";
 import { amber, blue, Camera, ink, ivory, Motion, red, Solid, Station, steel, Stream, teal } from "./model";
 
 export function Trap() {
@@ -58,7 +57,6 @@ function BenchCrop() {
         m.box(amber,x-.1,1.13,0,.078,.073,.06);
         m.rod(steel,[x-.24,0,-.09],[x-.24,4.96,-.09],.025);
         m.rod(steel,[x+.38,0,0],[x+.38,2.52,0],.027);
-        m.box(ink,x+.38,2.32,0,.77,.49,.08);
       }
       for(let i=-1;i<=3;i++){
         const x=1.6*i;
@@ -70,18 +68,15 @@ function BenchCrop() {
     <group position={[0,.97,0]}><SamplePlant stressed/></group>
     <group position={[1.6,.97,0]}><SamplePlant/></group>
     <Camera at={[2,1.68,.04]} yaw={-1.42}/>
-    <Meter position={[.38,2.32,.052]} width={.73} station="demand" />
-    <Meter position={[1.98,2.32,.052]} width={.73} station="fruit" />
     <Motion run={(g,t)=>{g.position.y=1.58+.29*Math.sin(t*2);}}>
       <Solid lit build={m=>m.box("#7ee1ff",1.6,0,.236,.53,.009,.009)}/>
     </Motion>
-    <Motion run={(g,t)=>{g.visible=t%7<5;}}>
+    <Motion run={(g,t)=>{g.visible=storyOn("ghA.lights")??t%7<5;}}>
       <Solid lit build={m=>{
         for(let i=-1;i<=3;i++) for(let k=0;k<15;k++) for(const s of [-1,1])
           m.box(k%4?"#ffb3da":"#8caaff",i*1.6+s*.15,4.54,.1-k*.42,.116,.05,.355);
       }}/>
     </Motion>
-    <Meter position={[.8,4.27,0]} width={.98} station="lights" />
   </Station>;
 }
 
@@ -98,8 +93,6 @@ function WaterPlant() {
         }
         m.rod(red,[x,1.62,.103],[x+.119*Math.cos(a),1.62-.119*Math.sin(a),.103],.015,.005);
       }
-      m.box(ink,1.55,1.87,-.13,1.43,.93,.12);
-      m.rod(steel,[1.55,1.22,0],[1.55,1.69,-.132],.032);
       m.ball("#54acc5",1.15,.126,.47,.45,.013,.26);
       m.box(ink,-1.23,1.3,-.59,1.38,2.32,.38);
       m.box(ivory,-1.23,1.27,-.378,1.28,2.1,.07);
@@ -113,8 +106,6 @@ function WaterPlant() {
     }}/>
     <group position={[0,0,.98]}>
     <Solid build={m=>{
-      m.box(ink,-4.06,1.29,.17,1.29,.85,.08);
-      m.post(-4.06,1.5,.1);
       for(const s of [-1,1]){
         const x=-4.06+s*.349;
         m.rod(steel,[x,.12,.43],[x,.44,.43],.256);
@@ -126,18 +117,14 @@ function WaterPlant() {
         m.rod(blue,[x,.75,.22],[x,.75,.38],.032);
       }
     }}/>
-    <Meter position={[-4.06,1.29,.218]} width={1.22} station="drain" />
     <Stream count={26} radius={.017} color="#77ddff" move={(o,i,t)=>{o.position.set(-4.06+(i%2?.349:-.349),.745-.28*((i/13+t*3)%1),.408);}}/>
     </group>
-    <Meter position={[1.55,1.87,-.06]} width={1.36} station="filter" />
     <Stream count={35} radius={.023} color="#6ee3f7" move={(o,i,t)=>{
       const a=(t*2+i/35)%1;
       o.position.set(1.15+.09*Math.sin(i)*a,1.21-a*a*1.07,.06+a*.42);
-      o.scale.setScalar(t%7<5?1:0);
+      o.scale.setScalar(demonstration.step==="greenhouse-irrigation" ? Number(demonstration.subject===3) : t%7<5?1:0);
     }}/>
-    <Meter position={[-1.23,1.87,-.325]} width={1.09} station="motor" />
-    <Motion run={(g,t)=>{g.visible=t%6<=4 && t%1<.73;}}><Solid lit build={m=>m.disc("#ff3000",-1.38,1.25,-.143,.09,.04)}/></Motion>
-    <Meter position={[-7.6,2.46,-.59]} width={1.34} station="zone" input={()=>gh.zone} />
+    <Motion run={(g,t)=>{g.visible=(storyOn("ghA.irrPump")===false ? (demonstration.event?.t??0)>=9 : t%6<=4) && t%1<.73;}}><Solid lit build={m=>m.disc("#ff3000",-1.38,1.25,-.143,.09,.04)}/></Motion>
   </Station>;
 }
 

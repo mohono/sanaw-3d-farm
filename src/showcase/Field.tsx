@@ -1,4 +1,3 @@
-import { Meter } from "../tour/Meter";
 import { SamplePlant, Trap } from "./Crop";
 import { amber, blue, ink, ivory, Motion, red, Solid, Staff, Station, steel, Stream, teal } from "./model";
 
@@ -23,12 +22,9 @@ function RootZone() {
         m.rod("#f4cd8a",[-.5,1.204,.314],[x,y,.319],.012,.006);
         m.rod("#f4cd8a",[x,y,.319],[x+.106*Math.sin(i),y-.13,.318],.006,.002);
       }
-      m.post(.91,2.31,-.1);
-      m.box(ink,.55,2.05,.129,1.09,.75,.128);
       m.rod(ink,[-1.02,1.36,-.13],[1.02,1.36,-.13],.023);
     }}/>
     <group position={[-.51,1.55,.18]} scale={.78}><SamplePlant/></group>
-    <Meter position={[.55,2.05,.2]} width={1.04} station="soil" />
     <Stream count={15} radius={.018} color="#7ddcfa" move={(o,i,t)=>{o.position.set((i%3-1)*.52,1.36-((i/15+t*2)%1)*.14,-.132);}}/>
   </Station>;
 }
@@ -65,8 +61,6 @@ function Pests() {
   return <Station name="orchard-scouting" x={-152.8} z={26.58}>
     <Trap/>
     <Solid build={m=>{
-      m.post(.78,1.96,-.14);
-      m.box(ink,.78,1.61,-.064,.91,.62,.109);
       m.box("#74513b",0,.244,.33,1.98,.49,.966);
       m.box("#52382b",0,.499,.33,1.93,.035,.914);
       for(let i=0;i<9;i++){
@@ -80,7 +74,6 @@ function Pests() {
         for(let k=0;k<8;k++)m.ball("#f6c91e",x+.031*Math.sin(k*.785),y+.51+.031*Math.cos(k*.785),z,.018);
       }
     }}/>
-    <Meter position={[.78,1.61,0]} width={.87} station="pests" />
   </Station>;
 }
 
@@ -88,8 +81,6 @@ function FruitSample() {
   return <Station name="apple-ripeness" x={-155.35} z={26.62}>
     <Solid build={m=>{
       m.table(0,1.07,0,1.79,.758);
-      m.rod(ink,[0,1,-.228],[0,1.98,-.228],.027);
-      m.box(ink,0,1.77,-.195,1.09,.698,.077);
       // Three numbered sample groups from the row, from green through blush to ripe.
       for(let c=0;c<3;c++){
         const x=(c-1)*.551;
@@ -105,7 +96,6 @@ function FruitSample() {
         }
       }
     }}/>
-    <Meter position={[0,1.77,-.15]} width={1.04} station="apples" />
   </Station>;
 }
 
@@ -122,11 +112,9 @@ function Rates() {
         m.rod(steel,[x,1.19,0],[x,1.82,0],.139,.45);
         m.rod(x<0?amber:x===0?teal:blue,[x,1.72,0],[x,1.9,0],.46);
         m.rod(ink,[x,1.03,0],[x,1.19,0],.075);
-        m.box(ink,x,2.21,0,1.01,.649,.108);
       }
     }}/>
     {[-1.23,0,1.23].map((x,i)=><group key={i} position={[x,0,0]}>
-      <Meter position={[0,2.21,.06]} width={.96} station={i===0?"seed":i===1?"fertilizer":"spray"} />
       <Stream count={51} radius={i===2?.013:.019} color={[amber,ivory,"#64d6ff"][i]} move={(o,j,t)=>{
         const h=((t*2.7+j/51)%1)**2;
         o.position.set(h*Math.sin(j*21)*(i===2?.4:.27),1.04-.515*h,.2*h*Math.cos(j));
@@ -145,7 +133,6 @@ function Service() {
         m.box(ink,0,.218+.152*i,.45,2.37,.124,.05);
         m.box(steel,0,.244+.152*i,.489,1.9,.021,.036);
       }
-      m.box(ink,-.67,1.63,-.16,1.54,1.14,.161);
       m.box(steel,.74,1.234,0,1.14,.361,.64);
       for(let i=0;i<4;i++){
         const x=.35+.26*i;
@@ -157,7 +144,6 @@ function Service() {
       m.disc(steel,.72,1.36,.41,.162,.04);
     }}/>
     <Motion at={[.72,1.36,.44]} run={(g,t)=>{g.rotation.z=-t*4;}}><Solid build={m=>m.box(amber,0,0,0,.29,.031,.016)}/></Motion>
-    <Meter position={[-.67,1.63,-.064]} width={1.436} station="service" />
     <Staff at={[1.61,.09,.62]} yaw={2.56} role="mechanic"/>
   </Station>;
 }
@@ -165,18 +151,9 @@ function Service() {
 export function Field() {
   return <>
     <RootZone/><FruitSample/><Drone/><Pests/><Rates/><Service/>
-    <Station name="rain-log" x={190.3} z={175}>
-      <Solid build={m=>{m.post(0,1.53,0); m.box(ink,0,1.23,.035,1.18,.74,.094); m.rod(ink,[0,.64,0],[-.79,.64,0],.01);}}/>
-      <Meter position={[0,1.23,.09]} width={1.13} station="weather" />
-    </Station>
-    <Station name="orchard-volume" x={-103} z={109}>
-      <Solid build={m=>{m.post(0,1.52,0);m.box(ink,0,1.26,.05,1.12,.72,.125);m.rod(blue,[0,.4,0],[1.5,.4,-1.45],.055);}}/>
-      <Meter position={[0,1.26,.12]} width={1.08} station="water" />
-    </Station>
     <Station name="grain-testing" x={165} z={-172}>
       <Solid build={m=>{
         m.table(0,.89,0,2.76,.94);
-        m.box(ink,-.55,1.38,0,1.43,.93,.095);
         m.rod(teal,[.77,.89,0],[.77,1.34,0],.398);
         m.rod(steel,[.77,1.33,0],[.77,1.375,0],.415);
         m.rod(amber,[.77,1.375,0],[.77,1.39,0],.365);
@@ -187,7 +164,6 @@ export function Field() {
         m.rod(ivory,[.77,1.39,0],[.77,1.88,0],.034);
         m.rod(ink,[.77,1.88,0],[0,1.72,0],.017);
       }}/>
-      <Meter position={[-.55,1.38,.06]} width={1.386} station="grain" />
     </Station>
   </>;
 }

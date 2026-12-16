@@ -1,3 +1,4 @@
+import {storyOn,demonstration} from "../story/now";
 import { angle } from "../tour/instruments";
 import { useMemo } from "react";
 import * as THREE from "three";
@@ -301,7 +302,7 @@ export function Incubator() {
         count={5}
         pose={(o, i, t) => {
           o.position.set(-0.58, 0.832 + i * 0.244, 0);
-          o.rotation.x = angle(t);
+          o.rotation.x = demonstration.event?.source==="house1.incubator" ? Math.min(1,demonstration.event.t/3)*Math.PI/4 : angle(t);
         }}
       />
       <Fan r={0.285} at={[0.572, 1.615, -0.328]} angle={(t) => t * 8} />
@@ -379,7 +380,7 @@ export function Ventilation() {
       <Fixed make={control} />
       <Plate at={[0.405, 1.546, 0.216]} width={0.243} text="EXF 01" />
       <Plate at={[0.527, 0.48, 0.139]} width={0.213} text="CO2 / NH3" />
-      <Fan r={0.527} at={[-0.572, 0.965, 0.151]} angle={(t) => Math.floor(t / 10) * 56 + Math.min(7, t % 10) * 8} />
+      <Fan r={0.527} at={[-0.572, 0.965, 0.151]} angle={(t) => storyOn("house1.fan")===false?0:Math.floor(t / 10) * 56 + Math.min(7, t % 10) * 8} />
       <Moving
         make={() => {
           const m = new Model();
@@ -388,7 +389,7 @@ export function Ventilation() {
         }}
         pose={(o, _, t) => {
           o.position.set(0.765, 1.575, 0.246);
-          o.scale.setScalar(t % 10 >= 7 && cycle(t * 2) < 0.5 ? 1 : 0);
+          o.scale.setScalar((storyOn("house1.fan")===false?(demonstration.event?.t??0)>=9:t%10>=7) && cycle(t * 2) < 0.5 ? 1 : 0);
         }}
       />
     </>

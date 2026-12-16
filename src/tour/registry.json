@@ -20,6 +20,35 @@
     ]
   },
   {
+    "id": 10,
+    "label": {
+      "fa": "تنسیومتر خاک دوبل نسخه ۲",
+      "en": "Soil Tensiometer Double V2"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Depth Tension 1 -bar",
+        "label": {
+          "fa": "کشش در عمق ۱",
+          "en": "Depth Tension 1"
+        },
+        "unit": "kPa",
+        "value": 24
+      },
+      {
+        "name": "Depth Tension 2 -bar",
+        "label": {
+          "fa": "کشش در عمق ۲",
+          "en": "Depth Tension 2"
+        },
+        "unit": "kPa",
+        "value": 31
+      }
+    ]
+  },
+  {
     "id": 11,
     "label": {
       "fa": "تنسیومتر خاک سه‌گانه نسخه ۲",
@@ -136,28 +165,37 @@
     ]
   },
   {
-    "id": 87,
+    "id": 88,
     "label": {
-      "fa": "بدون پراب",
-      "en": "Non-Prob"
+      "fa": "عملگر تکی ثابت نسخهٔ ۲",
+      "en": "Actuator Single Fixed V2"
     },
-    "command": "receiveData_receive",
-    "cmdId": 2,
+    "command": "sendData",
+    "cmdId": 3,
     "fields": [
       {
-        "name": "Limit Switch 1",
+        "name": "relay state1",
         "label": {
-          "fa": "کلید حد ۱",
-          "en": "Limit Switch 1"
+          "fa": "وضعیت رله ۱",
+          "en": "Relay State 1"
         },
         "unit": "1",
         "value": 1
       },
       {
-        "name": "Digital Input AC/DC 1",
+        "name": "time",
         "label": {
-          "fa": "ورودی دیجیتال AC/DC ۱",
-          "en": "Digital Input AC/DC 1"
+          "fa": "زمان",
+          "en": "Time"
+        },
+        "unit": "s",
+        "value": 180
+      },
+      {
+        "name": "relay state2",
+        "label": {
+          "fa": "وضعیت رله ۲",
+          "en": "Relay State 2"
         },
         "unit": "1",
         "value": 0
@@ -165,10 +203,10 @@
     ]
   },
   {
-    "id": 88,
+    "id": 89,
     "label": {
-      "fa": "عملگر تکی ثابت نسخهٔ ۲",
-      "en": "Actuator Single Fixed V2"
+      "fa": "عملگر دوتایی ثابت نسخهٔ ۲",
+      "en": "Actuator Double Fixed V2"
     },
     "command": "sendData",
     "cmdId": 3,
@@ -275,6 +313,26 @@
         },
         "unit": "%",
         "value": 0
+      }
+    ]
+  },
+  {
+    "id": 94,
+    "label": {
+      "fa": "فشار تکی نسخه ۲",
+      "en": "Single Pressure V2"
+    },
+    "command": "receiveData_receive",
+    "cmdId": 2,
+    "fields": [
+      {
+        "name": "Pressure-bar",
+        "label": {
+          "fa": "فشار (بار)",
+          "en": "Pressure (bar)"
+        },
+        "unit": "bar",
+        "value": 3.12
       }
     ]
   },
@@ -531,26 +589,6 @@
         },
         "unit": "Cel",
         "value": 4.6
-      }
-    ]
-  },
-  {
-    "id": 30603,
-    "label": {
-      "fa": "ساختار ارتباطی اکسس پوینت GSM",
-      "en": "GSM Access Point Communication Structure"
-    },
-    "command": "search_receive",
-    "cmdId": 2,
-    "fields": [
-      {
-        "name": "subDeviceCount",
-        "label": {
-          "fa": "تعداد زیرمجموعه",
-          "en": "Sub-Device Count"
-        },
-        "unit": "1",
-        "value": 2
       }
     ]
   }

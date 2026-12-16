@@ -122,10 +122,6 @@ const reports: Record<string, Sheet> = {
 };
 
 const comparisons: Record<string, Comparison> = {
-  "overview/2": {
-    title: say("برداشت قطعه‌ها به تن در هکتار", "Harvest by plot · t/ha"),
-    rows: [22, 16, 20, 24].map((value, i) => [say("قطعهٔ ", "Plot ") + (i + 1), value]),
-  },
   "field-intelligence/5": {
     title: say("شاخص پوشش گیاهی", "Vegetation index"),
     rows: [

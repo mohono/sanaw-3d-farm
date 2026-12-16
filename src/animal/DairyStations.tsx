@@ -6,6 +6,7 @@ import { softDisc, shadowPatch } from "../kit/glow";
 import { groundAt } from "../land/terrain";
 import { Equipment, graphite, inox, Plate, porcelain } from "./Equipment";
 import { face, leg, torso } from "./Herd";
+import {storyOn,storyOnFor} from "../story/now";
 import { cycle, dark, Fan, fanCase, Fixed, Moving, ramp, sides, white, type XYZ } from "./Workshop";
 
 const steel = inox,
@@ -181,7 +182,7 @@ function Cooling() {
           key={i}
           at={[x, 3.407, 0]}
           r={0.746}
-          angle={(t) => (i % 2 ? t * 6 : Math.floor(t / 10) * 42 + Math.max(0, cycle(t / 10) * 10 - 4) * 7)}
+          angle={(t) => storyOn("barn1.fan")!==undefined?(storyOnFor("barn1.fan")??0)*7:(i % 2 ? t * 6 : Math.floor(t / 10) * 42 + Math.max(0, cycle(t / 10) * 10 - 4) * 7)}
         />
       ))}
       <Moving
@@ -196,7 +197,7 @@ function Cooling() {
             2.321 - u * (0.719 + 0.51 * u) + u * 0.159 * Math.sin(i),
             0.231 + 0.927 * u,
           );
-          o.scale.setScalar((0.023 + u * 0.107) * Math.sin(u * 3.14) * (cycle(t / 10) < 0.4 ? 0 : 1));
+          o.scale.setScalar((0.023 + u * 0.107) * Math.sin(u * 3.14) * Number(storyOn("barn1.fan")??cycle(t/10)>=.4));
         }}
       />
     </>

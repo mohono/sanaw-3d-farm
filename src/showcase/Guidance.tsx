@@ -1,5 +1,3 @@
-import { Meter } from "../tour/Meter";
-import { farm } from "../farm/state";
 import { amber, ink, ivory, Solid, steel } from "./model";
 
 export function Guidance({ combine=false }: { combine?:boolean }) {
@@ -12,11 +10,6 @@ export function Guidance({ combine=false }: { combine?:boolean }) {
       m.rod(steel,[x,y,.54],[x,y+.48,.54],.017);
       m.rod(ink,[x,y+.36,.54],[x,y+.52,.54],.024);
       m.rod(ink,[x,y+.03,.147],[x,y+.03,.54],.016);
-      if(combine){
-        m.box(ink,1.52,2.77,1.017,.691,.458,.062);
-        m.rod(steel,[1.52,2.57,1.017],[1.52,2.32,1.017],.023);
-      }
     }}/>
-    {combine && <Meter position={[1.52,2.77,1.054]} width={.64} station="gnss" input={()=>farm.combine?.v??0} />}
   </group>;
 }

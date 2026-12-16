@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import {demonstration} from "../story/now";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Parts } from "../kit/geo";
@@ -43,7 +44,7 @@ function statics() {
 }
 
 function Clock() {
-  useFrame((_, delta) => tickOrchard(delta), -2);
+  useFrame((_, delta) => !demonstration.paused && tickOrchard(delta), -2);
   return null;
 }
 

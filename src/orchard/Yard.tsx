@@ -1,4 +1,3 @@
-import { Meter } from "../tour/Meter";
 import { storyOn } from "../story/now";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -95,8 +94,6 @@ function coldBuild(p: SP, flat: SP) {
   }
   for (const s of [-1, 1]) p.add("frame", box3(FANS[0].x - 2, FANS[2].x + 2, cy, cy + 0.55, FANS[0].z + s * 1 - 0.05, FANS[0].z + s * 1 + 0.05));
   p.add("copper", tube(V(FANS[2].x + 1.7, cy + 0.6, FANS[2].z), V(x1 - 0.4, cy + 0.05, z0 + 3), 0.03, 6));
-  // the evaporators' drain and a thermometer panel by the door
-  p.add("dark", box3(x1 + 0.02, x1 + 0.08, gy + 1.3, gy + 1.8, doorZ + doorW / 2 + 0.3, doorZ + doorW / 2 + 0.75));
 }
 
 function chemBuild(p: SP, flat: SP) {
@@ -240,8 +237,6 @@ export function Yard({ boards }: { boards: { geo: THREE.BufferGeometry; tex: THR
       </Near>
       <Near rect={nearRect} r={60}>
         <GradingLine />
-        <Meter position={[-200.74,2.59,103.14]} yaw={Math.PI/2} width={1.59}
-          station="cold" input={()=>Number(orch.door>.05)} />
       </Near>
     </group>
   );

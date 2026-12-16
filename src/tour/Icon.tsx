@@ -1,4 +1,6 @@
+import { towerPath } from "./towerPath";
 const paths = {
+  tower: towerPath,
   menu: "M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1",
   close: "m6 6 12 12M18 6 6 18",
   back: "M20 12H4m7-7-7 7 7 7",

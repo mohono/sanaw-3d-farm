@@ -17,7 +17,7 @@ try {
   const { population } = await vite.ssrLoadModule("/src/farm/fishSim.ts");
   const { pondAt } = await vite.ssrLoadModule("/src/farm/pondSim.ts");
   const prose = id => steps.find(s => s.id === id).topics.map(t => t.detail.en).join(" ");
-  assert.equal(steps.length, 30);
+  assert.equal(steps.length, 28);
   assert.equal(steps.flatMap(s => s.topics).length, 72);
   assert.deepEqual(engineering("unknown"), []);
   for (const step of steps) {
@@ -31,16 +31,17 @@ try {
     for (const { formula } of rows) assert.match(formula, /[=≈] [+-]?\d/, step.id);
   }
 
-  const { instruments } = await vite.ssrLoadModule("/src/tour/instruments.ts");
+  const { demos, evaluate } = await vite.ssrLoadModule("/src/tour/telemetry.ts");
+  const sample = key=>evaluate(demos[key],4).sample;
   const [inlet, outlet, drop] = device(95);
-  assert.deepEqual(instruments.filter.read(0),[`${inlet} → ${outlet.toFixed(2)}`,`${drop} bar !`]);
+  assert.deepEqual(sample("greenhouse-irrigation/0"),[`${inlet} → ${outlet.toFixed(2)}`,`${drop} bar`]);
   assert.equal((inlet - outlet).toFixed(2), drop.toFixed(2));
-  assert(instruments.soil.read(0).every((v,i)=>v.endsWith(device(11)[i]+" kPa")));
+  assert(sample("orchard-irrigation/1").every((v,i)=>v.endsWith(device(11)[i]+" kPa")));
   assert(prose("orchard-irrigation").includes("24, 31 and 36 kPa"));
   assert.equal(device(101)[1],3185);
   assert.match(prose("fertigation"), /3,185 m³ is the cumulative/);
   const [temperature, humidity] = device(96);
-  assert.deepEqual(instruments.climate.read(0).slice(0,2),[`${temperature} °C`,`${humidity} %`]);
+  assert.deepEqual(sample("climate/1").slice(0,2),[`${temperature} °C`,`${humidity} %`]);
   const saturation = 0.6108 * Math.exp(17.27 * temperature / (temperature + 237.3));
   assert(engineering("climate")[0].formula.includes(saturation.toFixed(4)));
   const vpd = saturation * (1 - humidity / 100);
@@ -60,7 +61,7 @@ try {
   const [solar, , percentage] = device(86);
   assert.equal(40.5 / 50 * 100, percentage);
   const expected = {
-    overview: [12000 / 4000], platform: [temperature - 26.5], hardware: [device(88)[1] / 60],
+    overview: [temperature - 26.5, device(88)[1] / 60],
     "greenhouse-irrigation": [inlet - outlet, device(101)[0] * 15 / 60],
     fertigation: [20 / 100 * 100, 2.4 - 2], climate: [vpd], "crop-health": [8 * 120 / 1000],
     energy: [solar * 4, percentage], zoning: [3 / 100 * 100], "orchard-irrigation": [537 - 534],

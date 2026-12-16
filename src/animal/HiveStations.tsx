@@ -1,3 +1,4 @@
+import {storyOn} from "../story/now";
 import { heating } from "../tour/instruments";
 import { hash2 } from "../kit/scene";
 import { Fixed, Moving, sides } from "./Workshop";
@@ -68,7 +69,7 @@ function station() {
     [0.263, 0.746, 0.34],
     [0.24, 0.683, 0.34],
   ]);
-  // Gasketed logger and relay enclosure, cable glands and small status indicators.
+  // Heater junction box, cable glands and small status indicators.
   m.panel(0.178, 0.594, 0.402, 0.163, 0.186, 0.072);
   for (const x of [0.13, 0.177, 0.224]) m.gland(x, 0.501, 0.366);
   m.case("#515a55", 0.178, 0.627, 0.404, 0.114, 0.041, 0.004);
@@ -160,7 +161,7 @@ export function HiveStations({ x, y, z }: { x: number; y: number; z: number }) {
         <Timber make={monitoredBody} />
         <Fixed make={station} />
         <Plate at={[-0.16, 0.93, 0.332]} width={0.125} text="H136" />
-        <Plate at={[0.178, 0.561, 0.404]} width={0.088} text="RLY 01" />
+        <Plate at={[0.178, 0.561, 0.404]} width={0.088} text="HEAT" />
         <Moving
           make={() => {
             const m = new Equipment();
@@ -169,7 +170,7 @@ export function HiveStations({ x, y, z }: { x: number; y: number; z: number }) {
           }}
           pose={(o, _, t) => {
             o.position.set(0.214, 0.627, 0.411);
-            o.scale.setScalar(heating(t) ? 1 : 0);
+            o.scale.setScalar((storyOn("hive.heat")??heating(t)) ? 1 : 0);
           }}
         />
         <Moving

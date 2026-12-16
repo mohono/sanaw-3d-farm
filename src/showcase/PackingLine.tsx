@@ -1,7 +1,5 @@
 import { useMemo } from "react";
 import * as THREE from "three";
-import { Meter } from "../tour/Meter";
-import { gh } from "../greenhouse/climate";
 import { amber, blue, Camera, ink, ivory, Motion, red, Rotor, Solid, steel, Stream, teal } from "./model";
 import { lot } from "./lot";
 
@@ -33,9 +31,6 @@ function LabelStation() {
       m.box(teal,.55,1.264,.272,.357,.034,.032);
       m.disc(steel,.55,1.423,-.1,.128,.18);
       m.disc(ivory,.55,1.423,.002,.117,.037);
-      m.rod(ink,[.124,.923,-.219],[.124,1.86,-.219],.025);
-      m.box(ink,.124,1.775,-.207,.89,.599,.06);
-      m.box(ink,.208,1.222,.356,.41,.324,.049);
     }}/>
     <group position={[-.23,1.197,.329]}><Code/></group>
     <Motion run={(g,t)=>{g.position.set(.535,1.256-(t%3)*.035,.291); g.scale.y=.25+t%3*.25;}}>
@@ -44,8 +39,6 @@ function LabelStation() {
     <Motion run={(g,t)=>{g.position.set(-.23,1.197+.1*Math.sin(t*2.7),.337); g.visible=t%6<3;}}>
       <Solid lit build={m=>m.box("#f73e49",0,0,0,.254,.005,.002)}/>
     </Motion>
-    <Meter position={[.124,1.775,-.17]} width={.84} station="print" />
-    <Meter position={[.208,1.222,.384]} width={.391} station="lot" />
   </group>;
 }
 
@@ -66,8 +59,6 @@ export function PackingLine() {
           m.box(steel,x,1.457,0,.561,.097,.87);
         }
         m.rod(ink,[.89,1.854,.097],[.89,2.12,.097],.041);
-        m.box(ink,0,2.161,.68,1.094,.682,.068);
-        m.box(ink,4.76,2.191,.687,1.337,.735,.078);
       }}/>
       <Camera at={[.89,1.802,.097]} tilt={1.05} yaw={-.77}/>
       {[2.12,2.92].map(x=><Rotor key={x} at={[x,1.827,.302]} size={1.44} rate={t=>t*15}/>)}
@@ -78,13 +69,9 @@ export function PackingLine() {
       <Motion run={(g,t)=>{g.position.x=.56*Math.sin(t*3);}}>
         <Solid lit build={m=>m.box("#66efec",0,1.315,0,.018,.02,.813)}/>
       </Motion>
-      <Meter position={[0,2.161,.722]} width={1.026} station="grade" input={()=>gh.belt} />
-      <Meter position={[4.76,2.191,.736]} width={1.14} station="wash" />
     </group>
     <LabelStation/>
-    <Meter position={[-21.45,1.4,-42.646]} width={1.42} station="expiry" />
     <Solid build={m=>{
-      m.box(ink,-21.45,1.4,-42.717,1.51,.94,.102);
       m.table(-19.89,1.273,-47,5.75,1.29);
       for(let i=0;i<22;i++)m.rod(steel,[-22.601+i*.257,1.273,-47.6],[-22.601+i*.257,1.273,-46.4],.083);
     }}/>
@@ -125,7 +112,6 @@ export function Reefer() {
         m.box(red,.173,1.05,s*.931,.266,.281,.076);
         for(let i=0;i<8;i++)m.box(ivory,i+1,1.58,s*1.277,.296,.092,.017);
       }
-      m.box(ink,4.748,2.634,1.283,2.53,1.609,.056);
       m.box(steel,8.392,2.809,1.311,1.465,1.185,.147);
       for(const x of [8.072,8.709])m.disc(ink,x,2.823,1.399,.287,.045);
       for(let i=0;i<5;i++)for(let j=0;j<3;j++)
@@ -141,7 +127,6 @@ export function Reefer() {
         for(let i=0;i<12;i++)m.box(ink,-.012,-.099-i*.189,0,.019,.016,2.337);
       }}/>
     </Motion>
-    <Meter position={[4.748,2.634,1.32]} width={2.391} station="cargo" />
     {[8.072,8.709].map(x=><Rotor key={x} at={[x,2.823,1.449]} size={1.31} rate={t=>t*12}/>)}
     {[2.2,3.5,11.05].map(x=><Motion key={x} at={[x,.55,0]} run={(g,t)=>{g.rotation.z=-offset(t)/.52;}}>
       <Solid build={m=>{
