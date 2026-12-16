@@ -1,44 +1,47 @@
 import type { Station } from "./instruments";
 
-// One widget playlist per camera view, in shot order. A device can appear from
-// more than one angle. The recording is stored once per device and language.
-export const dashboard: Record<string, Station[][]> = {
-  overview: [["root", "demand"], ["zones"]],
-  platform: [["security", "gateway"], ["security"], ["ventilation", "shift"], ["model", "filter"]],
-  hardware: [["power", "relay"], ["relay", "power"], ["gateway"], ["gateway"], ["twin"]],
-  "greenhouse-irrigation": [["filter", "motor"], ["demand"], ["zone", "well"], ["filter"]],
-  fertigation: [["zone", "filter"], ["drain"]],
-  climate: [["tomato", "cucumber"], ["climate"], ["tomato", "cucumber"], ["lights"]],
-  "crop-health": [["pests", "demand"], ["fruit"]],
-  energy: [["power"], ["motor"]],
-  zoning: [["zones", "soil"]],
-  "orchard-irrigation": [["irrigation", "well"], ["soil"], ["water"]],
-  "field-intelligence": [
-    ["weather"],
-    ["weather"],
-    ["ndvi"],
-    ["ndvi"],
-    ["seed", "fertilizer", "spray"],
-    ["apples"],
-    ["zones"],
+// Only physical sensors and actuators belong here. A prototype includes at
+// least one tour-specific design, even when paired with a released widget.
+export const deviceWidgets = {
+  filter: "platform", soil: "platform", climate: "platform", hiveAir: "platform",
+  relay: "platform", zone: "platform", brooder: "platform", lights: "platform",
+  demand: "prototype", drain: "prototype", motor: "prototype", fan: "prototype",
+  incubator: "prototype", air: "prototype", drinker: "prototype", silo: "prototype",
+  pond: "prototype", inlet: "prototype", hive: "prototype", heater: "prototype", cold: "prototype",
+} as const satisfies Partial<Record<Station, "platform" | "prototype">>;
+
+export const recordings = {
+  "office-farms": ["مدیریت مزرعه‌ها", "Farm management"],
+  "office-map": ["نقشهٔ مزرعه", "Farm map"],
+  "office-dashboards": ["داشبورد و نمودارها", "Dashboard charts"],
+  "office-reports": ["گزارش‌ها", "Reports"],
+  arrival: ["کشف دستگاه‌ها", "Device discovery"],
+  orMonitor: ["داشبورد باغ", "Orchard dashboard"],
+  water: ["تجهیزات آب", "Water devices"],
+};
+
+type Media = keyof typeof deviceWidgets | keyof typeof recordings;
+
+// Each row follows the camera order. Empty views use the scene, explanation
+// and any relevant report. No step-wide fallback to unrelated recordings.
+export const playlists: Partial<Record<string, Media[][]>> = {
+  overview: [["office-map"], []],
+  platform: [
+    ["office-farms", "office-map", "office-dashboards", "office-reports"],
+    ["office-map", "office-farms"],
+    ["office-dashboards", "office-reports"],
+    ["arrival", "office-dashboards"],
   ],
-  pests: [["pests"], ["pests"], ["ndvi"]],
-  guidance: [["passes"], ["gnss"]],
-  "livestock-records": [["rfid"], ["rfid"], ["weight"], ["weight"]],
-  herd: [["pasture"], ["collar"], ["visits"], ["calving"]],
-  milk: [["milk"], ["milk"], ["scc"], ["tank"]],
-  barn: [["barn"], ["barn"]],
-  "poultry-climate": [["brooder"], ["brooder"], ["air"], ["incubator"], ["incubator"], ["fan", "air"]],
+  hardware: [["arrival"], ["relay"], [], [], []],
+  "greenhouse-irrigation": [["filter", "water"], ["demand"], ["zone", "water"], []],
+  fertigation: [[], ["drain"]],
+  climate: [[], ["climate"], [], ["lights"]],
+  energy: [[], ["motor"]],
+  "orchard-irrigation": [["orMonitor"], ["soil"], []],
+  "poultry-climate": [["brooder"], [], ["air"], ["incubator"], [], ["fan"]],
   feed: [["drinker"], ["silo"]],
-  flock: [["scale"], ["flock"], ["flock"], ["fcr"]],
-  eggs: [["egg"], ["egg"], ["egg"]],
-  pond: [["pond", "inlet"], ["chemistry"], ["inlet", "well"]],
-  aeration: [["inlet"], ["filterPump"], ["growth"]],
-  fish: [["camera"], ["camera"], ["growth"]],
+  pond: [["pond", "inlet"], [], ["inlet"]],
+  aeration: [["inlet"], [], []],
   hive: [["hive"], ["hiveAir"], ["heater"]],
-  bees: [["sound"], ["entries"]],
-  apiary: [["inspect"], ["inspect"], ["queen"], ["queen"], ["queen"]],
-  machinery: [["passes", "gnss"], ["service"]],
-  storage: [["airStore"], ["grain"], ["cold"], ["grade"], ["wash"], ["print", "lot"], ["expiry"]],
-  delivery: [["cargo", "expiry"], ["cargo"], ["cargo"], ["lot", "print"]],
+  storage: [[], [], ["cold"], [], [], [], []],
 };

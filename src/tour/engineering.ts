@@ -13,8 +13,8 @@ const examples: Record<string, Example[]> = {
   ],
   platform: [
     example("28.3 °C − 26.5 °C = 1.8 °C",
-      "اختلاف دو قرائت نمایش دفتر، مقدار کاهش دما را پس از روشن شدن فن نشان می‌دهد.",
-      "The difference between the two office readings shows the temperature decrease after the fan starts."),
+      "در این مثال، پس از روشن شدن فن، دمای گلخانه از ۲۸٫۳ به ۲۶٫۵ درجه رسیده است.",
+      "In this example the greenhouse cools from 28.3 °C to 26.5 °C after the fan starts."),
   ],
   hardware: [
     example("180 s ÷ 60 s/min = 3 min",
@@ -62,8 +62,8 @@ const examples: Record<string, Example[]> = {
   ],
   "orchard-irrigation": [
     example("537 m³ − 534 m³ = 3 m³",
-      "عدد پایانی کنتور از نمایش باغ است. اگر عدد آغازین ۵۳۴ باشد و مسیر دیگری باز نباشد، سهم این قطعه سه مترمکعب است.",
-      "The orchard clip provides the closing total. Assume an opening reading of 534 m³ and no flow to other plots."),
+      "اگر هنگام آبیاری فقط شیر این قطعه باز باشد، اختلاف دو قرائت کنتور مصرف همین قطعه را نشان می‌دهد.",
+      "The difference between the two readings gives this plot’s consumption if no other valves are open."),
   ],
   "field-intelligence": [
     example("7.4 mm/day − 2.0 mm/day = 5.4 mm/day",

@@ -7,9 +7,10 @@ import { chooseFull } from "./lite";
 import { Architecture } from "./Illustration";
 import { shots, frameId } from "./shots";
 import { engineering } from "./engineering";
-import { clipsFor, defaultClip, type Clip } from "./media";
+import { clipsFor, type Clip } from "./media";
 import { sections, steps, type Step } from "./scenario";
 import registry from "./registry.json";
+import { Example } from "./Examples";
 import { Icon } from "./Icon";
 import "./presentation.css";
 
@@ -20,11 +21,25 @@ const indexOf = (id: string | null) =>
     0,
     steps.findIndex((s) => s.id === id),
   );
-const units: Record<string, string> = { Cel: "°C", "1": "", "m3/h": "m³/h", "W/m2": "W/m²", "[degR]": "°", "[ppm]": "ppm" };
+const units: Record<string, string> = {
+  Cel: "°C",
+  "1": "",
+  "m3/h": "m³/h",
+  "W/m2": "W/m²",
+  "[degR]": "°",
+  "[ppm]": "ppm",
+};
 
 function Farmland() {
   return (
-    <svg className="farmland" viewBox="0 0 174 96" fill="none" stroke="currentColor" strokeWidth="1.1" aria-hidden="true">
+    <svg
+      className="farmland"
+      viewBox="0 0 174 96"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.1"
+      aria-hidden="true"
+    >
       <circle cx="122" cy="33" r="13" fill="currentColor" fillOpacity=".14" />
       <path d="M12 69Q51 38 101 56Q140 67 178 59M58 48Q95 37 128 52Q148 42 179 40" />
       <path d="M2 91Q90 57 189 68M52 96Q96 71 185 72M90 97Q116 77 179 77M124 97Q140 83 180 82M155 97Q164 88 180 87" />
@@ -56,7 +71,9 @@ function Details({ step, pause }: { step: Step; pause: () => void }) {
         </section>
       ))}
       {!!step.devices.length && (
-        <p>{say("نمونهٔ شبیه‌سازی‌شده از ساختار فرمان‌های ساناو", "Simulated examples from SANAW’s command registry")}</p>
+        <p>
+          {say("نمونهٔ شبیه‌سازی‌شده از ساختار فرمان‌های ساناو", "Simulated examples from SANAW’s command registry")}
+        </p>
       )}
       {step.devices.map((id) => {
         const device = registry.find((d) => d.id === id)!;
@@ -83,7 +100,17 @@ function Details({ step, pause }: { step: Step; pause: () => void }) {
   );
 }
 
-function Player({ clip, pause, onResume, done }: { clip: Clip; pause: () => void; onResume: () => void; done: () => void }) {
+function Player({
+  clip,
+  pause,
+  onResume,
+  done,
+}: {
+  clip: Clip;
+  pause: () => void;
+  onResume: () => void;
+  done: () => void;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   const wasPaused = useRef(false);
   const [failed, setFailed] = useState(false);
@@ -240,7 +267,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
   const [index, setIndex] = useState(() => indexOf(new URLSearchParams(location.search).get("at")));
   const [menu, setMenu] = useState(false);
   const [automatic, setAutomatic] = useState(false);
-  const [choice, setSelected] = useState<number>();
+  const [selected, setSelected] = useState(0);
   const [ended, setEnded] = useState(false);
   const [revision, setRevision] = useState(0);
   const [subject, setSubject] = useState(0);
@@ -250,11 +277,10 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
   const step = steps[index],
     last = index === steps.length - 1;
   const clips = clipsFor(step, subject);
-  const selected = choice ?? defaultClip(step, subject, clips);
   const sequence = shots[step.id];
   const shot = sequence[subject];
   const activeTopic = step.topics.findIndex((item) => item.number === shot.topic);
-  const clip = clips[selected];
+  const clip = clips.at(selected);
   const [arrived, setArrived] = useState(false);
   const showing = illustrated || (ready && arrived);
   const pause = () => {
@@ -281,7 +307,7 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
     setPlaying(run);
     if (!run) setAutomatic(false);
     setSubject(n);
-    setSelected(undefined);
+    setSelected(0);
     setArrived(false);
     setEnded(false);
   }
@@ -359,8 +385,8 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       elapsed.current += 0.25;
-      if (!ended && elapsed.current < clip.rec.duration + 2) return;
-      if (clip.widget && clips[selected + 1]?.widget) {
+      if (clip && !ended && elapsed.current < clip.rec.duration + 2) return;
+      if (clip?.widget && clips[selected + 1]?.widget) {
         setSelected(selected + 1);
         setEnded(false);
         return;
@@ -511,7 +537,9 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
               <div className="section-name">
                 <i />
                 {t(sections[step.section])}
-                {step.topics[activeTopic].integration && <small>{say("با تجهیزات تکمیلی", "Optional integration")}</small>}
+                {step.topics[activeTopic].integration && (
+                  <small>{say("با تجهیزات تکمیلی", "Optional integration")}</small>
+                )}
               </div>
               <h1 id="step-title" aria-live="polite">
                 {t(step.title)}
@@ -520,75 +548,84 @@ export function Presentation({ illustrated, ready, onExit }: Props) {
             </div>
             {topicCard(activeTopic)}
           </section>
-          <section className="demo" data-channel={clip.id}>
-            <div className="demo-title">
-              <strong>
-                <Icon name="grid" />
-                {say("داشبورد ساناو", "SANAW dashboard")}
-              </strong>
-              <select
-                aria-label={say("انتخاب نمایش", "Choose demo")}
-                value={selected}
-                onChange={(e) => chooseClip(+e.target.value)}
-              >
-                {clips.map((item, i) => (
-                  <option key={item.path} value={i}>
-                    {t(item.title)}
-                  </option>
-                ))}
-              </select>
-              <button
-                disabled={!showing}
-                aria-label={say("تمام صفحه", "Fullscreen")}
-                onClick={() => {
-                  const video = panel.current?.querySelector("video");
-                  if (video?.requestFullscreen) void video.requestFullscreen().catch(() => {});
-                }}
-              >
-                <Icon name="expand" />
-              </button>
-            </div>
-            {showing ? (
-              <Player
-                key={subject + "-" + clip.path}
-                clip={clip}
-                done={() => setEnded(true)}
-                pause={pause}
-                onResume={() => {
-                  if (frozen) {
-                    setFrozen(false);
-                    setPlaying(true);
-                  }
-                }}
-              />
-            ) : (
-              <img className={clip.widget ? "widget" : ""} src={clip.path + ".webp"} alt={t(clip.title)} />
-            )}
-            {clip.widget && (
-              <div className="clip-tools">
-                <span>{say("داده‌های شبیه‌سازی‌شده", "Simulated device data")}</span>
-                {clips
-                  .filter((c) => c.widget)
-                  .map((item, i) => (
-                    <button
-                      key={item.id}
-                      className="channel-dot"
-                      title={t(item.title)}
-                      aria-label={t(item.title)}
-                      aria-pressed={i === selected}
-                      onClick={() => chooseClip(i)}
-                    />
-                  ))}
+          {!clip && <Example step={step.id} topic={shot.topic} />}
+          {clip && (
+            <section className="demo" data-channel={clip.id}>
+              <div className="demo-title">
+                <strong>
+                  <Icon name="grid" />
+                  {say("داشبورد ساناو", "SANAW dashboard")}
+                </strong>
+                {clips.length === 1 ? (
+                  <span>{t(clip.title)}</span>
+                ) : (
+                  <select
+                    aria-label={say("انتخاب نمایش", "Choose demo")}
+                    value={selected}
+                    onChange={(e) => chooseClip(+e.target.value)}
+                  >
+                    {clips.map((item, i) => (
+                      <option key={item.path} value={i}>
+                        {t(item.title)}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <button
-                  className="clip-replay"
-                  aria-label={say("پخش دوبارهٔ ویدئو", "Replay recording")}
-                  onClick={() => chooseClip(selected)}
+                  disabled={!showing}
+                  aria-label={say("تمام صفحه", "Fullscreen")}
+                  onClick={() => {
+                    const video = panel.current?.querySelector("video");
+                    if (video?.requestFullscreen) void video.requestFullscreen().catch(() => {});
+                  }}
                 >
-                  <Icon name="replay" />
+                  <Icon name="expand" />
                 </button>
               </div>
-            )}
-          </section>
+              {showing ? (
+                <Player
+                  key={subject + "-" + clip.path}
+                  clip={clip}
+                  done={() => setEnded(true)}
+                  pause={pause}
+                  onResume={() => {
+                    if (frozen) {
+                      setFrozen(false);
+                      setPlaying(true);
+                    }
+                  }}
+                />
+              ) : (
+                <img className={clip.widget ? "widget" : ""} src={clip.path + ".webp"} alt={t(clip.title)} />
+              )}
+              {clip.widget && (
+                <div className="clip-tools">
+                  <span>{say("داده‌های شبیه‌سازی‌شده", "Simulated device data")}</span>
+                  {clips[1]?.widget &&
+                    clips.map(
+                      (item, i) =>
+                        item.widget && (
+                          <button
+                            key={item.id}
+                            className="channel-dot"
+                            title={t(item.title)}
+                            aria-label={t(item.title)}
+                            aria-pressed={i === selected}
+                            onClick={() => chooseClip(i)}
+                          />
+                        ),
+                    )}
+                  <button
+                    className="clip-replay"
+                    aria-label={say("پخش دوبارهٔ ویدئو", "Replay recording")}
+                    onClick={() => chooseClip(selected)}
+                  >
+                    <Icon name="replay" />
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
           {step.topics.length > 1 && (
             <div className="topic-stack">{step.topics.map((_, i) => i !== activeTopic && topicCard(i))}</div>
           )}

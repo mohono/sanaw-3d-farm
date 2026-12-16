@@ -1,4 +1,4 @@
-// Capture the actual workspace-front React widgets with local device data.
+// Capture SANAW device widgets and tour concepts with simulated readings.
 // Set SANAW_CAPTURE_ROOT to a clean export prepared once using
 //   mkdir -p /tmp/sanaw-widget-preview
 //   git -C ~/Projects/workspace-front archive 3fcfb46b src public package.json package-lock.json | tar -xf - -C /tmp/sanaw-widget-preview
@@ -13,7 +13,6 @@ import assert from "node:assert/strict";
 import puppeteer from "puppeteer-core";
 import { build, createServer } from "vite";
 import { collectSamples, times } from "./widget-samples.mjs";
-import { labels } from "./widget-labels.mjs";
 
 const root = process.env.SANAW_CAPTURE_ROOT || "/tmp/sanaw-widget-preview";
 const require = createRequire(join(root, "package.json"));
@@ -75,6 +74,7 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
 });
 const channels = await collectSamples(vite);
+const { deviceWidgets } = await vite.ssrLoadModule("/src/tour/dashboard.ts");
 await vite.close();
 const check = process.argv.includes("--check");
 const wanted = process.argv.slice(2).filter((arg) => arg !== "--check");
@@ -118,9 +118,9 @@ async function record() {
     await page.goto("http://capture.local/");
     await page.addStyleTag({ content: css + fonts });
     await page.evaluate(
-      (channels, labels) => Object.assign(window, { channels, labels }) && true,
+      (channels, deviceWidgets) => Object.assign(window, { channels, deviceWidgets }) && true,
       channels,
-      labels,
+      deviceWidgets,
     );
     await page.addScriptTag({ content: output[0].code });
     while (jobs.length) {
@@ -134,7 +134,8 @@ async function record() {
         if (!n) {
           await page.mouse.move(0, 0);
           await page.waitForFunction(
-            () => [...document.querySelectorAll(".device-icon-host")].every((el) => el.querySelector("svg")),
+            () =>
+              [...document.querySelectorAll(".device-icon-host")].every((el) => el.querySelector("svg")),
             { timeout: 3000 },
           );
           await page.evaluate(() => document.fonts.ready);
@@ -145,16 +146,35 @@ async function record() {
             const main = document.querySelector("main");
             const cards = main.querySelectorAll(".w-64");
             if (
-              cards.length !== 2 ||
+              cards.length < 1 ||
+              cards.length > 2 ||
               [...cards].some((el) => el.getBoundingClientRect().bottom > innerHeight)
             )
               issues.push("missing or cropped card");
             for (const el of main.querySelectorAll(".truncate, .tabular-nums")) {
               if (el.scrollWidth > el.clientWidth + 1) issues.push("truncated " + el.innerText);
             }
-            // Check that every number shown on the instrument is in the dashboard DOM.
+            if (!!main.querySelector("[data-concept]") !== (window.deviceWidgets[id] === "prototype"))
+              issues.push("incorrect widget provenance");
+            // Only check quantities belonging to these devices. The simulator
+            // also reports identifiers, switch codes and programme settings.
+            const rows = window.channels[id].frames[n];
+            const [a, b = "", c] = rows;
+            const readings =
+              {
+                motor: [b],
+                relay: [a],
+                zone: [b, c],
+                lights: [a],
+                brooder: [a, b.split("  ")[0]],
+                cold: [a, b.split(/\s+/)[2]],
+                drain: [a, b.split(/\s+/)[1]],
+                fan: [b],
+                incubator: [a, b.split(" ")[0]],
+                air: [a.split(/\s+/)[1], b.split(/\s+/)[1]],
+              }[id] ?? rows;
             const visible = main.innerText.replaceAll(",", "");
-            for (const row of window.channels[id].frames[n]) {
+            for (const row of readings) {
               for (const number of row.replaceAll(",", "").match(/\d+(?:\.\d+)?/g) || []) {
                 if (!visible.includes(number)) issues.push("missing " + number);
               }

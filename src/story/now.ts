@@ -1,19 +1,16 @@
 import samples from "../tour/widget-samples.json";
+import type { Station } from "../tour/instruments";
 import type { Shot } from "../tour/shot";
 import type { Playback } from "./cues";
 
 // The mounted player's current sample. Undefined lets the free farm run its normal simulation.
 export const demonstration: { step: string; subject: number; shot?: Shot; paused: boolean; widgetFrame?: number; video?: HTMLVideoElement; clip: string; state?: Playback; arrive?: () => void } = { step: "", subject: 0, paused: false, clip: "" };
-// Two playlists split one physical screen across a pair of widgets. Keep
-// both halves on the same measurement time while either widget is playing.
-type Channel = keyof typeof samples;
-const paired: Partial<Record<Channel, Channel>> = {
-  pond: "inlet", inlet: "pond", tomato: "cucumber", cucumber: "tomato",
-};
-export function widgetReading(id: Channel) {
+// Pond chemistry and actuator states share the same physical screen.
+export function widgetReading(id: Station) {
   const {clip, widgetFrame} = demonstration;
-  if (widgetFrame === undefined || (clip !== id && clip !== paired[id])) return;
-  const frames = samples[id].frames;
+  const paired = (id === "pond" && clip === "inlet") || (id === "inlet" && clip === "pond");
+  if (widgetFrame === undefined || (clip !== id && !paired) || !Object.hasOwn(samples,id)) return;
+  const frames = samples[id as keyof typeof samples].frames;
   return frames[Math.min(widgetFrame,frames.length-1)];
 }
 

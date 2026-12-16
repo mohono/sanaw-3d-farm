@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "vite";
 import { PerspectiveCamera, Vector3 } from "three";
 
@@ -96,50 +96,56 @@ try {
     }
   }
   console.log(Object.values(shots).flat().length,"subject views, entry and exit paths, images and topic coverage passed");
-  const { dashboard } = await vite.ssrLoadModule("/src/tour/dashboard.ts");
+  const { deviceWidgets, playlists } = await vite.ssrLoadModule("/src/tour/dashboard.ts");
   const { instruments } = await vite.ssrLoadModule("/src/tour/instruments.ts");
-  const { labels } = await import("./widget-labels.mjs");
   const { collectSamples } = await import("./widget-samples.mjs");
   const recorded = read("src/tour/widget-samples.json");
-  assert.deepEqual(await collectSamples(vite), recorded, "Re-record changed widget samples");
+  assert.deepEqual(await collectSamples(vite), recorded, "Re-record changed device samples");
   const referenced = new Set();
+  let sceneCount = 0;
   for (const step of steps) {
     const {id} = step;
-    assert.equal(dashboard[id].length,shots[id].length,id);
-    for(const [index,stations] of dashboard[id].entries()) {
+    if (playlists[id]) assert.equal(playlists[id].length,shots[id].length,id);
+    for(const index of shots[id].keys()) {
       const clips=clipsFor(step,index);
-      assert(stations.length>0,id);
-      assert.deepEqual(clips.filter(c=>c.widget).map(c=>c.id),stations);
-      assert.deepEqual(clips.filter(c=>!c.widget).map(c=>c.id),step.clips);
-      for(const clip of clips) {
-        assert(!clip.rec.cues.some(c=>["node","run"].includes(c.name)),clip.id);
-        if(!clip.widget) continue;
+      assert.deepEqual(clips.map(c=>c.id),playlists[id]?.[index] ?? [],id);
+      if (!clips.length) sceneCount++;
+      for (const clip of clips) {
+        const {title,rec,path} = clip;
+        assert(title.fa && title.en);
+        assert(rec.duration>0 && rec.cues.every(c=>c.t<=rec.duration));
+        assert(!rec.cues.some(c=>["node","run"].includes(c.name)),clip.id);
+        for(const ext of [".webp",".mp4"]) assert(statSync("public"+path+ext).size>0,path);
+        if (!clip.widget) {
+          assert(path.includes("/platform/rec/"),path);
+          continue;
+        }
+        assert(Object.hasOwn(deviceWidgets,clip.id),clip.id);
         referenced.add(clip.id);
-        const meter=instruments[clip.id];
-        assert.deepEqual(meter.title,[clip.title.fa,clip.title.en]);
-        for(const [i,lang] of ["fa","en"].entries()){
-          const path="public/platform/widgets/"+lang+"/"+clip.id;
-          for(const ext of [".webp",".mp4"]) assert(statSync(path+ext).size>0,path);
-          assert.equal(meter.read(0).length,labels[clip.id][i].split("|").length,path);
+        assert.deepEqual(instruments[clip.id].title,[title.fa,title.en]);
+        for(const lang of ["fa","en"]){
+          const base="public/platform/widgets/"+lang+"/"+clip.id;
+          for(const ext of [".webp",".mp4"]) assert(statSync(base+ext).size>0,base);
         }
       }
     }
   }
-  assert.deepEqual([...referenced].sort(),Object.keys(instruments).sort());
-  console.log(referenced.size,"instruments recorded in both languages and reachable in the tour");
+  assert.deepEqual([...referenced].sort(),Object.keys(deviceWidgets).sort());
+  const expectedFiles = [...referenced].flatMap(id=>[id+".mp4",id+".webp"]).sort();
+  for (const lang of ["fa","en"]) {
+    const files = readdirSync("public/platform/widgets/"+lang).filter(file=>/\.(mp4|webp)$/.test(file));
+    assert.deepEqual(files.sort(),expectedFiles,"Only approved device examples should ship");
+  }
+  for(const id of ["platform","livestock-records","herd","flock","fish","apiary","delivery"]) {
+    assert(!playlists[id]?.flat().some(key=>key in deviceWidgets),id+" must not use device cards for records");
+  }
+  console.log(referenced.size,"dedicated sensor and actuator examples;",sceneCount,"views without video");
   assert.deepEqual(steps.map(s=>s.id),Object.keys(views));
   for (const step of steps) {
     assert.equal(views[step.id].length,7);
     assert(statSync("public/tour/"+step.id+".webp").size>0);
     for(const text of [sections[step.section],step.title,...step.topics.flatMap(t=>[t.title,t.detail])]) assert(text.en && text.fa,step.id);
     for(const id of step.devices) assert(registry.some(d=>d.id===id),id);
-    const clips = clipsFor(step);
-    assert.equal(clips.length,step.clips.length+dashboard[step.id][0].length);
-    for(const {title,rec,path} of clips) {
-      assert(title.fa && title.en);
-      assert(rec.duration>0 && rec.cues.every(c=>c.t<=rec.duration));
-      for(const ext of [".webp",".mp4"]) assert(statSync("public"+path+ext).size>0,path);
-    }
   }
   const cues = id => read("src/story/rec/fa/light/"+id+".json").cues;
   assert.equal(stateAt(cues("ghMonitor"),11).reading,"436 ppm");

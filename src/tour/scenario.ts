@@ -14,12 +14,12 @@ const plain = "#218169", blue = "#5983b0", sky = "#729fcf", lime = "#bbe33d", ye
 function topic(number: number, fa: string, en: string, detailFa: string, detailEn: string, integration = false) {
   return { number, title: tx(fa, en), detail: tx(detailFa, detailEn), integration };
 }
-function step(section: number, id: string, color: string, fa: string, en: string, devices: number[], clips: string[], topics: ReturnType<typeof topic>[]) {
-  return { section, id, color, title: tx(fa, en), devices, clips, topics };
+function step(section: number, id: string, color: string, fa: string, en: string, devices: number[], topics: ReturnType<typeof topic>[]) {
+  return { section, id, color, title: tx(fa, en), devices, topics };
 }
 export type Step = ReturnType<typeof step>;
 export const steps = [
-  step(0, "overview", plain, "مدیریت یکپارچهٔ مزرعه با ساناو", "From field to crop plan", [], [], [
+  step(0, "overview", plain, "مدیریت یکپارچهٔ مزرعه با ساناو", "From field to crop plan", [], [
     topic(1, "صبح از کجا شروع کنیم؟", "Healthy crops, efficient inputs",
       "صبح در داشبورد ساناو می‌بینید بستر گلخانه خشک شده، اما خاک باغ هنوز مرطوب است. از همان‌جا آبیاری گلخانه را جلو بیندازید و آب باغ را برای نوبت بعد نگه دارید.",
       "The sample root-zone probe reads 24 kilopascals (kPa) of water tension. If one row dries sooner, adjust its irrigation timing. Check the next reading and drainage volume to see whether the extra water reached the roots."),
@@ -27,18 +27,18 @@ export const steps = [
       "وقتی سهمیهٔ آب منطقه کم می‌شود، عملکرد هر قطعه را کنار تازه‌ترین آمار مصرف آب بگذارید. برای انتخاب الگوی کشت، ببینید از هر مترمکعب آب چند کیلو محصول سالم به دست آمده است.",
       "Divide marketable harvest by the irrigation volume for the same plot and season. The example yields 3 kg per cubic metre. Compare this figure across crops alongside planted area and the regional water budget."),
   ]),
-  step(1, "platform", plain, "اتاق مدیریت مزرعه", "Farm management office", [96,95], ["office-farms","office-map","office-dashboards","arrival","office-reports","ghMonitor","orMonitor","wxMonitor"], [
+  step(1, "platform", plain, "اتاق مدیریت مزرعه", "Farm management office", [96,95], [
     topic(1, "از نقشهٔ مزرعه تا میز کار هر گروه", "Infrastructure & security",
       "مدیر از پشت میز خود وضعیت همهٔ بخش‌ها را روی نقشهٔ ساناو می‌بیند. هر گروه هم میز کار خودش را دارد. نگهبان به دوربین‌های ورودی دسترسی دارد و مسئول آبیاری به پمپ‌ها و شیرها.",
       "Compare each map marker’s last message time with its reporting interval. If several sensors fall silent together, check their shared gateway. Assign camera access separately so the security team can review footage without changing device settings."),
     topic(2, "بعد از هشدار چه اتفاقی افتاد؟", "Dashboards & staff",
       "با بالا رفتن دمای گلخانه، طبق قاعده‌ای که در ساناو تعریف کرده‌اید فن روشن می‌شود و مسئول شیفت هشدار می‌گیرد. در گزارش، نمودار دما را با زمان کارکرد فن مقایسه کنید.",
-      "The office widget shows readings of 28.3 °C and 26.5 °C. The shift lead can compare fan relay status and cycle count with the temperature change."),
+      "When the greenhouse gets too hot, a SANAW rule starts the fan and alerts the shift lead. Compare the temperature chart with the fan run times to see how quickly the greenhouse cooled."),
     topic(3, "افزودن تجهیزات سالن جدید", "Administration & documentation",
       "تیم فنی مدل هر دستگاه، واحدها و فرمان‌هایش را در بخش مدیریت تعریف و مستند می‌کند. پس از اتصال حسگرهای سالن جدید، مدیر از همین اتاق اولین داده‌های آن‌ها را در داشبورد می‌بیند.",
       "Document the command number, field names and units for each model. Device 95 reports two pressures and their difference in bar. Replay its sample after an update and confirm the dashboard still shows a drop of 0.62 bar."),
   ]),
-  step(2, "hardware", plain, "اتصال و کنترل تجهیزات", "How devices communicate", [96,88,91,86,84,85,30603], ["arrival"], [
+  step(2, "hardware", plain, "اتصال و کنترل تجهیزات", "How devices communicate", [96,88,91,86,84,85,30603], [
     topic(1, "از حسگر تا روشن شدن فن", "Sensors, actuators & power",
       "در یک ظهر گرم، حسگر افزایش دما را گزارش می‌دهد و رله به‌عنوان عملگر، فن را روشن می‌کند. در ساناو هم تغییر دما را می‌بینید و هم شارژ باتری منبع تغذیه را.",
       "The DHT22 digital humidity and temperature sensor reports 28.3 °C and 58% relative humidity (%RH). After relay 88 receives a fan command, check its state and the temperature response separately. Power unit 86 also reports battery voltage."),
@@ -49,7 +49,7 @@ export const steps = [
       "پیش از نصب تجهیزات، شبکهٔ مزرعه را با دوقلوهای دیجیتال شبیه‌سازی کنید. هنگام به‌روزرسانی هم می‌توانید ابتدا روی نسخهٔ مجازی بسنجید که فن با تغییر دما به‌موقع روشن می‌شود یا نه.",
       "In the digital twin, run the sample 180-second command for relay 88. Compare the times it turns on and returns to idle under both firmware versions. A timing mismatch can be caught before a remote rollout."),
   ]),
-  step(3, "greenhouse-irrigation", blue, "آبیاری هوشمند گلخانه", "Precision irrigation", [104,9,88,101,95], ["water"], [
+  step(3, "greenhouse-irrigation", blue, "آبیاری هوشمند گلخانه", "Precision irrigation", [104,9,88,101,95], [
     topic(1, "آبیاری در ظهر آفتابی", "Estimate demand",
       "با افزایش تابش، رطوبت بستر به ۲۹٪ رسیده است. در ساناو روند رطوبت را کنار میزان تابش ببینید و با توجه به مرحلهٔ رشد گیاه، نوبت آبیاری ردیف آفتاب‌گیر را تنظیم کنید.",
       "The bench shows solar irradiance of 560 W/m² and volumetric water content (VWC) of 29%. A tensiometer measures water tension separately in kPa. If moisture falls under strong sun, review the watering interval for that growth stage and recheck after irrigation."),
@@ -60,12 +60,12 @@ export const steps = [
       "با دریافت هشدار افت فشار، اختلاف فشار دو طرف فیلتر را در دبی مشابه با روزهای قبل مقایسه کنید. اگر با بسته بودن همهٔ شیرها کنتور همچنان مصرف ثبت می‌کند، مسیر را برای نشتی بررسی کنید.",
       "The filter widget reads 3.12 bar upstream and 2.50 bar downstream. Recheck the 0.62 bar pressure drop at the same flow after servicing. Persistent flow with all outlets closed calls for a leak check."),
   ]),
-  step(3, "fertigation", lime, "تغذیه و تزریق کود", "Fertigation", [88,101], [], [
+  step(3, "fertigation", lime, "تغذیه و تزریق کود", "Fertigation", [88,101], [
     topic(4, "تنظیم خودکار تزریق کود", "Nutrients & drainage",
       "در ساناو اسیدیته و هدایت الکتریکی محلول ورودی و زه‌آب را مقایسه کنید. اگر اختلاف هدایت بیشتر شد، پس از نمونه‌گیری دوباره، تنظیمات تزریق خودکار کود را برای همان بخش بازبینی کنید.",
       "Each valve opens for 180 seconds. The final 3,185 m³ is the cumulative meter reading. Optional probes compare electrical conductivity (EC, mS/cm) and acidity (dimensionless pH) in feed and drainage. Repeat a high drainage reading before adjusting the dosing pump.", true),
   ]),
-  step(3, "climate", yellow, "اقلیم و نور گلخانه", "Climate & light", [96,99,98,88,91], ["ghMonitor"], [
+  step(3, "climate", yellow, "اقلیم و نور گلخانه", "Climate & light", [96,99,98,88,91], [
     topic(5, "تهویهٔ جداگانه برای هر سالن", "Temperature, humidity & CO₂",
       "سالن گوجه گرم شده اما دمای سالن خیار مناسب است. از داشبورد فقط فن و پد سالن گوجه را فعال کنید و تغییر دما، رطوبت و دی‌اکسید کربن را دنبال کنید.",
       "At 28.3 °C and 58% relative humidity, air vapour pressure deficit (VPD) is about 1.62 kPa. Compare each room’s fans, wet pads and vents with these readings. The CO₂ widget shows 436 parts per million (ppm)."),
@@ -73,7 +73,7 @@ export const steps = [
       "برای ظهر، باز شدن سایه‌بان و شروع سرمایش را به نور و دمای سالن وابسته کنید. برای شب هم قواعد جداگانه‌ای برای گرمایش و نور مکمل بگذارید تا تجهیزات فقط هنگام نیاز روشن شوند.",
       "The light widget shows 41.5 kilolux (klx) outside and 31.5 klx inside. Compare screen position and vent opening in each room. Recheck indoor light before scheduling supplemental lighting."),
   ]),
-  step(3, "crop-health", orange, "سلامت و پیش‌بینی برداشت", "Crop health & harvest", [], [], [
+  step(3, "crop-health", orange, "سلامت و پیش‌بینی برداشت", "Crop health & harvest", [], [
     topic(7, "کدام ردیف را بازدید کنیم؟", "Spot stress and pests",
       "شمار حشرات در تلهٔ هوشمند از ۳ به ۱۶ رسیده است. کارشناس می‌تواند تصویر برگ‌ها و رطوبت بستر همان ردیف را ببیند و در محل، نشانه‌های آفت، بیماری یا کم‌آبی را بررسی کند.",
       "If a smart trap’s daily count rises from 3 to 9 in this example, compare images of the same row. Inspect discoloured leaves and check substrate moisture on site to distinguish possible pest damage from water stress.", true),
@@ -81,25 +81,25 @@ export const steps = [
       "دوربین روی بوتهٔ نمونه ۸ میوه شمرده است. ساناو برداشت این بوته را برای چهار روز دیگر حدود یک کیلوگرم برآورد می‌کند. با برآورد کل سالن، کارگر و جعبهٔ کافی برای آن روز در نظر بگیرید.",
       "The sample plant has eight fruits about 62 mm across. At an estimated 120 g each, the forecast is 0.96 kg in four days. Check the colour and weight of sampled fruit before scheduling the pick.", true),
   ]),
-  step(3, "energy", plum, "انرژی و هشدار خرابی", "Power & fault alerts", [86,87,88], [], [
+  step(3, "energy", plum, "انرژی و هشدار خرابی", "Power & fault alerts", [86,87,88], [
     topic(9, "رله روشن است، موتور چطور؟", "Power and equipment status",
       "فرمان روشن شدن پمپ ثبت شده اما موتور به کار نیفتاده است. با دریافت هشدار، وضعیت برق و مصرف انرژی را در داشبورد ببینید تا تعمیرکار بداند بررسی را از پمپ شروع کند یا منبع تغذیه.",
-      "The power widget shows 39 W of solar input, 12.6 V battery voltage and 81% charge. Compare relay output with motor feedback. If the relay is on and the motor is idle, check motor power."),
+      "The relay is on but the pump has not started. Compare the command with motor feedback and check the power supply before sending a technician."),
   ]),
-  step(4, "zoning", plum, "پهنه‌بندی زمین", "Mapping management zones", [], [], [
+  step(4, "zoning", plum, "پهنه‌بندی زمین", "Mapping management zones", [], [
     topic(1, "یک زمین با دو برنامهٔ آبیاری", "Soil, slope & past yields",
       "روی نقشه، بافت خاک و شیب زمین را با سابقهٔ برداشت مقایسه کنید. اگر بخش شیب‌دار زودتر خشک می‌شود، آن را به‌عنوان پهنه‌ای جدا مشخص کنید و برای آن برنامهٔ آبیاری جداگانه تنظیم کنید.",
       "Overlay plot boundaries, slope in percent, soil texture and yield in tonnes per hectare. If the slope dries sooner after watering, confirm the difference with probes at equal depth before assigning a separate irrigation schedule."),
   ]),
-  step(4, "orchard-irrigation", blue, "آبیاری هوشمند باغ", "Root-zone irrigation", [11,88,90,91,101], ["orMonitor","pivot"], [
+  step(4, "orchard-irrigation", blue, "آبیاری هوشمند باغ", "Root-zone irrigation", [11,88,90,91,101], [
     topic(2, "آب تا کجای خاک رسیده است؟", "Read three depths",
       "پس از آبیاری، مکش خاک را در عمق‌های ۳۰، ۶۰ و ۹۰ سانتی‌متر دنبال کنید. اگر فقط سطح خاک مرطوب شده، زمان‌بندی آبیاری همان قطعه را متناسب با عمق ریشه بازبینی کنید.",
       "At example depths of 30, 60 and 90 cm, the recorded soil water tensions are 24, 31 and 36 kPa respectively. Higher tension means roots must work harder to extract water. Track when each reading falls after irrigation to see how far water penetrates."),
     topic(3, "کنترل پمپ و شیر باغ از راه دور", "Pumps, valves & water use",
       "از داشبورد دور پمپ را تنظیم کنید و شیر قطعه را برای ۱۸ دقیقه باز کنید. پایان نوبت، ساناو مصرف آب قطعه را ثبت می‌کند و می‌توانید قطع جریان را هم بررسی کنید.",
-      "The booster widget shows 70% drive output and a valve interval of 1,080 seconds. Flow returns to 0.0 m³/h and the meter ends at 537 m³. Subtract the opening reading to isolate this plot’s consumption."),
+      "Set the pump speed remotely and open the plot valve for 18 minutes. Flow returns to 0.0 m³/h and the meter ends at 537 m³. Subtract the opening reading to isolate this plot’s consumption."),
   ]),
-  step(4, "field-intelligence", lime, "از هواشناسی تا عملکرد", "From weather to yield", [96,104,105,106,107], ["wxMonitor","weather"], [
+  step(4, "field-intelligence", lime, "از هواشناسی تا عملکرد", "From weather to yield", [96,104,105,106,107], [
     topic(4, "هشدار هوا برای هر قطعه", "Local warnings",
       "شب سردی در پیش است. هشدار سرمازدگی را برای هر قطعه بر اساس دمای ایستگاه محلی تنظیم کنید تا بدانید کدام بخش باغ زودتر به رسیدگی نیاز دارد. برای گرما و باد شدید هم هشدار جدا بگذارید.",
       "The station shows 24.1 °C, 41% relative humidity and wind at 4.9 m/s from 290°. Check the lower canopy temperature for local frost risk. For irrigation, compare crop evapotranspiration in mm/day with effective rainfall for the same day."),
@@ -116,17 +116,17 @@ export const steps = [
       "کدام قطعه چند فصل پیاپی محصول کمتری داده است؟ در نقشهٔ عملکرد ساناو، سوابق کاشت، کوددهی و برداشت آن را با قطعهٔ کناری مقایسه کنید تا بدانید بررسی را از کجا شروع کنید.",
       "An example net harvest of 60 tonnes from 3 hectares gives 20 t/ha. Compare seasons on the same moisture basis. Overlay planting dates, irrigation and fertilizer records to investigate low-yield areas."),
   ]),
-  step(4, "pests", yellow, "پایش آفات و علف‌های هرز", "Pests & weeds", [], [], [
+  step(4, "pests", yellow, "پایش آفات و علف‌های هرز", "Pests & weeds", [], [
     topic(6, "بازدید از نقاط آلوده", "Trap counts & weed maps",
       "نقشهٔ مزرعه نشان می‌دهد کدام تله‌های هوشمند حشرات بیشتری گرفته‌اند و علف‌های هرز کجا متمرکزند. بعد از رسیدگی، شمار حشرات و تراکم علف هرز را در همان نقاط با هفتهٔ قبل مقایسه کنید.",
       "The sample trap count rises from 3 to 16 per week. Divide each trap’s catch by its active days for comparison. Map weed density in plants per m². Repeat both counts at the same locations to check whether targeted work helped.", true),
   ]),
-  step(4, "guidance", peach, "هدایت ماهواره‌ای", "GPS guidance", [], [], [
+  step(4, "guidance", peach, "هدایت ماهواره‌ای", "GPS guidance", [], [
     topic(8, "جلوگیری از دوباره‌کاری کمباین", "Reduce overlap",
       "روی نقشهٔ حرکت کمباین، دو مسیر مجاور ۸ سانتی‌متر هم‌پوشانی دارند. راننده با کمک راهنمای ماهواره‌ای مسیر بعدی را اصلاح می‌کند تا دوباره از روی بخش برداشت‌شده نگذرد.",
       "Use a Global Positioning System (GPS) receiver to compare pass spacing with working width. A 3 m implement on passes 2.92 m apart overlaps by 8 cm in this example. Verify positioning accuracy and antenna offset before correcting guidance.", true),
   ]),
-  step(5, "livestock-records", lemon, "پروندهٔ هر دام", "Individual animal records", [], [], [
+  step(5, "livestock-records", lemon, "پروندهٔ هر دام", "Individual animal records", [], [
     topic(1, "یک پلاک، یک پرونده", "Electronic identification",
       "با خواندن پلاک الکترونیکی دام ۲۰۴، سوابق معاینه، تولید شیر و تولیدمثل همان دام را می‌بینید. هنگام معاینه می‌توانید نتیجه را در همان پرونده ثبت کنید تا در نوبت بعد در دسترس باشد.",
       "A radio-frequency identification (RFID) reader can link weigh-ins, milkings and examinations to the same animal. For sample cow 204, check that the tag read at the scale matches the open record before saving the timestamped weight.", true),
@@ -134,7 +134,7 @@ export const steps = [
       "ترازو وزن هر دام را در پرونده‌اش ثبت می‌کند. دام ۲۰۴ در یک ماه از ۴۲۰ به ۴۴۱ کیلوگرم رسیده است. اگر روند رشد کند شود، مسئول خوراک می‌تواند جیرهٔ همان دام را بررسی کند.",
       "Animal 204 goes from 420 to 441 kg in 30 days in this example. Average daily gain is 700 g. If gain slows, repeat the weighing at a consistent time of day and compare feed delivered with feed left in the bunk.", true),
   ]),
-  step(5, "herd", peach, "رفتار و سلامت گله", "Herd health & behavior", [], [], [
+  step(5, "herd", peach, "رفتار و سلامت گله", "Herd health & behavior", [], [
     topic(2, "گله کجا چرا می‌کند؟", "Location & grazing",
       "روی نقشه می‌بینید بیشتر دام‌ها کنار یک آبشخور مانده‌اند. پیش از تغییر چراگاه، آب و علوفهٔ آن محدوده را بررسی کنید. بعد از جابه‌جایی، پراکندگی گله را از دفتر مزرعه ببینید.",
       "Location tags can log hours spent in each paddock. If the herd concentrates around one trough, check water flow and remaining forage before rotating pasture. Review the map after the move to verify that animals have spread out.", true),
@@ -148,7 +148,7 @@ export const steps = [
       "افزایش غیرعادی تحرک می‌تواند نشانهٔ فحلی باشد. پس از بررسی، تاریخ تلقیح را در پرونده ثبت کنید. با تأیید آبستنی، یادآور زایش را تنظیم کنید تا مسئول شیفت برای آن روز آماده باشد.",
       "A rise in steps per hour above the cow’s usual pattern can flag possible heat. Log insemination and the pregnancy examination separately. Once pregnancy is confirmed, schedule a calving reminder from the veterinarian’s estimated date.", true),
   ]),
-  step(5, "milk", lime, "از شیردوشی تا مخزن", "From milking to storage", [109], [], [
+  step(5, "milk", lime, "از شیردوشی تا مخزن", "From milking to storage", [109], [
     topic(7, "هشدار افت شیر دام ۲۰۴", "Robotic milking",
       "ربات شیردوش مقدار شیر هر دام را ثبت می‌کند. تولید دام ۲۰۴ از ۱۲ به ۱۰ لیتر رسیده است. با دریافت هشدار، دوشش‌های قبلی را مرور کنید و نتیجهٔ نوبت بعد را پیگیری کنید.",
       "A milking robot can associate litres per session with an ear tag. For a sample drop from 12 to 10 L, compare sessions with similar milking intervals. Check attachment and cycle completion, then review the next milking.", true),
@@ -156,12 +156,12 @@ export const steps = [
       "دمای مخزن ۴٫۶ درجه است و خنک‌کن کار می‌کند. اگر دما بالا رفت، تنظیمات سرمایش را بررسی کنید. هنگام تحویل، سابقهٔ دما و نتیجهٔ آزمایش شیر همان محموله را کنار هم دارید.",
       "The sample tank probe reads 4.6 °C. Link a separate laboratory somatic cell count (SCC), for example 150,000 cells/mL, to the same lot. Investigate temperature swings against cooling cycles and check a change in cell count against a repeat test.", true),
   ]),
-  step(5, "barn", plum, "آسایش حرارتی دام", "Cooling the barn", [96,88,91], [], [
+  step(5, "barn", plum, "آسایش حرارتی دام", "Cooling the barn", [96,88,91], [
     topic(9, "سرمایش در ساعت‌های گرم", "Ventilation & cooling",
       "شاخص دما و رطوبت جایگاه به ۷۷ رسیده است. در ساناو تنظیم کنید که با عبور شاخص از حد تعیین‌شده برای گله، فن‌ها مرحله‌به‌مرحله روشن شوند. سپس تغییر شرایط جایگاه را دنبال کنید.",
       "At 28.3 °C and 58% relative humidity, the example temperature–humidity index (THI) is about 77. Above the herd’s configured trigger, stage the fans. Recheck air movement at animal height and count breaths per minute to assess the response."),
   ]),
-  step(6, "poultry-climate", yellow, "شرایط سالن و جوجه‌کشی", "House & hatchery climate", [96,98,99,88,87], [], [
+  step(6, "poultry-climate", yellow, "شرایط سالن و جوجه‌کشی", "House & hatchery climate", [96,98,99,88,87], [
     topic(1, "تنظیم سالن با سن گله", "House control",
       "برای جوجه‌های سه‌روزه، برنامهٔ دما، رطوبت، تهویه و روشنایی را در ساناو تنظیم کنید. تجهیزات طبق برنامه کار می‌کنند و مسئول سالن از داشبورد می‌بیند دما در ارتفاع جوجه‌ها به مقدار هدف رسیده یا نه.",
       "Set temperature and lighting hours by flock age. The day-three brooder example shows 32 °C and 20 lux for 18 hours. After changing lamps or fan stages, check illuminance, temperature and relative humidity at bird height in several places."),
@@ -175,12 +175,12 @@ export const steps = [
       "اگر دور فن با وجود فرمان روشن شدن صفر بماند، مسئول سالن هشدار می‌گیرد. از داشبورد وضعیت برق، خط دان و جریان آب را بررسی کنید تا مشخص شود کدام تجهیزات از کار افتاده‌اند.",
       "Check the digital run signal after a fan start command. If it is missing, alert the house supervisor with the supply status. On feed and water lines, confirm recovery from actual conveyor motion and measured water flow.", true),
   ]),
-  step(6, "feed", blue, "دان و آب سالن", "Feed & water delivery", [101,102,88], [], [
+  step(6, "feed", blue, "دان و آب سالن", "Feed & water delivery", [101,102,88], [
     topic(3, "دان و آب تا نوبت بعد", "Consumption & stock",
       "دان‌دهی و آب‌رسانی را زمان‌بندی کنید. اگر مصرف افت کرد، دبی آب و موجودی سیلو را ببینید. با هشدار کمبود دان یا نشتی آب، مسئول سالن می‌تواند پیش از نوبت بعد رسیدگی کند.",
       "The sample sensor sits 1.32 m above the feed surface. Use the silo’s calibration table to convert distance to kilograms and reconcile stock changes with deliveries and feed issued. If water flow persists after valve closure, inspect the line for leaks."),
   ]),
-  step(6, "flock", lime, "رشد و یکنواختی گله", "Flock growth & uniformity", [], [], [
+  step(6, "flock", lime, "رشد و یکنواختی گله", "Flock growth & uniformity", [], [
     topic(4, "آیا گله یکدست رشد می‌کند؟", "Automatic weighing",
       "میانگین وزن پرنده‌ها به ۱٫۵ کیلوگرم رسیده است. اگر ترازوی خودکار اختلاف بیشتری بین وزن‌ها نشان داد، دسترسی به آب و دان را در بخش‌های مختلف سالن بررسی کنید.",
       "With a sample mean weight of 1.50 kg and a standard deviation of 0.12 kg, the coefficient of variation (CV) is 8%. A rising value means weights are less uniform. Check the automatic scale against manual samples from several areas.", true),
@@ -191,12 +191,12 @@ export const steps = [
       "این گله برای هر کیلوگرم افزایش وزن، ۱٫۶ کیلوگرم دان مصرف کرده است. در گزارش ساناو ضریب تبدیل، روند رشد و تلفات را بین سالن‌هایی با گله‌های هم‌سن مقایسه کنید تا افت عملکرد زودتر مشخص شود.",
       "Daily mortality is deaths divided by birds present at the start of the day. In a separate growth example, flock weight rises from 500 to 1,500 kg on 1,600 kg of feed. The feed conversion ratio (FCR) is 1.60."),
   ]),
-  step(6, "eggs", orange, "جمع‌آوری و درجه‌بندی تخم‌مرغ", "Egg collection & grading", [], [], [
+  step(6, "eggs", orange, "جمع‌آوری و درجه‌بندی تخم‌مرغ", "Egg collection & grading", [], [
     topic(8, "از نوار جمع‌آوری تا بسته‌بندی", "From belt to packing",
       "امروز خط جمع‌آوری ۹۰۰ تخم‌مرغ شمرده است. دوربین هنگام درجه‌بندی ۱۸ تخم‌مرغ ترک‌دار را برای جداسازی مشخص کرده است. مسئول بسته‌بندی می‌تواند تعداد تحویلی را با ۸۸۲ تخم‌مرغ باقی‌مانده تطبیق دهد.",
       "The animation repeats a cracked egg every four eggs to show the diverter. In a sample day, 1,000 laying hens produce 900 eggs. The inspection camera diverts 18 cracked eggs. Hen-day production is 90% and the rejection rate is 2%. Check the packing counter against the remaining 882 eggs.", true),
   ]),
-  step(7, "pond", sky, "کیفیت آب حوضچه", "Pond water quality", [102,101], [], [
+  step(7, "pond", sky, "کیفیت آب حوضچه", "Pond water quality", [102,101], [
     topic(1, "کیفیت آب کجا تغییر کرده است؟", "Water indicators",
       "اگر آب یک حوضچه کدر شد، روند دما، اکسیژن محلول و اسیدیتهٔ آن را با حوضچه‌های دیگر مقایسه کنید. تغییر هدایت الکتریکی و مقدار مواد جامد محلول هم به انتخاب محل نمونه‌برداری کمک می‌کند.",
       "The simulation opens at 23.6 °C, dissolved oxygen (DO) of 7.10 mg/L and dimensionless pH of 7.49. Illustrative extra probes show electrical conductivity (EC) of 0.48 mS/cm, total dissolved solids (TDS) of 310 mg/L and turbidity of 6 nephelometric turbidity units (NTU).", true),
@@ -207,7 +207,7 @@ export const steps = [
       "با هشدار افت اکسیژن، وضعیت برق و هواده‌های همان حوضچه را در ساناو ببینید. اگر شیر ورودی باز است اما سطح آب پایین می‌رود، دبی ورودی را هم بررسی کنید.",
       "The simulation begins at 83.7% water level with the inlet open and all four aerators running. If the level falls during refill, check inflow against the illustrative 14 m³/h. If oxygen falls, check power and rotor motion and follow the oxygen trend through recovery."),
   ]),
-  step(7, "aeration", orange, "هوادهی و خوراک‌دهی", "Aeration & feeding", [88,91,101], [], [
+  step(7, "aeration", orange, "هوادهی و خوراک‌دهی", "Aeration & feeding", [88,91,101], [
     topic(3, "کنترل خودکار گردش آب", "Circulation & exchange",
       "برای هر حوضچه، کار هواده‌ها، پمپ و فیلتر را زمان‌بندی کنید. وقتی یکی از هواده‌ها متوقف می‌شود، از روی برنامه و وضعیت موتور می‌فهمید نوبت استراحتش رسیده یا نیاز به بررسی دارد.",
       "The fourth aerator rests from second 34 to 40 in each 48-second simulation cycle. Compare motor feedback with that schedule to identify an unexpected stop. With a pump and filter connected, verify water exchange using the metered volume."),
@@ -215,7 +215,7 @@ export const steps = [
       "با افزایش وزن ماهی‌ها، برنامهٔ خوراک‌ده را از داشبورد تغییر دهید. پیش از تعیین زمان و مقدار هر وعده، برآورد وزن کل ماهی‌ها را کنار کیفیت آب و اشتهای آن‌ها ببینید.",
       "The simulated feeder runs from second 12 to 22. Weigh its output over the same 10 seconds to calibrate a portion. Check estimated biomass, dissolved oxygen and uneaten feed before changing the next run time."),
   ]),
-  step(7, "fish", lime, "رشد و وزن ماهی‌ها", "Growth & biomass", [], [], [
+  step(7, "fish", lime, "رشد و وزن ماهی‌ها", "Growth & biomass", [], [
     topic(6, "آیا خوراک اضافه می‌ماند؟", "Feeding behavior",
       "در تصویر دوربین زیر آب ببینید ماهی‌ها چقدر زود دور خوراک جمع می‌شوند. اگر خوراک بیشتری باقی مانده، اکسیژن آب و خروجی خوراک‌ده را بررسی کنید و وعدهٔ بعد را با قبلی مقایسه کنید.",
       "Use underwater footage to time how quickly fish gather and count leftover pellets after a fixed interval. If more feed remains, check oxygen and feeder output. Review the next recording to assess any portion adjustment.", true),
@@ -226,7 +226,7 @@ export const steps = [
       "در این حوضچه برای هر کیلوگرم رشد، ۱٫۴ کیلوگرم خوراک مصرف شده است. گزارش رشد، تلفات و ضریب تبدیل حوضچه‌های مشابه را مقایسه کنید تا بدانید برنامهٔ خوراک‌دهی کدام‌یک را بازبینی کنید.",
       "With no harvest, additions or losses, example biomass rises from 280 to 480 kg on 280 kg of feed. The feed conversion ratio (FCR) is 1.40. Record mortalities and transfers separately so comparisons between ponds use the same accounting basis."),
   ]),
-  step(8, "hive", lemon, "وزن و اقلیم کندو", "Hive weight & climate", [96,88], [], [
+  step(8, "hive", lemon, "وزن و اقلیم کندو", "Hive weight & climate", [96,88], [
     topic(1, "تغییر ذخیرهٔ عسل", "Honey stores",
       "ترازوی کندو ۱٫۲ کیلوگرم افزایش وزن نشان می‌دهد. برای برآورد تغییر ذخیرهٔ عسل، وزن خوراک و قاب‌های تازه را در نظر بگیرید. اگر وزن ناگهان افت کند، ساناو برای همان کندو هشدار می‌دهد.",
       "The sample hive weighs 42.0 and 43.2 kg at the same hour on consecutive days. Account for added feed and frames before attributing the gain to stores. If weight falls abruptly, check scale stability and inspect the colony.", true),
@@ -237,7 +237,7 @@ export const steps = [
       "برای گرم‌کن کمکی، دمای روشن و خاموش شدن را جداگانه تنظیم کنید. شب که هوا سرد می‌شود، ترموستات گرم‌کن را کنترل می‌کند و شما از راه دور تغییر دمای داخل کندو را می‌بینید.",
       "An auxiliary heater can use separate switch-on and switch-off temperatures to avoid rapid cycling. After each command, compare relay state with the internal temperature trend. A closed relay with no warming calls for an equipment check.", true),
   ]),
-  step(8, "bees", plum, "صدای کلنی و الگوی پرواز", "Colony sound & flight", [], [], [
+  step(8, "bees", plum, "صدای کلنی و الگوی پرواز", "Colony sound & flight", [], [
     topic(4, "هشدار تغییر صدای کندو", "Sound & vibration",
       "صدای این کندو نسبت به همین ساعت در روزهای قبل ۶ دسی‌بل بلندتر شده است. نمودار صدا و لرزش را کنار هم ببینید. اگر تغییر پس از فروکش کردن باد ادامه داشت، کندو را در اولویت بازدید بگذارید.",
       "The example sound level rises by 6 decibels (dB) against the same hour on previous days. Vibration peaks at 220 hertz (Hz). Check microphone placement and sensor mounting. If the shift persists after excluding wind noise, flag the colony for inspection.", true),
@@ -245,7 +245,7 @@ export const steps = [
       "شمار ورود زنبورها از ۱۲۰ به ۸۰ در ساعت رسیده است. ورود و خروج کندوهای مجاور را هم در همان ساعت مقایسه کنید تا ببینید افت فعالیت به یک کندو محدود است یا کل زنبورستان.",
       "Suppose arrivals fall from 120 to 80 bees per hour. Count departures separately and compare rain and wind during those hours. Verify the entrance sensor with a short manual count and follow up if activity stays low.", true),
   ]),
-  step(8, "apiary", green, "مدیریت زنبورستان", "Apiary management", [96], [], [
+  step(8, "apiary", green, "مدیریت زنبورستان", "Apiary management", [96], [
     topic(6, "اول کدام کندو را ببینیم؟", "Inspection order",
       "فرصت بازدید از همهٔ کندوها را ندارید. ساناو با توجه به تغییر وزن، دما و رفت‌وآمد زنبورها، ترتیب بازدید را پیشنهاد می‌دهد. امروز کندویی که رفت‌وآمدش کم شده در صدر فهرست است.",
       "Compare each hive’s daily weight change, indoor–outdoor temperature difference and hourly arrivals. Visit hives losing both weight and traffic first. Log what you find so that a later review can distinguish colony changes from sensor faults."),
@@ -256,7 +256,7 @@ export const steps = [
       "از این کندو ۸٫۲ کیلوگرم عسل برداشت شده است. مقدار برداشت را کنار تاریخ بازدید و وضعیت ملکه در پروندهٔ کندو ثبت کنید تا فصل بعد بتوانید عملکرد همین کندو را مقایسه کنید.",
       "Link inspection date, queen status and net honey yield to each hive. For hive H135, subtract the 2 kg container from a gross weight of 10.2 kg to obtain 8.2 kg. Keep each hive’s seasonal harvest total separate for comparison."),
   ]),
-  step(9, "machinery", lemon, "بهره‌برداری از ماشین‌آلات", "Machinery operations", [], [], [
+  step(9, "machinery", lemon, "بهره‌برداری از ماشین‌آلات", "Machinery operations", [], [
     topic(1, "پیگیری کار و مصرف سوخت", "Tracking & fuel",
       "از دفتر مزرعه مسیر تراکتور و کمباین را روی نقشه ببینید. اگر مصرف سوخت بالا رفته، ساعت کار و سطح برداشت‌شده را با روزهای مشابه مقایسه کنید و مسیر حرکت را برای یافتن توقف‌های طولانی مرور کنید.",
       "Use tracked paths and implement width to calculate area after removing overlaps. In the example a tractor uses 48 L over 6 ha. Compare the resulting 8 L/ha with engine hours and idling time on similar jobs.", true),
@@ -264,7 +264,7 @@ export const steps = [
       "دستگاه ۴۹۸ ساعت کار کرده و فقط دو ساعت تا سرویس بعدی مانده است. با هشدار ساناو، زمان سرویس را با برنامهٔ برداشت هماهنگ کنید و افزایش غیرعادی مصرف سوخت را به تعمیرکار اطلاع دهید.",
       "The example engine delivers 75 kW at 1,800 revolutions per minute (RPM). The hour meter reads 498 hours against an illustrative service interval of 500 hours. Compare fuel use under similar loads and speeds before and after maintenance.", true),
   ]),
-  step(9, "storage", sky, "از سردخانه تا بسته‌بندی", "Storage & processing", [96,87,88,109], [], [
+  step(9, "storage", sky, "از سردخانه تا بسته‌بندی", "Storage & processing", [96,87,88,109], [
     topic(3, "کنترل رطوبت غلات در سیلو", "Cold rooms, stores & silos",
       "دمای سردخانه و رطوبت انبار و سیلو را در یک داشبورد ببینید. اگر رطوبت سیلو بالا رفت، رطوبت دانه و هوای ورودی را هم بررسی کنید و اثر تغییر تهویه را بسنجید.",
       "Absolute humidity is 17.1 g/m³ in the silo and 8.9 g/m³ in the incoming air. Compare the 8.2 g/m³ difference with the separate grain moisture reading of 13.2%."),
@@ -284,7 +284,7 @@ export const steps = [
       "از ماندگاری سری اول دو روز و از سری دوم پنج روز باقی مانده است. در فهرست موجودی، سری با ماندگاری کمتر را برای بارگیری امروز انتخاب کنید.",
       "In this example, lot A17 expires in two days and A18 in five. If both lots are cleared for dispatch, load A17 first. After loading, compare the inventory balance with a physical carton count."),
   ]),
-  step(9, "delivery", gold, "از تولیدکننده تا خریدار", "From grower to buyer", [109], [], [
+  step(9, "delivery", gold, "از تولیدکننده تا خریدار", "From grower to buyer", [109], [
     topic(9, "هماهنگی بارگیری و تحویل", "Transport planning",
       "بارگیری را بر اساس مسیر و زمان تحویل برنامه‌ریزی کنید. حالا خودرو روی نقشه ۳۰ کیلومتر با مقصد فاصله دارد. ساناو زمان رسیدن را نیم ساعت دیگر برآورد می‌کند تا خریدار برای تخلیه آماده باشد.",
       "With 30 km remaining and an average speed of 60 km/h, the example journey needs about 30 minutes of driving. Add planned stops and update arrival time from new vehicle positions so the receiving team can schedule unloading.", true),

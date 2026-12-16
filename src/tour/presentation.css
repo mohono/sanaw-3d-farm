@@ -397,3 +397,37 @@
   .guide .directions button {padding:8px}
   .guide .demo-title strong svg {display:none}
 }
+
+.tour-example {
+  margin: 0 0 16px;
+  padding: 4px 8px;
+  font-size: 14px;
+  color: #23483e;
+  font-variant-numeric: tabular-nums;
+}
+.tour-example figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #93b7a9;
+}
+.tour-example small { color: #517168; font-weight: 500; }
+.tour-example table { width: 100%; border-collapse: collapse; }
+.tour-example th, .tour-example td { padding-block: 8px; border-bottom: 1px solid #d5e2dd; }
+.tour-example th { text-align: start; font-weight: 500; }
+.tour-example td { text-align: end; font-weight: 650; }
+.comparison {
+  display: grid;
+  grid-template-columns: 6.5em 1fr 3em;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.comparison div { background: #dceae3; }
+.comparison i { display: block; height: 10px; background: #158265; }
+.comparison div, .comparison i { border-radius: 3px; }
+.comparison bdi { text-align: end; font-weight: 650; }
